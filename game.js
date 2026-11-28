@@ -4,19 +4,18 @@ const $=s=>document.querySelector(s);
 const cv=$('#scr'),cx=cv.getContext('2d'),SC=3;cx.setTransform(SC,0,0,SC,0,0);cx.imageSmoothingEnabled=false;
 /* Pixel art: pieces of BeeZeeBox's Cyberpunk City Exterior & Interiors tilesets (beezeebox.itch.io), combined into sprites.png */
 const SPR={"char0":[0,0,64,64],"char1":[65,0,64,64],"char2":[130,0,64,64],"char3":[0,65,64,64],"char4":[65,65,64,64],"sHotel":[130,65,7,32],"a_red0":[138,65,16,32],"a_red1":[155,65,16,32],"a_red2":[172,65,16,32],"a_cy0":[189,65,16,32],"a_cy1":[206,65,16,32],"a_cy2":[223,65,16,32],"a_gr0":[240,65,16,32],"a_gr1":[0,130,16,32],"a_gr2":[17,130,16,32],"a_bl0":[34,130,16,32],"a_bl1":[51,130,16,32],"a_bl2":[68,130,16,32],"a_pk0":[85,130,16,32],"a_pk1":[102,130,16,32],"a_pk2":[119,130,16,32],"a_or0":[136,130,16,32],"a_or1":[153,130,16,32],"a_or2":[170,130,16,32],"sClub":[187,130,9,31],"sFood":[197,130,9,31],"sEat247":[207,130,32,31],"sInn":[240,130,12,28],"sEat":[0,163,10,28],"sBar":[11,163,10,28],"arcade1":[22,163,14,27],"fish0":[37,163,30,25],"fish1":[68,163,30,25],"fish2":[99,163,30,25],"fish3":[130,163,30,25],"fish4":[161,163,30,25],"fish5":[192,163,30,25],"vendR":[223,163,14,21],"vend1":[238,163,14,20],"vend2":[0,192,14,20],"vend3":[15,192,14,20],"vend4":[30,192,14,20],"benchO":[45,192,42,19],"trash1":[88,192,10,15],"signOpen":[99,192,29,12],"sMarket":[129,192,39,11],"sShopping":[169,192,47,11],"sMart":[217,192,27,10],"plant2":[245,192,7,9],"plant1":[0,213,5,8]};
-const ATL=new Image();let atlOK=false;ATL.onload=()=>{atlOK=true};ATL.src='sprites.png?v=202611281000';
+const ATL=new Image();let atlOK=false;ATL.onload=()=>{atlOK=true};ATL.src='sprites.png?v=202611281908';
 function spr(n,x,y){const q=SPR[n];if(!atlOK||!q)return false;cx.drawImage(ATL,q[0],q[1],q[2],q[3],Math.round(x),Math.round(y),q[2],q[3]);return true}
 const sprW=n=>SPR[n]?SPR[n][2]:0;
 function chr(i,row,fr,x,y){const q=SPR['char'+i];cx.drawImage(ATL,q[0]+fr*16,q[1]+row*16,16,16,Math.round(x)-8,Math.round(y)-16,16,16)}
 function sprPerson(o,x,y){let row=0;const mv=o.moving;if(o.face!=null)row=o.face;else if(mv){const dx=(o.tx??o.x)-o.x,dy=(o.ty??o.y)-o.y;row=Math.abs(dx)>Math.abs(dy)?(dx<0?2:3):(dy<0?1:0)}
  const fr=mv?((o.walk*8|0)%4):0;Rf(x-4,y-T,8,1+T,'rgba(0,0,0,.32)');chr(o.spr,row,fr,x,y);if(o.me)swag(row,fr,Math.round(x)-8,Math.round(y)-16)}
 const HEADT=[[0,1,0,1],[1,0,1,0],[1,0,1,0],[1,0,1,0]];
-function swag(row,fr,ox,oy){const t=oy+HEADT[row][fr],C='#111',B='#1c1c1c',G='#ffd24f',S='#05060c';
- if(row==0){R(ox+4,t,8,1,C);R(ox+3,t+1,10,2,C);R(ox+2,t+3,12,1,B);Rf(ox+7,t+1,2,T*2,G);R(ox+4,t+6,3,2,S);R(ox+9,t+6,3,2,S);R(ox+7,t+6,2,1,S);Rf(ox+4+T,t+6+T,T,T,'#9fefff');Rf(ox+9+T,t+6+T,T,T,'#9fefff');
-  R(ox+5,t+9,1,1,G);R(ox+6,t+10,4,1,G);R(ox+10,t+9,1,1,G);Rf(ox+7.33,t+11,1.33,1,G)}
- else if(row==1){R(ox+4,t,8,1,C);R(ox+3,t+1,10,3,C);R(ox+7,t+3,2,1,'#3a3a3a');Rf(ox+5,t+8,6,T*2,G)}
- else if(row==2){R(ox+4,t,8,1,C);R(ox+3,t+1,9,2,C);R(ox+1,t+3,7,1,B);R(ox+5,t+6,3,2,S);Rf(ox+8,t+6,3,T*2,S);Rf(ox+5+T,t+6+T,T,T,'#9fefff');Rf(ox+5,t+8+T,4,T*2,G);R(ox+5,t+9,1,1,G)}
- else{R(ox+4,t,8,1,C);R(ox+4,t+1,9,2,C);R(ox+8,t+3,7,1,B);R(ox+8,t+6,3,2,S);Rf(ox+5,t+6,3,T*2,S);Rf(ox+10+T,t+6+T,T,T,'#9fefff');Rf(ox+7,t+8+T,4,T*2,G);R(ox+10,t+9,1,1,G)}}
+function swag(row,fr,ox,oy){const t=oy+HEADT[row][fr],C='#141414',G='#ffd24f',S='#0a0a12';
+ if(row==0){R(ox+4,t+1,8,2,C);Rf(ox+3,t+3,10,T*2,C);Rf(ox+7.33,t+1.33,1.33,T,G);R(ox+4,t+6,3,2,S);R(ox+9,t+6,3,2,S);Rf(ox+7,t+6,2,T,S);Rf(ox+4+T,t+6+T,T,T,'#8fd8ff');Rf(ox+9+T,t+6+T,T,T,'#8fd8ff');Rf(ox+6,t+10,4,T,G);Rf(ox+7.67,t+10+T,T*2,T*2,G)}
+ else if(row==1){R(ox+4,t+1,8,3,C);R(ox+7,t+3,2,1,'#3a3a3a');R(ox+4,t+4,8,3,'#8a5a36');Rf(ox+5,t+4+T,1,2,'#6a4026');Rf(ox+8,t+4+T,1,2,'#6a4026');Rf(ox+10,t+5,1,1,'#6a4026');R(ox+6,t+7,4,1,'#f1c27d');Rf(ox+5,t+8+T,6,T,G)}
+ else if(row==2){R(ox+4,t+1,8,2,C);Rf(ox+1,t+3,7,T*2,C);R(ox+6,t+6,2,2,S);Rf(ox+8,t+6,3,T,S);Rf(ox+6+T,t+6+T,T,T,'#8fd8ff');Rf(ox+6,t+9+T,3,T,G)}
+ else{R(ox+4,t+1,8,2,C);Rf(ox+8,t+3,7,T*2,C);R(ox+8,t+6,2,2,S);Rf(ox+5,t+6,3,T,S);Rf(ox+9,t+6+T,T,T,'#8fd8ff');Rf(ox+7,t+9+T,3,T,G)}}
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const G=[
 {id:'rock',n:'Synthwave',c:'#ff4fd8',hair:'visor',k:[[2070,1],[2080,.85],[2089,.75]]},
@@ -223,7 +222,7 @@ function snack(c,amt){const v=amt*cpi(yF())*(P('snacks')?1.5:1);st.cash+=v;st.mo
 function spawn(){
  const y=yF();let g=pickG(y),reg=null;if(party&&party.g&&Math.random()<.6)g=GI[party.g];
  if(Math.random()<.07*(RD('loyal')?2:1)){const el=REGS.filter(r=>pop(GI[r.g],y)>.15&&!cust.some(c=>c.reg==r.id));if(el.length){reg=pick(el);g=GI[reg.g]}}
- const c={g,f:pickF(y),x:238,y:93,st:'in',t:0,bub:null,bt:0,skin:pick(SK),shirt:pick(Math.random()<.5?SH70:SH80),pants:pick(PA),hair:pick(HC),kind:pick(['robot','robot','cyborg','cyborg','human','human','human','alien']),shell:pick(SHELL),glow:pick(GLOW),implant:Math.random()<.5,walk:0,wait:0,sp:1,carry:0,bean:-1,alb:-1,ask:Math.random()<.18};
+ const c={g,f:pickF(y),x:238,y:93,st:'in',t:0,bub:null,bt:0,skin:pick(SK),shirt:pick(Math.random()<.5?SH70:SH80),pants:pick(PA),hair:pick(HC),kind:Math.random()<.05?'alien':pick(['robot','robot','cyborg','cyborg','human','human','human']),shell:pick(SHELL),glow:pick(GLOW),implant:Math.random()<.5,walk:0,wait:0,sp:1,carry:0,bean:-1,alb:-1,ask:Math.random()<.18};
  if(reg){Object.assign(c,reg.look);c.reg=reg.id;c.ask=false}else if(c.kind=='human'&&Math.random()<.7)c.spr=1+(Math.random()*4|0);
  c.party=!!party;if(party)party.guests++;
  if(shoppers().length>=(party?16:10)){if(browse(c)=='buy')pay(c);return}
@@ -935,7 +934,7 @@ document.addEventListener('keyup',e=>{delete keys[e.key]});
 window.addEventListener('blur',()=>{keys={}});
 
 /* ---------- the canal street ---------- */
-function rndLook(){return{...(()=>{const kind=pick(['robot','cyborg','human','human','human','alien']);return{kind,spr:kind=='human'&&Math.random()<.8?1+(Math.random()*4|0):undefined}})(),skin:pick(SK),shirt:pick(Math.random()<.5?SH70:SH80),pants:pick(PA),hair:pick(HC),shell:pick(SHELL),glow:pick(GLOW),implant:Math.random()<.5,style:pick(G).hair}}
+function rndLook(){return{...(()=>{const kind=Math.random()<.05?'alien':pick(['robot','cyborg','human','human','human']);return{kind,spr:kind=='human'&&Math.random()<.8?1+(Math.random()*4|0):undefined}})(),skin:pick(SK),shirt:pick(Math.random()<.5?SH70:SH80),pants:pick(PA),hair:pick(HC),shell:pick(SHELL),glow:pick(GLOW),implant:Math.random()<.5,style:pick(G).hair}}
 function updStreet(dt){
  if((strT-=dt)<=0){strT=1.2+Math.random()*2.4;const d=Math.random()<.5?1:-1;strl.push({...rndLook(),x:d>0?-8:SW+8,y:103+Math.random()*18,d,v:12+Math.random()*8,shop:Math.random()<.3,walk:0,moving:true})}
  for(const s of strl){if(s.shop&&Math.abs(s.x-DOORX)<2){s.y-=s.v*dt;if(s.y<101)s.gone=1}else{s.x+=s.d*s.v*dt;if(s.shop&&Math.sign(DOORX-s.x)!=s.d)s.x=DOORX}s.walk+=dt}
@@ -1169,10 +1168,10 @@ function decorPick(y){const e=y<2075?0:y<2080?1:y<2085?2:3,d=st.up.decor&&DECOR.
 
 /* ---------- aliens ---------- */
 function alienBody(o,x,y,s){const sk='#a8ff9a',dk='#6ac85a',su='#2a3a4a';
- R(x-1,y-4,1,4-s,sk);R(x+1,y-4,1,3+s,sk);R(x-2,y-9,4,5,su);Rf(x-2,y-9,4,T,'rgba(255,255,255,.2)');R(x-3,y-9,1,5,sk);R(x+2,y-9,1,5,sk);R(x-1,y-10,2,1,sk);
- R(x-3,y-17,7,6,sk);R(x-4,y-16,9,3,sk);R(x-2,y-11,5,1,sk);Rf(x-3,y-17,7,T,'rgba(255,255,255,.4)');Rf(x+3,y-16,1,4,dk);
- R(x-3,y-15,3,2,'#05060c');R(x+1,y-15,3,2,'#05060c');R(x-2,y-13,1,1,'#05060c');R(x+2,y-13,1,1,'#05060c');Rf(x-3+T,y-15+T,T,T,'#e8fff0');Rf(x+1+T,y-15+T,T,T,'#e8fff0');
- R(x-2,y-19,1,2,dk);R(x+2,y-19,1,2,dk);R(x-2,y-20,1,1,'#e8fff0');R(x+2,y-20,1,1,'#e8fff0')}
+ R(x-1,y-3,1,3-s,sk);R(x+1,y-3,1,2+s,sk);R(x-2,y-7,4,4,su);Rf(x-2,y-7,4,T,'rgba(255,255,255,.2)');R(x-3,y-7,1,3,sk);R(x+2,y-7,1,3,sk);
+ R(x-3,y-12,6,4,sk);R(x-2,y-13,4,1,sk);R(x-1,y-8,2,1,sk);Rf(x-3,y-12,6,T,'rgba(255,255,255,.4)');
+ R(x-2,y-11,2,1,'#05060c');R(x+1,y-11,2,1,'#05060c');Rf(x-2+T,y-11,T,T,'#e8fff0');Rf(x+1+T,y-11,T,T,'#e8fff0');
+ R(x-2,y-14,1,1,dk);R(x+1,y-14,1,1,dk);Rf(x-2,y-14.67,1,T*2,'#e8fff0');Rf(x+1,y-14.67,1,T*2,'#e8fff0')}
 
 /* ---------- the robbery ---------- */
 let robber=null;
