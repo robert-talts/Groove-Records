@@ -23,6 +23,8 @@ Controls: Space pauses, 1/2/3 sets the speed, A toggles Arrange mode.
 
 Tap **Walk** to control your shopkeeper. Tap the floor to walk (or use the arrow keys, and E to interact). Tap a crate to walk over and restock it, tap the counter to go back to the register, and tap the door to step out onto the canal street. Outside you can grab a stroopwafel, sit on the bench, or put up flyers on the notice board (more shoppers that month). Customers only get served while you're at the register, unless you've hired clerk bots.
 
+**Dance:** while walking, tap **Dance** (or press D) to bust a move anywhere. The shop has a small light-up dance floor in front of the crates where a couple of customers are usually grooving. Tap the floor to walk over and join them, and they'll send you hearts.
+
 Further along the canal:
 
 - **The Green Canal coffeeshop:** buy a joint and smoke it (the screen goes wavy and colourful for a while), or save it for later.

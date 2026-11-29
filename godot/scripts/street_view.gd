@@ -322,7 +322,7 @@ func _player() -> void:
 		shopkeeper(pl.pos.x, pl.pos.y - 5, 2 if fdir < 0 else 3, false, 0)
 		return
 	var row = pl.face if pl.moving else (2 if fishing != null and fishing.bx < pl.pos.x else (3 if fishing != null else 0))
-	shopkeeper(pl.pos.x, pl.pos.y, row, pl.moving, pl.walk)
+	hero(pl, pl.pos.x, pl.pos.y, row)
 
 
 func _walker(w: Dictionary) -> void:

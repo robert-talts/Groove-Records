@@ -3,6 +3,7 @@ extends Pix
 
 const REG := Vector2(26, 93)
 const DOOR := Vector2(238, 93)
+const FLOOR := Rect2(72, 133, 60, 10)  # the light-up dance floor
 const LOUNGE := [Vector2(140, 124), Vector2(156, 127), Vector2(172, 124), Vector2(188, 127), Vector2(204, 124)]
 
 var pl: Dictionary  # shared player state (set by Main)
@@ -120,6 +121,19 @@ func free_chair() -> int:
 	return -1 if free.is_empty() else free.pick_random()
 
 
+func dancers() -> int:
+	return cust.filter(func(o): return o.get("floor", false) and o.st in ["to_dance", "dance"]).size()
+
+
+func _to_floor(c: Dictionary) -> void:
+	c.st = "to_dance"; c.floor = true
+	c.tx = FLOOR.position.x + 5 + randf() * (FLOOR.size.x - 10); c.ty = FLOOR.position.y + 3 + randf() * (FLOOR.size.y - 4)
+
+
+func on_floor(p: Vector2) -> bool:
+	return FLOOR.grow(2).has_point(p)
+
+
 func step(c: Dictionary, dt: float) -> bool:
 	var d = Vector2(c.tx - c.x, c.ty - c.y)
 	var v = 18.0 * dt
@@ -158,8 +172,10 @@ func sim(dt: float) -> void:
 						c.st = "sad"; c.t = 1.6; c.bub = "?"; c.bt = 1.6
 					else:
 						var ch = free_chair()
-						if (Game.party != null and randf() < 0.65) or (Game.staff("dj") > 0 and randf() < 0.22):
+						if Game.party != null and randf() < 0.65:
 							c.st = "to_dance"; c.tx = 70 + randf() * 110; c.ty = 120 + randf() * 20
+						elif dancers() < (3 if Game.staff("dj") > 0 else 2) and randf() < 0.75:
+							_to_floor(c)
 						elif ch >= 0 and randf() < 0.6:
 							c.seat = ch; c.st = "to_seat"; c.tx = LOUNGE[ch].x + 6; c.ty = LOUNGE[ch].y + 5
 						else:
@@ -172,7 +188,7 @@ func sim(dt: float) -> void:
 					c.st = "seat"; c.t = 7.0 + randf() * 8.0
 			"to_dance":
 				if at:
-					c.st = "dance"; c.t = 3.0 + randf() * 3.0
+					c.st = "dance"; c.t = (8.0 + randf() * 7.0) if c.get("floor", false) else (3.0 + randf() * 3.0)
 			"dance":
 				if c.t <= 0:
 					leave(c, "h")
@@ -198,11 +214,17 @@ func sim(dt: float) -> void:
 			if serve_t >= Game.serve_dur():
 				queue.pop_front(); pay(h); h.carry = 2
 				var ch = free_chair()
-				if ch >= 0 and randf() < 0.4:
+				if dancers() < 2 and randf() < 0.45:
+					_to_floor(h); h.bub = "h"; h.bt = 1.5
+				elif ch >= 0 and randf() < 0.4:
 					h.seat = ch; h.st = "to_seat"; h.tx = LOUNGE[ch].x + 6; h.ty = LOUNGE[ch].y + 5; h.bub = "h"; h.bt = 1.5
 				else:
 					leave(h, "h")
 				serve_t = 0.0
+	if pl.get("dance", false) and pl.walk_on and pl.scene == "in" and on_floor(pl.pos) and not pl.moving:
+		for c in cust:
+			if c.st == "dance" and c.bt <= 0 and randf() < dt * 0.25:
+				c.bub = "h"; c.bt = 1.2
 	cust = cust.filter(func(c): return not c.get("dead", false))
 	Game.s.rep = clampf(Game.s.rep, 0.0, 100.0)
 	_pets(dt)
@@ -241,6 +263,8 @@ func click(p: Vector2) -> Dictionary:
 			var b: Vector2 = LOUNGE[i]
 			if p.x >= b.x - 2 and p.x <= b.x + 14 and p.y >= b.y - 8 and p.y <= b.y + 8:
 				return {"to": Vector2(b.x + 6, b.y + 5), "act": "sit", "i": i}
+	if on_floor(p):
+		return {"to": Vector2(clampf(p.x, FLOOR.position.x + 4, FLOOR.end.x - 4), clampf(p.y, FLOOR.position.y + 4, 142)), "act": "dance"}
 	for i in Game.s.slots.size():
 		var cp = crate_pos(i)
 		if p.x >= cp.x - 2 and p.x <= cp.x + 22 and p.y >= cp.y - 8 and p.y <= cp.y + 11:
@@ -318,6 +342,7 @@ func _draw() -> void:
 	for yy in range(96, 144, 16):
 		R(0, yy, 256, 1, Color(0.31, 0.95, 1, 0.08))
 	vgrad(0, 88, 256, 20, Color(1, 1, 1, 0.07), Color(1, 1, 1, 0)); vgrad(0, 108, 256, 36, Color(0, 0, 0, 0), Color(0, 0, 0, 0.25))
+	_dance_floor()
 	# shop sign
 	R(68, 3, 124, 15, C("#05060c")); R(68, 3, 124, 1, neon); R(68, 17, 124, 1, neon); R(68, 3, 1, 15, neon); R(191, 3, 1, 15, neon)
 	var sc = C("#ff4fd8") if Game.up("neon") > 0 else neon
@@ -504,7 +529,11 @@ func _cust(c: Dictionary) -> void:
 		var h = roundf(sin(tp * 2.0 + c.seat) * 0.6)
 		_clip_person(c, b.x + 6, b.y + 8 + h, b.y + 2 + h)
 		return
-	person(c, c.x, c.y - (absf(sin(tp * 9 + c.x)) * 2 if c.st == "dance" else 0.0))
+	if c.st == "dance":
+		var d = dance_pose(tp, c.x * 0.37 + c.y)
+		person(c.merged({"face": d.row, "moving": d.moving, "walk": d.walk}), c.x + d.dx, c.y + d.dy)
+	else:
+		person(c, c.x, c.y)
 	if c.carry == 1:
 		disc(c.x + 4, c.y - 6, C(c.g.c))
 	elif c.carry == 2:
@@ -529,7 +558,26 @@ func _bubble(c: Dictionary) -> void:
 
 
 func _player() -> void:
-	shopkeeper(pl.pos.x, pl.pos.y - (3.0 if pl.pos.y < 99 else 0.0), pl.face if pl.moving else 0, pl.moving, pl.walk)
+	hero(pl, pl.pos.x, pl.pos.y - (3.0 if pl.pos.y < 99 else 0.0), pl.face if pl.moving else 0)
+
+
+func _dance_floor() -> void:
+	var x0 = FLOOR.position.x
+	var y0 = FLOOR.position.y
+	var cols = [C("#ff4fd8"), C("#4ff3ff"), C("#c6ff4f"), C("#ffb24f"), C("#b48cff")]
+	var beat = int(tp * 2.0)
+	R(x0 - 1, y0 - 1, FLOOR.size.x + 2, FLOOR.size.y + 2, C("#05060c"))
+	for row in 2:
+		for col in 6:
+			var on = (col + row + beat) % 3 == 0 or (col * 7 + row * 3 + beat) % 5 == 0
+			var cc: Color = cols[(col + row * 2 + beat) % 5]
+			var tx = x0 + col * 10
+			var ty = y0 + row * 5
+			R(tx, ty, 10, 5, cc.darkened(0.2) if on else cc.darkened(0.82))
+			Rf(tx, ty, 10, T, Color(1, 1, 1, 0.35 if on else 0.08))
+			if on:
+				R(tx + 1, ty + 1, 3, 1, Color(1, 1, 1, 0.4))
+	Rf(x0 - 1, y0 - 1, FLOOR.size.x + 2, T, C("#4ff3ff")); Rf(x0 - 1, y0 + FLOOR.size.y + 1 - T, FLOOR.size.x + 2, T, C("#ff4fd8"))
 
 
 func _chair_back(i: int) -> void:
@@ -801,12 +849,17 @@ func lights() -> Array:
 		L.append([214, 92, 22, C("#4ff3ff"), 0.5])
 	if Game.up("neon") > 0:
 		L.append([238, 49, 22, C("#ff4fd8"), 0.6])
+	L.append([FLOOR.get_center().x, FLOOR.get_center().y, 34, cols_cycle(), 0.5])
 	if Game.staff("dj") > 0:
 		L.append([44, 108, 30, Color.from_hsv(fmod(tp * 0.2, 1.0), 0.8, 1.0), 0.6])
 	if Game.party != null:
 		for i in 4:
 			L.append([128 + sin(tp * (0.9 + i * 0.37) + i * 2) * 100, 116 + cos(tp * (1.1 + i * 0.23) + i) * 22, 40, [C("#ff4fd8"), C("#4ff3ff"), C("#c6ff4f"), C("#ffb24f")][i], 0.9])
 	return L
+
+
+func cols_cycle() -> Color:
+	return [C("#ff4fd8"), C("#4ff3ff"), C("#c6ff4f"), C("#ffb24f"), C("#b48cff")][int(tp * 2.0) % 5]
 
 
 func ambient() -> Color:

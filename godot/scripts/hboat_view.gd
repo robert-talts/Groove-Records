@@ -49,7 +49,7 @@ func _draw() -> void:
 	R(120, 0, 1, 8, C("#888")); R(116, 8, 9, 4, C("#ffd27a"))
 	glow(120, 14, 40, C("#ffd27a"), 0.25)
 	if pl.walk_on:
-		shopkeeper(pl.pos.x, pl.pos.y, pl.face if pl.moving else 0, pl.moving, pl.walk)
+		hero(pl, pl.pos.x, pl.pos.y, pl.face if pl.moving else 0)
 	draw_set_transform(Vector2.ZERO)
 	set_meta("tx", Vector2.ZERO)
 	screen_fx(0.35)

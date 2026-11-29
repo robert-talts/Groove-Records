@@ -95,6 +95,37 @@ func shopkeeper(x: float, y: float, row: int, moving: bool, walk: float) -> void
 		R(ox + 4, t + 1, 8, 2, cap); Rf(ox + 8, t + 3, 7, T * 2, cap); R(ox + 8, t + 6, 2, 2, shade); Rf(ox + 5, t + 6, 3, T, shade); Rf(ox + 7, t + 9 + T, 3, T, gold)
 
 
+## A dance move for time t (seconds). Cycles bounce, spin and shuffle every 8 beats.
+func dance_pose(t: float, seed: float = 0.0) -> Dictionary:
+	var beat = t * 2.0 + seed
+	var mv = int(beat / 8.0) % 3
+	var bob = -roundf(absf(sin(beat * PI)) * 2.0)
+	if mv == 0:
+		return {"dx": 0.0, "dy": bob, "row": 0, "moving": true, "walk": beat / 4.0}
+	if mv == 1:
+		return {"dx": 0.0, "dy": bob * 0.5, "row": [0, 3, 1, 2][int(beat) % 4], "moving": false, "walk": 0.0}
+	return {"dx": roundf(sin(beat * PI * 0.5) * 2.0), "dy": bob * 0.5, "row": 2 if cos(beat * PI * 0.5) < 0 else 3, "moving": true, "walk": beat / 4.0}
+
+
+## A tiny pixel music note.
+func note(x: float, y: float, c: Color) -> void:
+	R(x + 1, y, 1, 4, c); R(x + 1, y, 2, 1, c); R(x, y + 3, 2, 2, c)
+
+
+## The player character, dancing when dance mode is on.
+func hero(p: Dictionary, x: float, y: float, row: int) -> void:
+	if not p.get("dance", false) or p.moving:
+		shopkeeper(x, y, row, p.moving, p.walk)
+		return
+	var d = dance_pose(tp)
+	shopkeeper(x + d.dx, y + d.dy, d.row, d.moving, d.walk)
+	for i in 2:
+		var k = fmod(tp * 0.8 + i * 0.5, 1.0)
+		var nc: Color = [C("#ff4fd8"), C("#4ff3ff")][i]
+		nc.a = 1.0 - k
+		note(roundf(x + 5 - i * 12 + sin(tp * 3.0 + i) * 2), roundf(y - 22 - k * 10), nc)
+
+
 ## Robots, cyborgs and aliens are drawn from rectangles; humans use sprites.
 func person(o: Dictionary, x: float, y: float) -> void:
 	var row = int(o.get("face", 0))

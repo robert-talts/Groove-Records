@@ -73,7 +73,7 @@ func _draw() -> void:
 	items.append([116, _mob.bind(198, 116, "#5c3a1e")])
 	items.append([116, _mob.bind(250, 116, "#8d5524")])
 	if pl.walk_on:
-		items.append([pl.pos.y, func(): shopkeeper(pl.pos.x, pl.pos.y, pl.face if pl.moving else 0, pl.moving, pl.walk)])
+		items.append([pl.pos.y, func(): hero(pl, pl.pos.x, pl.pos.y, pl.face if pl.moving else 0)])
 	items.sort_custom(func(a, b): return a[0] < b[0])
 	for it in items:
 		it[1].call()

@@ -93,7 +93,7 @@ var speed := 1.0
 var paused := true
 var smoke_t := 0.0
 var puffs := []
-var pl := {"walk_on": false, "scene": "in", "pos": Vector2(26, 96), "path": [], "act": {}, "face": 0, "moving": false, "walk": 0.0, "seat": -1, "ride": "", "drive": false}
+var pl := {"walk_on": false, "scene": "in", "pos": Vector2(26, 96), "path": [], "act": {}, "face": 0, "moving": false, "walk": 0.0, "seat": -1, "ride": "", "drive": false, "dance": false}
 
 var ui: CanvasLayer
 var lbl := {}
@@ -102,6 +102,7 @@ var content: VBoxContainer
 var toasts: VBoxContainer
 var overlay: PanelContainer
 var walk_btn: Button
+var dance_btn: Button
 var smoke_btn: Button
 var music_btn: Button
 var radio_row: HBoxContainer
@@ -321,7 +322,7 @@ func _update_player(dt: float) -> void:
 	var sp = base * (1.6 if Game.volt > 0 and pl.ride == "" and not pl.drive else 1.0) * dt
 	var k = Vector2(Input.get_axis("ui_left", "ui_right"), Input.get_axis("ui_up", "ui_down"))
 	if k != Vector2.ZERO:
-		pl.path = []; pl.act = {}; pl.seat = -1; street.fishing = null
+		pl.path = []; pl.act = {}; pl.seat = -1; street.fishing = null; pl.dance = false
 		pl.face = (2 if k.x < 0 else 3) if absf(k.x) > absf(k.y) else (1 if k.y < 0 else 0)
 		var np = pl.pos + k.normalized() * sp
 		if _ok(np):
@@ -378,6 +379,7 @@ func _walk_to(r: Dictionary) -> void:
 		return
 	pl.act = r
 	pl.seat = -1
+	pl.dance = false
 	var t: Vector2 = r.to
 	if pl.scene == "in":
 		var from_lane: bool = pl.pos.y < 99
@@ -407,6 +409,9 @@ func _arrive_with(a: Dictionary) -> void:
 				Game.say("Empty crate. Pick a genre for it in the Stock tab.", false)
 			elif Game.buy_crate(id, 1):
 				Game.say("You restock the %s crate (+50)." % Game.genre(id).n, false)
+		"dance":
+			pl.dance = true
+			Game.say("You hit the dance floor!", false)
 		"sit":
 			if shop.cust.any(func(o): return o.seat == a.i):
 				Game.say("Someone grabbed that chair first.", false)
@@ -515,7 +520,7 @@ func _stop_drive() -> void:
 
 
 func _mount(k: String) -> void:
-	pl.ride = k; pl.pos = Vector2(street.park[k], 129); pl.path = []; pl.face = 3
+	pl.ride = k; pl.pos = Vector2(street.park[k], 129); pl.path = []; pl.face = 3; pl.dance = false
 	Game.say("VRRRM. The motorcycle roars to life." if k == "moto" else "You hop on your bike. Ring ring!", false)
 
 
@@ -553,10 +558,12 @@ func _unhandled_input(e: InputEvent) -> void:
 			JOY_BUTTON_START: _set_speed(0.0 if not paused else speed)
 			JOY_BUTTON_B: _ride_key()
 			JOY_BUTTON_X: act.smoke()
+			JOY_BUTTON_LEFT_SHOULDER: _toggle_dance()
 	elif e is InputEventKey and e.pressed and not e.echo:
 		match e.keycode:
 			KEY_SPACE: _set_speed(0.0 if not paused else speed)
 			KEY_W: _toggle_walk()
+			KEY_D: _toggle_dance()
 			KEY_E, KEY_ENTER: _interact()
 			KEY_ESCAPE: _settings()
 			KEY_B:
@@ -617,11 +624,24 @@ func _interact() -> void:
 
 func _toggle_walk() -> void:
 	pl.walk_on = not pl.walk_on
-	pl.scene = "in"; pl.pos = Vector2(26, 96); pl.path = []; pl.seat = -1; pl.ride = ""; pl.drive = false
+	pl.scene = "in"; pl.pos = Vector2(26, 96); pl.path = []; pl.seat = -1; pl.ride = ""; pl.drive = false; pl.dance = false
 	street.fishing = null
 	walk_btn.text = "Stop walking" if pl.walk_on else "Walk"
 	if pl.walk_on:
 		Game.say("Walk mode: nobody gets served while you're away from the register!" if Game.staff("clerk") == 0 else "Walk mode: your clerk bots cover the register.", false)
+
+
+## Dance on the spot (D key / left shoulder). Works anywhere you can walk.
+func _toggle_dance() -> void:
+	if not pl.walk_on or overlay != null or title_mode:
+		return
+	if pl.ride != "" or pl.drive or pl.seat >= 0:
+		Game.say("Hop off first, then dance.", false)
+		return
+	pl.dance = not pl.dance
+	pl.path = []; pl.act = {}
+	if pl.dance:
+		Game.say("Busting a move! Hit the light-up floor in the shop to dance with the crowd." if not (pl.scene == "in" and shop.on_floor(pl.pos)) else "You hit the dance floor!", false)
 
 
 func _set_speed(v: float) -> void:
@@ -812,6 +832,8 @@ func _build_ui() -> void:
 		hud.add_child(b)
 	walk_btn = btn("Walk", _toggle_walk)
 	hud.add_child(walk_btn)
+	dance_btn = btn("Dance", _toggle_dance)
+	hud.add_child(dance_btn)
 	smoke_btn = btn("Smoke", func(): act.smoke())
 	hud.add_child(smoke_btn)
 	music_btn = btn("Music: off", func(): Music.set_on(not Music.on))
@@ -856,6 +878,8 @@ func _hud() -> void:
 	music_btn.text = "Music: on" if Music.on else "Music: off"
 	radio_row.visible = Game.up("walkman") > 0
 	var n = int(Game.s.joints) + int(Game.s.cigs)
+	dance_btn.visible = pl.walk_on
+	dance_btn.text = "Stop dancing" if pl.dance else "Dance"
 	smoke_btn.visible = n > 0
 	smoke_btn.text = "Smoke (%d)" % n
 
@@ -1264,7 +1288,7 @@ func _settings() -> void:
 		sl.value_changed.connect(func(x): Settings.set_v("music_vol", x))
 		mrow.add_child(sl)
 		v.add_child(mrow)
-		v.add_child(label("Controller: left stick or d-pad moves, A uses, Y walk mode, B bike/boat, X smoke, Start pauses.", 14, Color("#93a8cc")))
+		v.add_child(label("Controller: left stick or d-pad moves, A uses, Y walk mode, B bike/boat, X smoke, LB dance, Start pauses.", 14, Color("#93a8cc")))
 		v.add_child(btn("Done", func():
 			close_popup()
 			paused = was_paused if not title_mode else true)))

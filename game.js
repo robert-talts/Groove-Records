@@ -268,23 +268,29 @@ function delivery(id){const i=st.slots.indexOf(id);if(i<0||cust.filter(c=>c.del)
 function leave(c,b){c.st='out';c.tx=238;c.ty=93;c.bub=b;c.bt=1.8;c.hide=false;c.bean=-1}
 function step(c,dt){const dx=c.tx-c.x,dy=c.ty-c.y,d=Math.hypot(dx,dy),v=18*c.sp*dt;c.moving=d>.5;if(d<=v){c.x=c.tx;c.y=c.ty;c.moving=false;return true}c.x+=dx/d*v;c.y+=dy/d*v;c.walk+=dt;return false}
 function afterBuy(c){if(st.up.booth&&!cust.some(o=>o.st=='booth'||o.st=='toBooth')&&Math.random()<.4)return go(c,'toBooth',spot.booth());c.st='q';queue.push(c)}
+// The light-up dance floor: a couple of customers are always grooving on it.
+const DFLOOR={x:72,y:133,w:60,h:10};
+const onFloor=(x,y)=>x>=DFLOOR.x-2&&x<=DFLOOR.x+DFLOOR.w+2&&y>=DFLOOR.y-2&&y<=DFLOOR.y+DFLOOR.h+2;
+const dancers=()=>cust.filter(o=>o.floor&&(o.st=='dance'||o.st=='toDance')).length;
+function toFloor(c){c.floor=1;return go(c,'toDance',{x:DFLOOR.x+5+Math.random()*(DFLOOR.w-10),y:DFLOOR.y+3+Math.random()*(DFLOOR.h-4)})}
 function idle(c){const r=Math.random(),y=yF();
- if(st.staff.dj&&!party&&Math.random()<.22)return go(c,'toDance',{x:66+Math.random()*60,y:122+Math.random()*18});
  if(party&&Math.random()<.65)return go(c,'toDance',{x:90+Math.random()*95,y:118+Math.random()*22});
+ if(dancers()<(st.staff.dj?3:2)&&Math.random()<.7)return toFloor(c);
  if(st.up.arcade&&!cust.some(o=>o.st=='arc'||o.st=='toArc')&&r<.3)return go(c,'toArc',spot.arcade());
  if(st.up.vend&&!cust.some(o=>o.st=='vend'||o.st=='toVend')&&r<.45)return go(c,'toVend',spot.vend());
- if(st.up.disco&&pop(GI.disco,y)>.5&&r<.65)return go(c,'toDance',{x:105+Math.random()*50,y:136+Math.random()*4});
+ if(st.up.disco&&pop(GI.disco,y)>.5&&r<.65)return toFloor(c);
  if(st.up.lava&&r<.85){const fr=st.lay.bean.map((_,j)=>j).filter(freeChair);if(fr.length){const i=pick(fr);c.bean=i;return go(c,'toBean',spot.bean(i))}}
  if(r<.9)return go(c,'toLook',{x:76+Math.random()*110,y:95});
  leave(c,null)}
 const timed={toBooth:['booth',3,2],toArc:['arc',3,3],toDance:['dance',3,2],toBean:['bean',7,8],toLook:['look',1.5,1.5],in:['dig',2.4,2.4],toCoffee:['coffee',1.2,.6],toVend:['vend',1,.5]};
 function sim(dt){
  petSim(dt);partySim(dt);
+ if(walkOn&&pl.dance&&scene=='in'&&!pl.moving&&onFloor(pl.x,pl.y))for(const c of cust)if(c.st=='dance'&&c.bt<=0&&Math.random()<dt*.25){c.bub='h';c.bt=1.2}
  st.mt+=dt;{const df=1-.6*Math.cos(2*Math.PI*st.mt/MONTH);if(Math.random()<dt*visits()/MONTH*df*(party?3.2:1))spawn()}
  const pat=(12+(st.up.ac?6:0)+(RD('kiosk')?4:0))*(P('patient')?1.5:1);
  queue.forEach((c,i)=>{c.tx=66+i*8;c.ty=112});
  for(const c of cust){c.bt-=dt;const at=c.hide||step(c,dt);
-  if(timed[c.st]){if(at){const [s,a,b]=timed[c.st];c.st=s;c.t=a+Math.random()*b;if(s=='booth')c.hide=true}continue}
+  if(timed[c.st]){if(at){const [s,a,b]=timed[c.st];c.st=s;c.t=a+Math.random()*b;if(s=='booth')c.hide=true;if(s=='dance'&&c.floor)c.t=8+Math.random()*7}continue}
   if(c.t>0)c.t-=dt;
   switch(c.st){
   case'ask':if(c.t<=0)autoAnswer(c);break;
@@ -301,7 +307,7 @@ function sim(dt){
   case'out':if(at)c.dead=true;break}}
  const h=queue[0];
  if(h&&h.st=='q'&&Math.hypot(h.x-h.tx,h.y-h.ty)<1.5){h.st='pay';serveT=0}
- if(h&&h.st=='pay'&&atReg()){serveT+=dt;if(serveT>=serveDur()){queue.shift();pay(h);h.carry=2;floats.push({x:h.x,y:h.y-22,t:'+'+Math.round(h.amt),c:'#7dff6a',life:1.8});const fr=st.up.lava?st.lay.bean.map((_,j)=>j).filter(freeChair):[];if(fr.length&&Math.random()<.4){h.bean=pick(fr);go(h,'toBean',spot.bean(h.bean));h.bub='h';h.bt=1.5}else if(st.up.vend&&Math.random()<.15){go(h,'toVend',spot.vend());h.bub='h';h.bt=1.5}else leave(h,'h');serveT=0}}
+ if(h&&h.st=='pay'&&atReg()){serveT+=dt;if(serveT>=serveDur()){queue.shift();pay(h);h.carry=2;floats.push({x:h.x,y:h.y-22,t:'+'+Math.round(h.amt),c:'#7dff6a',life:1.8});const fr=st.up.lava?st.lay.bean.map((_,j)=>j).filter(freeChair):[];if(dancers()<2&&Math.random()<.45){toFloor(h);h.bub='h';h.bt=1.5}else if(fr.length&&Math.random()<.4){h.bean=pick(fr);go(h,'toBean',spot.bean(h.bean));h.bub='h';h.bt=1.5}else if(st.up.vend&&Math.random()<.15){go(h,'toVend',spot.vend());h.bub='h';h.bt=1.5}else leave(h,'h');serveT=0}}
  cust=cust.filter(c=>!c.dead);
  for(const f of floats){f.y-=7*dt;f.life-=dt}floats=floats.filter(f=>f.life>0);
  st.rep=Math.max(0,Math.min(100,st.rep));
@@ -408,7 +414,7 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}}
 
 /* ---------- UI ---------- */
 function hud(){$('#hDate').textContent=dateStr(st.m);const c=$('#hCash');c.textContent=money(st.cash);c.classList.toggle('neg',st.cash<0);$('#hRep').textContent=Math.round(st.rep);$('#hVibe').textContent=vibe();$('#hRank').textContent=rankOf(st.gDone);$('#hProg').style.width=(st.mt/MONTH*100)+'%'}
-function spdUI(){document.querySelectorAll('#spd button[data-a^=speed]').forEach(b=>{const v=+b.dataset.a.split(':')[1];b.classList.toggle('on',v==0?paused:!paused&&v==speed)});const a=$('#arrB');a.classList.toggle('on',arranging);a.textContent=arranging?'Done':'Arrange';const sb=$('#smkB');if(sb){const n=(st.joints||0)+(st.cigs||0);sb.hidden=!n;sb.textContent=`Smoke (${n})`}const wb=$('#walkB');wb.classList.toggle('on',walkOn);wb.textContent=walkOn?'Stop walking':'Walk';document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.a=='tab:'+tab));$('#sndB').textContent='Sound: '+(sound?'on':'off');$('#musB').textContent='Music: '+(music?'on':'off');radioUI();tipUI()}
+function spdUI(){document.querySelectorAll('#spd button[data-a^=speed]').forEach(b=>{const v=+b.dataset.a.split(':')[1];b.classList.toggle('on',v==0?paused:!paused&&v==speed)});const a=$('#arrB');a.classList.toggle('on',arranging);a.textContent=arranging?'Done':'Arrange';const sb=$('#smkB');if(sb){const n=(st.joints||0)+(st.cigs||0);sb.hidden=!n;sb.textContent=`Smoke (${n})`}const wb=$('#walkB');wb.classList.toggle('on',walkOn);wb.textContent=walkOn?'Stop walking':'Walk';const db=$('#danceB');if(db){db.hidden=!walkOn;db.classList.toggle('on',!!pl.dance);db.textContent=pl.dance?'Stop dancing':'Dance'}document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.a=='tab:'+tab));$('#sndB').textContent='Sound: '+(sound?'on':'off');$('#musB').textContent='Music: '+(music?'on':'off');radioUI();tipUI()}
 function arrow(g,y){const d=pop(g,y)-pop(g,y-.5);return d>.03?'<span class="up">▲ rising</span>':d<-.03?'<span class="dn">▼ falling</span>':'steady'}
 function tStock(){const y=yF(),hs=hot(y),tot=hs.reduce((a,g)=>a+pop(g,y),0),sh=fshare(y);
  let h=`<div class="pm"><span>Pricing:</span>${['Bargain','Fair','Premium'].map((n,i)=>`<button data-a="price:${i}" class="${st.price==i?'on':''}">${n}</button>`).join('')}</div><p class="note">LP price ${'$'+(lp(y)*PM[st.price].mult).toFixed(2)} · a crate of 50 costs ${money(crateCost())}${fx('cost')>1?' (shortage!)':''}${st.staff.buyer?' · your buyer is auto-restocking':''}</p>`;
@@ -473,6 +479,7 @@ function act(a,p){
  else if(a=='skiptip')st.tips=false;
  else if(a=='save'){save();toast('Game saved.',1)}
  else if(a=='walkm')toggleWalk();
+ else if(a=='dance')toggleDance();
  else if(a=='chess')chessAct(p);
  else if(a=='slot')slotAct(p);
  else if(a=='pk')pkAct(p);
@@ -513,6 +520,20 @@ const GL={'$':['.##','#..','.#.','..#','##.'],'?':['##.','..#','.#.','...','.#.'
 const glyph=(ch,x,y,c)=>(GL[ch]||[]).forEach((r,j)=>[...r].forEach((p,i)=>p=='#'&&R(x+i,y+j,1,1,c)));
 const txt=(s,x,y,c)=>{[...s].forEach((ch,i)=>{glyph(ch,x+i*4+1,y+1,'#000');glyph(ch,x+i*4,y,c)})};
 const MET='#9aa6b8',MDK='#4a5468';
+function drawDanceFloor(){const F=DFLOOR,cols=['#ff4fd8','#4ff3ff','#c6ff4f','#ffb24f','#b48cff'],beat=tP*2|0;
+ R(F.x-1,F.y-1,F.w+2,F.h+2,'#05060c');
+ for(let row=0;row<2;row++)for(let col=0;col<6;col++){const on=(col+row+beat)%3==0||(col*7+row*3+beat)%5==0,c=cols[(col+row*2+beat)%5],tx=F.x+col*10,ty=F.y+row*5;
+  R(tx,ty,10,5,c);if(!on)R(tx,ty,10,5,'rgba(5,6,12,.82)');else{R(tx,ty,10,5,'rgba(0,0,0,.2)');R(tx+1,ty+1,3,1,'rgba(255,255,255,.4)')}Rf(tx,ty,10,T,on?'rgba(255,255,255,.35)':'rgba(255,255,255,.08)')}
+ Rf(F.x-1,F.y-1,F.w+2,T,'#4ff3ff');Rf(F.x-1,F.y+F.h+1-T,F.w+2,T,'#ff4fd8')}
+// A dance move for time t: bounce, spin and shuffle, switching every 8 beats.
+function dancePose(t,seed=0){const b=t*2+seed,mv=Math.floor(b/8)%3,bob=-Math.round(Math.abs(Math.sin(b*Math.PI))*2);
+ if(mv==0)return{dx:0,dy:bob,face:0,moving:true,walk:b/4};
+ if(mv==1)return{dx:0,dy:Math.round(bob*.5),face:[0,3,1,2][Math.floor(b)%4],moving:false,walk:0};
+ return{dx:Math.round(Math.sin(b*Math.PI*.5)*2),dy:Math.round(bob*.5),face:Math.cos(b*Math.PI*.5)<0?2:3,moving:true,walk:b/4}}
+// The player character, dancing when dance mode is on.
+function hero(x,y,face){if(!pl.dance||pl.moving)return person(x,y,{...OWN,moving:pl.moving,walk:pl.walk,face});
+ const d=dancePose(tP);person(x+d.dx,y+d.dy,{...OWN,moving:d.moving,walk:d.walk,face:d.face});
+ for(let i=0;i<2;i++){const k=(tP*.8+i*.5)%1,c=i?`rgba(79,243,255,${1-k})`:`rgba(255,79,216,${1-k})`,nx=Math.round(x+5-i*12+Math.sin(tP*3+i)*2),ny=Math.round(y-22-k*10);R(nx+1,ny,1,4,c);R(nx+1,ny,2,1,c);R(nx,ny+3,2,2,c)}}
 function person(x,y,o){const s=o.moving?((o.walk*7|0)%2):0;x=Math.round(x);y=Math.round(y);
  const k=o.kind||'human',bot=k=='robot',hs=o.style,hc=o.hair||'#222',gl=o.glow||'#4ff3ff',sh=bot?(o.shell||'#c8d0dc'):o.shirt;
  if(o.spr!=null&&atlOK)sprPerson(o,x,y);else if(k=='alien')alienBody(o,x,y,s);else{
@@ -629,6 +650,7 @@ function draw(){
  for(let x=0;x<256;x+=8)for(let yy=88;yy<144;yy+=8)R(x,yy,8,8,E.f[((x+yy)/8)%2]);
  for(let x=0;x<256;x+=16)R(x,88,1,56,'rgba(79,243,255,.08)');for(let yy=96;yy<144;yy+=16)R(0,yy,256,1,'rgba(79,243,255,.08)');
  {const g=cx.createLinearGradient(0,88,0,144);g.addColorStop(0,'rgba(255,255,255,.07)');g.addColorStop(.35,'rgba(255,255,255,0)');g.addColorStop(1,'rgba(0,0,0,.25)');cx.fillStyle=g;cx.fillRect(0,88,256,56)}
+ drawDanceFloor();
  R(68,3,124,15,'#05060c');R(68,3,124,1,E.n);R(68,17,124,1,E.n);R(68,3,1,15,E.n);R(191,3,1,15,E.n);
  cx.font='8px "Press Start 2P",monospace';cx.textAlign='center';cx.textBaseline='middle';
  const flick=u.neon&&Math.sin(tP*23)<-.97;cx.shadowColor=u.neon?'#ff4fd8':E.n;cx.shadowBlur=flick?0:5*SC;cx.fillStyle=u.neon?'#ffd1f4':'#c8f8ff';cx.fillText(st.name.toUpperCase(),130,11);cx.shadowBlur=0;
@@ -657,13 +679,13 @@ function draw(){
   if(u.lava&&0){R(56,88,5,2,'#3a4458');R(56,82,5,6,'rgba(180,140,255,.35)');const a=tP*9;R(58,85,1,1,'#fff');R(58+Math.round(Math.cos(a)*2),85+Math.round(Math.sin(a)*2),1,1,'#ff4fd8')}}});
  items.push({b:107.5,f:()=>{if(paying&&atReg())bagging(h,pr)}});
  if(walkOn&&pl.seat!=null&&st.lay.bean[pl.seat]){const b=st.lay.bean[pl.seat];items.push({b:b.y+5,f:()=>{const h=hov(pl.seat);cx.save();cx.beginPath();cx.rect(0,0,256,b.y+2+h);cx.clip();person(b.x+6,b.y+8+h,{...OWN,moving:false,face:0});cx.restore()}})}
- else if(walkOn)items.push({b:pl.y,f:()=>person(pl.x,pl.y<99?pl.y-3:pl.y,{...OWN,moving:pl.moving,walk:pl.walk,face:pl.moving?pl.face:0})});
+ else if(walkOn)items.push({b:pl.y,f:()=>hero(pl.x,pl.y<99?pl.y-3:pl.y,pl.moving?pl.face:0)});
  if(st.staff.dj){items.push({b:120,f:()=>foxDJ(44,121)},{b:128,f:djBooth})}
  if(RD('feeder'))items.push({b:139,f:feederBot});
  if(robber)items.push({b:robber.y,f:drawRobber});
  petInit();items.push({b:BOWL.dog.y+2,f:bowls});for(const p of pets)items.push({b:p.y,f:()=>drawPet(p)});
  if(u.lava)st.lay.bean.forEach((b,i)=>items.push({b:b.y-.5,f:()=>beanBack(i)}));
- for(const c of cust)if(!c.hide)items.push({b:c.y,f:()=>c.del?drone(c):c.st=='bean'&&c.bean>=0?seated(c):person(c.x,c.y-(c.st=='dance'?Math.abs(Math.sin(tP*9+c.x))*2:0)-(c.st=='bean'?1-hov(c.bean):0),{...c,style:c.style||c.g.hair,moving:c.st=='bean'?false:c.moving,face:c.st=='bean'?0:undefined})});
+ for(const c of cust)if(!c.hide)items.push({b:c.y,f:()=>c.del?drone(c):c.st=='bean'&&c.bean>=0?seated(c):c.st=='dance'?(d=>person(c.x+d.dx,c.y+d.dy,{...c,style:c.style||c.g.hair,moving:d.moving,walk:d.walk,face:d.face}))(dancePose(tP,c.x*.37+c.y)):person(c.x,c.y-(c.st=='bean'?1-hov(c.bean):0),{...c,style:c.style||c.g.hair,moving:c.st=='bean'?false:c.moving,face:c.st=='bean'?0:undefined})});
  items.sort((a,b)=>a.b-b.b).forEach(i=>i.f());
  lights(E,u,f);partyFX(E);
  if(f>.8&&!arranging)R(0,0,256,144,`rgba(10,5,40,${((f-.8)/.2*.25).toFixed(3)})`);
@@ -780,6 +802,7 @@ function lights(E,u,f){const night=Math.max(0,(f-.6)/.4),hx=E.n;
  if(u.vend)glow(st.lay.vend.x+7,st.lay.vend.y+10,14,'rgba(79,243,255,A)',.1);
  if(u.coffee)glow(st.lay.coffee.x+13,st.lay.coffee.y+8,16,'rgba(255,178,79,A)',.1);
  if(u.video)glow(34,30,26,'rgba(79,243,255,A)',.12);
+ glow(DFLOOR.x+DFLOOR.w/2,DFLOOR.y+5,28,['rgba(255,79,216,A)','rgba(79,243,255,A)','rgba(198,255,79,A)','rgba(255,178,79,A)','rgba(180,140,255,A)'][(tP*2|0)%5],.12);
  if(u.disco&&pop(GI.disco,yF())>.5)glow(128+Math.sin(tP*2)*60,120,40,'rgba(255,79,216,A)',.08);
  cx.restore();
  if(rainy())for(let i=0;i<14;i++){const wx=6+(i*17)%52,wy=13+((i*23+tP*(6+i%4)*3)%52);Rf(wx,wy,T,1+(i%3)*T,'rgba(220,240,255,.55)');Rf(wx,wy-2,T,2,'rgba(220,240,255,.15)')}
@@ -923,11 +946,14 @@ const pl={x:26,y:96,path:[],pend:null,dir:1,walk:0,moving:false,sit:0,warn:0};
 const REG={x:26,y:96},DOOR_IN={x:238,y:99},SW=1200,PX0=-300,DOORX=325;
 const SPOTS=[{id:'door',x:DOORX,y:103,y0:64,y1:106,tip:'Tap the door to go back inside.'},{id:'cart',x:130,y:106,y0:84,y1:116,tip:'Tap the cart for a stroopwafel.'},{id:'bench',x:420,y:110,y0:102,y1:122,tip:'Tap the bench to sit for a moment.'},{id:'board',x:505,y:105,y0:80,y1:112,tip:'Tap the notice board to put up flyers (once a month).'}];
 const atReg=()=>!walkOn||st.staff.clerk>0||(scene=='in'&&Math.hypot(pl.x-REG.x,pl.y-REG.y)<6);
-function toggleWalk(){walkOn=!walkOn;keys={};Object.assign(pl,{x:REG.x,y:REG.y,path:[],pend:null,sit:0,warn:0,ride:null,drive:0,seat:null});fishing=null;scene='in';
+function toggleWalk(){walkOn=!walkOn;keys={};Object.assign(pl,{x:REG.x,y:REG.y,path:[],pend:null,sit:0,warn:0,ride:null,drive:0,seat:null,dance:0});fishing=null;scene='in';
  if(walkOn){if(arranging)setArr(false);toast(st.staff.clerk?'Walk mode: your clerk bots cover the register.':'Walk mode: nobody gets served while you are away from the register!',1)}spdUI()}
+function toggleDance(){if(!walkOn||modal)return;if(pl.ride||pl.drive||pl.seat!=null){toast('Hop off first, then dance.',1);return}
+ pl.dance=pl.dance?0:1;pl.path=[];pl.pend=null;pl.sit=0;
+ if(pl.dance)toast(scene=='in'&&onFloor(pl.x,pl.y)?'You hit the dance floor!':'Busting a move! Hit the light-up floor in the shop to dance with the crowd.',1);spdUI()}
 function inOK(x,y){return(y>=99&&y<=142&&x>=6&&x<=244)||(y>=95&&y<99&&x>=8&&x<=66)}
 const outOK=(x,y)=>x>=PX0+6&&x<=SW-6&&y>=102&&y<=133;
-function walkTo(tx,ty,pend){pl.pend=pend||null;pl.sit=0;fishing=null;pl.seat=null;
+function walkTo(tx,ty,pend){if(pl.dance){pl.dance=0;spdUI()}pl.pend=pend||null;pl.sit=0;fishing=null;pl.seat=null;
  if(scene=='hboat'){pl.path=[{x:Math.max(10,Math.min(246,tx)),y:Math.max(104,Math.min(140,ty))}];return}
  if(scene=='out'&&pl.drive){pl.path=[{x:Math.max(PX0+61,Math.min(SW-19,tx)),y:137}];return}
  if(scene=='casino'){pl.path=[{x:Math.max(8,Math.min(248,tx)),y:Math.max(104,Math.min(142,ty))}];return}
@@ -939,6 +965,7 @@ function walkTo(tx,ty,pend){pl.pend=pend||null;pl.sit=0;fishing=null;pl.seat=nul
 function arrive(){const p=pl.pend;pl.pend=null;if(!p)return;
  if(p=='exit')return goOut();
  if(p.k=='mount')return mount(p.v);
+ if(p.k=='dance'){pl.dance=1;spdUI();return toast('You hit the dance floor!',1)}
  if(p.k=='sit'){if(cust.some(o=>o.bean===p.i))return toast('Someone grabbed that chair first.',1);pl.seat=p.i;tipUI();return toast(pick(['You sink into the gravity chair. Ahh.','The chair hums and lifts you an inch off the floor. Nice.']),1)}
  if(p.k=='rom')return openRom(p.id);if(p.k=='hb')return openHB();if(p.k=='fish')return startFish();
  if(p.k=='nap')return napHB();if(p.k=='rp'){setMusic(!music);spdUI();return toast(music?'You drop the needle. The cabin fills with music.':'You lift the needle. Just the sound of the canal now.',1)}if(p.k=='kit')return toast(high>0?'You eat cold noodles straight from the box. Life-changing.':'You make a cup of synth-caf in your tiny galley.',1);if(p.k=='hbexit')return leaveHB();
@@ -956,6 +983,7 @@ function doSpot(id){const k=K();
  if(id=='board'){if(st.done['fly'+st.m])return toast('Your flyers are already up this month.',1);const c=40*k;if(st.cash<c)return toast('Not enough cash to print flyers.',1);st.cash-=c;st.done['fly'+st.m]=1;st.fx.push({k:'visits',v:1.1,until:st.m+1});st.rep=Math.min(100,st.rep+1);toast(`Flyers up (${money(c)}). More shoppers this month, +1 rep.`,1);renderTab()}}
 function nearSpot(){return SPOTS.find(s=>Math.abs(s.x-pl.x)<12&&Math.abs(s.y-pl.y)<10)}
 function walkTip(){if(queue.length&&!atReg())return'A customer is waiting at the register! Tap the counter to go back.';
+ if(pl.dance)return'Dancing! Move or tap anywhere to stop. Press D to toggle.';
  if(scene=='in'&&pl.seat!=null)return'You are chilling in a gravity chair. Tap anywhere to get up, or hit Smoke.';
  if(scene=='hboat')return'Your houseboat. Tap the bunk to nap, the record player for music, the galley for a snack, or the door to go out.';
  if(fishing)return fishing.st=='bite'?'A BITE! Tap now!':'Fishing... tap the moment you see the "!".';
@@ -969,6 +997,7 @@ function walkClick(px,py){
  if(st.up.lava){const bi=st.lay.bean.findIndex(b=>px>=b.x-2&&px<=b.x+14&&py>=b.y-8&&py<=b.y+8);if(bi>=0&&pl.seat!==bi){if(!freeChair(bi)){toast('Someone is already sitting there.',1);return true}const sp=spot.bean(bi);walkTo(sp.x,sp.y,{k:'sit',i:bi});return true}}
  if(px>222&&py>26&&py<100){walkTo(DOOR_IN.x,DOOR_IN.y,'exit');return true}
  if(px>=4&&px<=62&&py>=78&&py<=107){walkTo(REG.x,REG.y);return true}
+ if(onFloor(px,py)){walkTo(Math.max(DFLOOR.x+4,Math.min(DFLOOR.x+DFLOOR.w-4,px)),Math.max(DFLOOR.y+4,Math.min(142,py)),{k:'dance'});return true}
  const cr=things().find(o=>o.k=='crate'&&px>=o.x-2&&px<=o.x+o.w+2&&py>=o.y-8&&py<=o.y+o.h+1);
  if(cr){const sp=spot.crate(cr.i);walkTo(sp.x,Math.min(142,sp.y+3),{k:'crate',i:cr.i});return true}
  walkTo(px,py);return true}
@@ -990,10 +1019,10 @@ let tipT2=0;
 function updPlayer(dt){if((tipT2+=dt)>.3){tipT2=0;tipUI()}if(pl.drive)st.hbx=pl.x-21;const sp=(pl.drive?45:pl.ride=='moto'?140:pl.ride=='bike'?75:34)*(volt>0&&!pl.ride?1.6:1)*dt,ok=scene=='out'?(pl.drive?driveOK:pl.ride?rideOK:outOK):scene=='casino'?casOK:scene=='hboat'?hbOK:inOK,kx=(keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0),ky=(keys.ArrowDown?1:0)-(keys.ArrowUp?1:0);
  if(pl.sit>0)pl.sit-=dt;
  if(queue.length&&!atReg()){if(!pl.warn){pl.warn=1;toast('A customer is waiting at the register!',1);tipUI()}}else if(pl.warn){pl.warn=0;tipUI()}
- if(kx||ky){fishing=null;pl.seat=null;pl.face=kx?(kx<0?2:3):(ky<0?1:0);pl.path=[];pl.pend=null;pl.sit=0;const nx=pl.x+kx*sp,ny=pl.y+ky*sp;if(ok(nx,ny)){pl.x=nx;pl.y=ny}else if(ok(nx,pl.y))pl.x=nx;else if(ok(pl.x,ny))pl.y=ny;pl.moving=true;pl.walk+=dt;
+ if(kx||ky){fishing=null;pl.seat=null;if(pl.dance){pl.dance=0;spdUI()}pl.face=kx?(kx<0?2:3):(ky<0?1:0);pl.path=[];pl.pend=null;pl.sit=0;const nx=pl.x+kx*sp,ny=pl.y+ky*sp;if(ok(nx,ny)){pl.x=nx;pl.y=ny}else if(ok(nx,pl.y))pl.x=nx;else if(ok(pl.x,ny))pl.y=ny;pl.moving=true;pl.walk+=dt;
   if(scene=='in'&&ky<0&&pl.x>=228&&pl.y<=99.5)goOut();else if(scene=='out'&&!pl.ride&&ky<0&&Math.abs(pl.x-DOORX)<8&&pl.y<=102.5)goIn();else if(scene=='casino'&&kx<0&&pl.x<=9)leaveCasino();else if(scene=='hboat'&&kx>0&&pl.x>=245)leaveHB();return}
  if(pl.path.length){const t=pl.path[0],dx=t.x-pl.x,dy=t.y-pl.y,d=Math.hypot(dx,dy);if(d>.3)pl.face=Math.abs(dx)>Math.abs(dy)?(dx<0?2:3):(dy<0?1:0);if(d<=sp){pl.x=t.x;pl.y=t.y;pl.path.shift();if(!pl.path.length){pl.moving=false;arrive();tipUI()}}else{pl.x+=dx/d*sp;pl.y+=dy/d*sp}pl.moving=pl.path.length>0;pl.walk+=dt}else pl.moving=false}
-document.addEventListener('keydown',e=>{if(!walkOn||modal||cut||/INPUT|SELECT/.test(e.target.tagName))return;if(e.key.startsWith('Arrow')){keys[e.key]=1;e.preventDefault()}else if(e.key=='e'||e.key=='E')interact();else if((e.key=='b'||e.key=='B')&&scene=='out'){if(pl.drive)stopDrive();else rideToggle()}});
+document.addEventListener('keydown',e=>{if(!walkOn||modal||cut||/INPUT|SELECT/.test(e.target.tagName))return;if(e.key.startsWith('Arrow')){keys[e.key]=1;e.preventDefault()}else if(e.key=='e'||e.key=='E')interact();else if(e.key=='d'||e.key=='D')toggleDance();else if((e.key=='b'||e.key=='B')&&scene=='out'){if(pl.drive)stopDrive();else rideToggle()}});
 document.addEventListener('keyup',e=>{delete keys[e.key]});
 window.addEventListener('blur',()=>{keys={}});
 
@@ -1063,10 +1092,10 @@ function drawStreet(){SIGNS=[];const f=party?.93:st.mt/MONTH,night=f>.72,dusk=f>
  CHESS.forEach((t,i)=>items.push({b:118,f:()=>chessTable(t,i)}));
  for(const s of strl)items.push({b:s.y,f:()=>person(s.x,s.y,{...s,face:s.shop&&Math.abs(s.x-DOORX)<2?1:s.d>0?3:2})});
  const meFront=!pl.drive&&!pl.ride&&pl.y>=125;
- if(!pl.drive&&!meFront)items.push({b:pl.y,f:()=>{if(pl.ride){const f=pl.face==2?-1:1;vehicle(pl.ride,pl.x,pl.y,f,pl.moving);person(pl.x,pl.y-5,{...OWN,moving:false,walk:0,face:f<0?2:3});return}const sit=pl.sit>0;person(pl.x,pl.y-(sit?2:0),{...OWN,moving:pl.moving,walk:pl.walk,face:pl.moving?pl.face:0})}});
+ if(!pl.drive&&!meFront)items.push({b:pl.y,f:()=>{if(pl.ride){const f=pl.face==2?-1:1;vehicle(pl.ride,pl.x,pl.y,f,pl.moving);person(pl.x,pl.y-5,{...OWN,moving:false,walk:0,face:f<0?2:3});return}const sit=pl.sit>0;if(sit)person(pl.x,pl.y-2,{...OWN,moving:false,walk:0,face:0});else hero(pl.x,pl.y,pl.moving?pl.face:0)}});
  items.sort((a,b)=>a.b-b.b).forEach(i=>i.f());
  for(const b of bikes)drawLane(b);
- if(meFront)person(pl.x,pl.y,{...OWN,moving:pl.moving,walk:pl.walk,face:pl.moving?pl.face:fishing?(fishing.bx<pl.x?2:3):0});
+ if(meFront)hero(pl.x,pl.y,pl.moving?pl.face:fishing?(fishing.bx<pl.x?2:3):0);
  for(const f of fires)drawFire(f);
  if(st.up.hboat)drawHB(st.hbx||300);
  if(fishing)drawFishing();
@@ -1083,7 +1112,7 @@ function drawStreet(){SIGNS=[];const f=party?.93:st.mt/MONTH,night=f>.72,dusk=f>
 /* ---------- rides ---------- */
 const park={bike:292,moto:268},LAMPS=[-250,-150,-40,95,236,452,580,680,860,1150];
 const rideOK=(x,y)=>x>=PX0+6&&x<=SW-6&&y>=127&&y<=131;
-function mount(k){if(!st.up[k])return;if(pl.ride)dismount();pl.ride=k;pl.x=park[k];pl.y=129;pl.path=[];pl.face=3;toast(k=='moto'?'VRRRM. The motorcycle roars to life.':'You hop on your bike. Ring ring!',1);beep(k=='moto'?110:1400,.15);tipUI()}
+function mount(k){if(!st.up[k])return;if(pl.ride)dismount();pl.dance=0;pl.ride=k;pl.x=park[k];pl.y=129;pl.path=[];pl.face=3;toast(k=='moto'?'VRRRM. The motorcycle roars to life.':'You hop on your bike. Ring ring!',1);beep(k=='moto'?110:1400,.15);tipUI()}
 function dismount(){if(!pl.ride)return;park[pl.ride]=Math.max(10,Math.min(SW-10,pl.x));pl.ride=null;pl.y=121;pl.path=[];tipUI()}
 function rideToggle(){if(pl.ride)return dismount();const k=['moto','bike'].find(k=>st.up[k]&&Math.abs(park[k]-pl.x)<16&&Math.abs(pl.y-121)<12);if(k)mount(k);else if(st.up.bike||st.up.moto)toast('Walk over to your ride first.',1)}
 function vehicle(k,x,y,f,mv){x=Math.round(x);y=Math.round(y);const P=(dx,dy,w,h,c)=>R(f>0?x+dx:x-dx-w+1,y+dy,w,h,c),L=(a,b,c2,d,col)=>{const n=Math.ceil(Math.hypot(c2-a,d-b)*SC)+1;for(let i=0;i<=n;i++){const t=i/n;Rf(x+(a+(c2-a)*t)*f-T,y+b+(d-b)*t-T,2*T,2*T,col)}},
@@ -1174,7 +1203,7 @@ function drawCasino(){
  items.push({b:106,f:()=>{person(160,106,{kind:'robot',style:'',shell:'#c8a040',glow:'#ff3a3a',apron:0,arm:bj&&bj.st=='play'})}});
  items.push({b:101,f:()=>{mob(224,98,2,0,1);R(206,96,36,5,'#2a1a10');R(206,96,36,1,'#c8a040');Rf(229,92,2,T*2,'#5a3a1e');Rf(231,92,T*2,T*2,(tP*4|0)%2?'#ff6a2a':'#ffd27a')}});
  items.push({b:116,f:()=>mob(198,116,5,1)},{b:116,f:()=>mob(250,116,1,1)});
- if(walkOn)items.push({b:pl.y,f:()=>person(pl.x,pl.y,{...OWN,moving:pl.moving,walk:pl.walk,face:pl.moving?pl.face:0})});
+ if(walkOn)items.push({b:pl.y,f:()=>hero(pl.x,pl.y,pl.moving?pl.face:0)});
  items.sort((a,b)=>a.b-b.b).forEach(i=>i.f());
  for(let i=0;i<3;i++){const t=(tP*.25+i/3)%1;cx.fillStyle=`rgba(200,200,200,${(.25*(1-t)).toFixed(2)})`;cx.beginPath();cx.arc(232+Math.sin(t*6+i)*3,90-t*30,1+t*4,0,7);cx.fill()}
  cx.save();cx.globalCompositeOperation='lighter';glow(64,8,40,'rgba(255,220,150,A)',.14);glow(160,8,40,'rgba(255,220,150,A)',.14);glow(64,112,40,'rgba(93,255,154,A)',.08);glow(160,112,40,'rgba(255,200,120,A)',.08);glow(64,40,30,'rgba(93,255,154,A)',.1);glow(160,40,40,'rgba(255,58,58,A)',.12);glow(13,46,10,'rgba(255,58,58,A)',.15);cx.restore();
@@ -1359,7 +1388,7 @@ function drawHBInside(){const b=hbBob();cx.save();cx.translate(0,b);
  R(110,94,8,12,'#3a8a4a');R(112,90,4,4,'#4aa85a');R(109,106,10,2,'#7a4a22');
  R(228,54,20,52,'#2a1a10');R(230,56,16,50,'#7a4a22');R(237,56,T,50,'#2a1a10');Rf(232,80,T*2,2,'#c8a040');cx.font='3px "Press Start 2P",monospace';cx.textAlign='center';cx.fillStyle='#ffd27a';cx.fillText('DECK',238,50);
  R(120,0,1,8,'#888');R(116,8,9,4,'#ffd27a');
- if(walkOn)person(pl.x,pl.y,{...OWN,moving:pl.moving,walk:pl.walk,face:pl.moving?pl.face:0});
+ if(walkOn)hero(pl.x,pl.y,pl.moving?pl.face:0);
  cx.save();cx.globalCompositeOperation='lighter';glow(120,14,46,'rgba(255,210,122,A)',.18);glow(128,42,60,'rgba(120,200,255,A)',.05);cx.restore();cx.restore();
  const v=cx.createRadialGradient(128,80,60,128,80,170);v.addColorStop(0,'rgba(0,0,10,0)');v.addColorStop(1,'rgba(0,0,10,.35)');cx.fillStyle=v;cx.fillRect(0,0,256,144);
  cx.fillStyle='rgba(0,0,0,.10)';for(let yy=T*2;yy<144;yy+=1)cx.fillRect(0,yy,256,T)}
