@@ -30,7 +30,9 @@ Further along the canal:
 
 More to find:
 
-- **DJ Fennec:** hire the fox-head DJ (Staff tab) and he plays at his own turntable booth, and shoppers dance. You can rename him.
+- **DJ Fox:** hire the fox-head DJ (Staff tab). He stands behind his own turntable booth, scratching, and shoppers dance. You can rename him.
+- **Gravity lounge:** in Walk mode, tap a free chair to sit in it yourself.
+- **Robot Park:** at the far left of the canal, robots play chess. Sit down at a table and play a real game of chess against Pawnbot 3000 (easy), Rook-9 or Grandmaster Gearhart (hard) for money.
 - **Pets:** research the **Pet Auto-Feeder** and a little robot keeps Biscuit and Pixel fed.
 - **Decor:** buy the **Interior designer** upgrade, then pick wallpaper and neon themes at the top of the Shop tab.
 - **Aliens:** they now shop and stroll among the humans, robots and cyborgs.
@@ -38,7 +40,7 @@ More to find:
 - **Bike lane:** cyclists and skateboarders, and about once per in-game day (one month) somebody wipes out and sits there seeing stars.
 - **De Wallen:** the red light district stretch of the canal.
 - **Fishing:** buy a **Fishing rod**, tap the canal and tap again when you see "!". Your catch is sold on the spot.
-- **Houseboat:** buy it, then tap it to go aboard (nap, music, galley) or take the wheel and cruise the canal.
+- **Houseboat:** buy it, then tap it to go aboard (nap, music, galley) or take the wheel on deck and steer it along the canal.
 - **Romance:** Mira (barista), Nova-9 (android musician) and Zara (alien jazz singer) hang out on the canal street. Chat, give gifts, go on dates, and maybe become partners. Their lines live in `dialogue.js`, so you can edit them or add new characters.
 - **The Lucky 7:** Texas Hold'em against three wiseguys, working slot machines, and blackjack.
 
