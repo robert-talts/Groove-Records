@@ -9,6 +9,9 @@ const StreetView := preload("res://scripts/street_view.gd")
 const CasinoView := preload("res://scripts/casino_view.gd")
 const HboatView := preload("res://scripts/hboat_view.gd")
 const Activities := preload("res://scripts/activities.gd")
+const Lighting := preload("res://scripts/lighting.gd")
+const UiArt := preload("res://scripts/ui_art.gd")
+const PALETTE := ["#05060c", "#0e1222", "#141824", "#1c2232", "#2a3446", "#3a4458", "#5a6478", "#7a8aa0", "#9aa6b8", "#c8d0dc", "#e8f4ff", "#14103c", "#2a1038", "#5a1e70", "#3a1a6a", "#b48cff", "#ff4fd8", "#ff6ab0", "#c83aa8", "#7a1a3a", "#4ff3ff", "#2a8ad8", "#1a5aa0", "#0e1630", "#78c8ff", "#5a8cff", "#c6ff4f", "#5dff9a", "#2f8a3a", "#1e4a2a", "#ffe24f", "#ffd27a", "#ffb24f", "#ff8a3d", "#e0883a", "#ff4f6a", "#c8102e", "#6a0814", "#8a5a36", "#5a3a22", "#3a2214", "#b07a3a", "#e8dcc0", "#f1c27d", "#c68642", "#8d5524", "#7fa8c0", "#2a4a5a"]
 
 const UI_FONT := preload("res://art/fonts/vt323.woff2")
 const PIX_FONT := preload("res://art/fonts/press_start_2p.woff2")
@@ -20,6 +23,11 @@ uniform sampler2D screen_texture : hint_screen_texture, filter_linear;
 uniform float bloom = 0.65;
 uniform float chroma = 1.0;
 uniform float high = 0.0;
+uniform bool pal_on = true;
+uniform float pal_mix = 0.6;
+uniform float cell = 5.0;
+uniform vec3 pal[48];
+const float bayer[16] = {0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0};
 vec3 bright(vec2 uv) {
 	vec3 c = texture(screen_texture, uv).rgb;
 	float m = max(c.r, max(c.g, c.b));
@@ -31,13 +39,27 @@ void fragment() {
 	vec2 px = SCREEN_PIXEL_SIZE;
 	float ca = chroma * px.x * 1.3 * (0.3 + length(uv - 0.5) * 1.6);
 	vec3 col = vec3(texture(screen_texture, uv + vec2(ca, 0.0)).r, texture(screen_texture, uv).g, texture(screen_texture, uv - vec2(ca, 0.0)).b);
+	vec2 cp = floor(FRAGCOORD.xy / cell);
+	vec2 suv = (cp + 0.5) * cell * px;
 	vec3 b = vec3(0.0);
 	for (int i = 0; i < 12; i++) {
 		float a = float(i) * 0.5236;
 		vec2 o = vec2(cos(a), sin(a));
-		b += bright(uv + o * px * 5.0) + bright(uv + o * px * 12.0) * 0.7 + bright(uv + o * px * 24.0) * 0.4;
+		b += bright(suv + o * px * 5.0) + bright(suv + o * px * 12.0) * 0.7 + bright(suv + o * px * 24.0) * 0.4;
 	}
 	col += b / 25.0 * bloom;
+	if (pal_on) {
+		int bi = int(mod(cp.x, 4.0)) + int(mod(cp.y, 4.0)) * 4;
+		vec3 c = col + (bayer[bi] / 16.0 - 0.47) * 0.022;
+		float best = 1e9;
+		vec3 bc = c;
+		for (int i = 0; i < 48; i++) {
+			vec3 d = c - pal[i];
+			float dd = dot(d * d, vec3(2.0, 4.0, 3.0));
+			if (dd < best) { best = dd; bc = pal[i]; }
+		}
+		col = mix(col, bc, pal_mix);
+	}
 	vec3 tint = 0.5 + 0.5 * cos(6.2831 * (TIME * 0.15 + vec3(0.0, 0.33, 0.67)));
 	col = mix(col, col * (0.6 + tint * 0.9), 0.35 * high);
 	COLOR = vec4(col, 1.0);
@@ -94,6 +116,15 @@ var fx_on := true
 var fx_btn: Button
 var theme: Theme
 var fx_layer: Node2D
+var lighting
+var fade_rect: ColorRect
+var last_scene := ""
+var shake := 0.0
+var shown_cash := 0.0
+var title_mode := false
+var title_t := 0.0
+var title_box: Control
+var had_party := false
 
 
 func _ready() -> void:
@@ -105,6 +136,8 @@ func _ready() -> void:
 	street = StreetView.new(); street.pl = pl; world.add_child(street)
 	casino = CasinoView.new(); casino.pl = pl; world.add_child(casino)
 	hboat = HboatView.new(); hboat.pl = pl; world.add_child(hboat)
+	lighting = Lighting.new()
+	world.add_child(lighting)
 	fx_layer = Node2D.new()
 	fx_layer.draw.connect(_draw_fx)
 	world.add_child(fx_layer)
@@ -119,19 +152,37 @@ func _ready() -> void:
 	hl.add_child(bb)
 	post_rect = _shader_rect(POST_SHADER, Rect2(0, 0, 1280, 720))
 	hl.add_child(post_rect)
+	var pal = PackedVector3Array()
+	for h in PALETTE:
+		var c = Color(h)
+		pal.append(Vector3(c.r, c.g, c.b))
+	post_rect.material.set_shader_parameter("pal", pal)
+	fade_rect = ColorRect.new()
+	fade_rect.size = Vector2(1280, 720)
+	fade_rect.color = Color(0.01, 0.01, 0.03, 0)
+	fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hl.add_child(fade_rect)
+	Input.set_custom_mouse_cursor(UiArt.cursor(), Input.CURSOR_ARROW, Vector2(0, 0))
 	theme = _make_theme()
 	_build_ui()
 	Game.toast.connect(_on_toast)
 	Game.changed.connect(_rebuild)
 	Game.ask.connect(func(e): events.append(e); _next_event())
 	Game.robbery.connect(_start_robbery)
-	_intro()
+	_title()
 
 
 # ---------- loop ----------
 func _process(dt: float) -> void:
 	dt = minf(dt, 0.05)
-	var running = not paused and overlay == null and not Game.s.over
+	if title_mode:
+		title_t += dt
+		pl.scene = "out"
+		pl.pos.x = 330 + sin(title_t * 0.06) * 520
+		pl.pos.y = 112
+		Game.s.mt = 52.0
+		street.sim(dt)
+	var running = not paused and overlay == null and not Game.s.over and not title_mode
 	if running:
 		var d = dt * speed
 		Game.tick(d)
@@ -153,17 +204,42 @@ func _process(dt: float) -> void:
 	puffs = puffs.filter(func(q): return q.life > 0)
 	fx_layer.queue_redraw()
 	var I = clampf(minf(Game.high / 8.0, 1.0), 0, 1)
-	post_rect.visible = fx_on or I > 0
+	var S = Settings.d
+	post_rect.visible = S.bloom or S.palette or I > 0
 	post_rect.material.set_shader_parameter("high", I)
-	post_rect.material.set_shader_parameter("bloom", 0.65 if fx_on else 0.0)
-	post_rect.material.set_shader_parameter("chroma", 1.0 if fx_on else 0.0)
-	water_rect.visible = fx_on and pl.scene == "out"
+	post_rect.material.set_shader_parameter("bloom", 0.65 if S.bloom else 0.0)
+	post_rect.material.set_shader_parameter("chroma", 1.0 if S.bloom else 0.0)
+	post_rect.material.set_shader_parameter("pal_on", S.palette)
+	var win = get_window().size
+	post_rect.material.set_shader_parameter("cell", SCALE * minf(win.x / 1280.0, win.y / 1080.0))
+	water_rect.visible = S.reflections and pl.scene == "out"
+	var view = {"in": shop, "out": street, "casino": casino, "hboat": hboat}[pl.scene]
+	lighting.sync(view.lights(), Vector2(-street.cam_x, 0) if pl.scene == "out" else Vector2.ZERO, view.ambient(), S.lights)
+	if pl.scene != last_scene:
+		if last_scene != "":
+			fade_rect.color.a = 1.0
+			create_tween().tween_property(fade_rect, "color:a", 0.0, 0.35)
+		last_scene = pl.scene
+	if shake > 0:
+		shake -= dt
+		world.position = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake * 14
+	else:
+		world.position = Vector2.ZERO
+	var party_now = Game.party != null
+	if party_now and not had_party:
+		shake_screen(0.25)
+	had_party = party_now
 	_hud()
 	ui_t += dt
 	if ui_t > 1.5:
 		ui_t = 0.0
 		if not _menu_open():
 			_rebuild()
+
+
+func shake_screen(a: float) -> void:
+	if Settings.d.shake:
+		shake = a
 
 
 func _shader_rect(code: String, r: Rect2) -> ColorRect:
@@ -197,11 +273,11 @@ func _make_theme() -> Theme:
 		ff.antialiasing = TextServer.FONT_ANTIALIASING_NONE
 	th.default_font = UI_FONT
 	th.default_font_size = 22
-	th.set_stylebox("normal", "Button", _sb("#1e2742"))
-	th.set_stylebox("hover", "Button", _sb("#2a3556"))
-	th.set_stylebox("pressed", "Button", _sb("#ff4fd8"))
-	th.set_stylebox("hover_pressed", "Button", _sb("#ff6ae0"))
-	th.set_stylebox("disabled", "Button", _sb("#141a2e", "#1e2742"))
+	th.set_stylebox("normal", "Button", UiArt.frame(Color("#1e2742"), Color("#3a4a78"), Color("#7a8aa0")))
+	th.set_stylebox("hover", "Button", UiArt.frame(Color("#2a3556"), Color("#4ff3ff"), Color("#9fefff")))
+	th.set_stylebox("pressed", "Button", UiArt.frame(Color("#ff4fd8"), Color("#ffd1f4"), Color("#ffffff")))
+	th.set_stylebox("hover_pressed", "Button", UiArt.frame(Color("#ff6ae0"), Color("#ffffff"), Color("#ffffff")))
+	th.set_stylebox("disabled", "Button", UiArt.frame(Color("#141a2e"), Color("#1e2742"), Color("#1e2742")))
 	th.set_stylebox("focus", "Button", _sb("#00000000", "#c6ff4f", 3))
 	th.set_color("font_color", "Button", Color("#e8f4ff"))
 	th.set_color("font_hover_color", "Button", Color("#ffffff"))
@@ -471,10 +547,19 @@ func _unhandled_input(e: InputEvent) -> void:
 			"out": _walk_to(street.click(p))
 			"casino": _walk_to(casino.click(p))
 			"hboat": _walk_to(hboat.click(p))
+	elif e is InputEventJoypadButton and e.pressed:
+		match e.button_index:
+			JOY_BUTTON_A: _interact()
+			JOY_BUTTON_Y: _toggle_walk()
+			JOY_BUTTON_START: _set_speed(0.0 if not paused else speed)
+			JOY_BUTTON_B: _ride_key()
+			JOY_BUTTON_X: act.smoke()
 	elif e is InputEventKey and e.pressed and not e.echo:
 		match e.keycode:
 			KEY_SPACE: _set_speed(0.0 if not paused else speed)
 			KEY_W: _toggle_walk()
+			KEY_E, KEY_ENTER: _interact()
+			KEY_ESCAPE: _settings()
 			KEY_B:
 				if pl.scene == "out":
 					if pl.drive:
@@ -486,6 +571,49 @@ func _unhandled_input(e: InputEvent) -> void:
 							if Game.up(k) > 0 and absf(street.park[k] - pl.pos.x) < 16:
 								_mount(k)
 								break
+
+
+func _ride_key() -> void:
+	if pl.scene != "out":
+		return
+	if pl.drive:
+		_stop_drive()
+	elif pl.ride != "":
+		_dismount()
+	else:
+		for k in ["moto", "bike"]:
+			if Game.up(k) > 0 and absf(street.park[k] - pl.pos.x) < 16:
+				_mount(k)
+				return
+
+
+## Use whatever is in front of you (E / Enter / controller A).
+func _interact() -> void:
+	if overlay != null or title_mode:
+		return
+	if not pl.walk_on:
+		_toggle_walk()
+		return
+	if pl.scene == "out":
+		if pl.drive:
+			return _stop_drive()
+		if pl.ride != "":
+			return _dismount()
+		if street.fishing != null and street.fishing.st == "bite":
+			return street.catch_fish()
+	var view = {"in": shop, "out": street, "casino": casino, "hboat": hboat}[pl.scene]
+	var off = Vector2(street.cam_x, 0) if pl.scene == "out" else Vector2.ZERO
+	for probe in [Vector2(0, -8), Vector2(0, -16), Vector2(-10, -8), Vector2(10, -8), Vector2(0, -24), Vector2(0, 6)]:
+		var r = view.click(pl.pos + probe - off)
+		if r.get("act", "") in ["", "wait", "norod", "fish", "catch"]:
+			continue
+		if not r.has("to") or r.to.distance_to(pl.pos) < 24:
+			_walk_to(r)
+			return
+	if pl.scene == "out" and pl.pos.y >= 124 and Game.up("rod") > 0:
+		street.start_fish()
+		return
+	Game.say("Nothing to use here. Walk up to something and press E (or A on a controller).", false)
 
 
 func _toggle_walk() -> void:
@@ -533,11 +661,8 @@ func popup(title: String, build: Callable) -> void:
 		overlay.queue_free()
 		overlay.visible = false
 	overlay = PanelContainer.new()
-	var sb = StyleBoxFlat.new()
-	sb.bg_color = Color("#141a2e")
-	sb.border_color = Color("#4ff3ff")
-	sb.set_border_width_all(3)
-	sb.set_content_margin_all(20)
+	var sb = UiArt.frame(Color("#141a2e"), Color("#4ff3ff"), Color("#9fefff"), 4)
+	sb.set_content_margin_all(22)
 	overlay.add_theme_stylebox_override("panel", sb)
 	overlay.custom_minimum_size = Vector2(760, 0)
 	overlay.theme = theme
@@ -558,7 +683,15 @@ func popup(title: String, build: Callable) -> void:
 	if is_instance_valid(me):
 		me.size = Vector2.ZERO
 		me.position = Vector2((1280 - me.size.x) / 2.0, maxf(10, (720 - me.size.y) / 2.0))
-		me.modulate.a = 1.0
+		me.pivot_offset = me.size / 2.0
+		me.scale = Vector2(0.94, 0.94)
+		var tw = create_tween().set_parallel()
+		tw.tween_property(me, "modulate:a", 1.0, 0.14)
+		tw.tween_property(me, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		for b in me.find_children("*", "BaseButton", true, false):
+			if not b.disabled:
+				b.grab_focus()
+				break
 
 
 func close_popup() -> void:
@@ -651,11 +784,8 @@ func _build_ui() -> void:
 	var panel = PanelContainer.new()
 	panel.position = Vector2(0, 720)
 	panel.size = Vector2(1280, 360)
-	var sb = StyleBoxFlat.new()
-	sb.bg_color = Color("#0e1222")
-	sb.border_color = Color("#4ff3ff")
-	sb.border_width_top = 3
-	sb.content_margin_left = 16; sb.content_margin_right = 16; sb.content_margin_top = 8; sb.content_margin_bottom = 8
+	var sb = UiArt.frame(Color("#0e1222"), Color("#4ff3ff"), Color("#2a3556"), 3)
+	sb.content_margin_left = 16; sb.content_margin_right = 16; sb.content_margin_top = 10; sb.content_margin_bottom = 8
 	panel.add_theme_stylebox_override("panel", sb)
 	panel.theme = theme
 	ui.add_child(panel)
@@ -687,10 +817,10 @@ func _build_ui() -> void:
 	hud.add_child(smoke_btn)
 	music_btn = btn("Music: off", func(): Music.set_on(not Music.on))
 	hud.add_child(music_btn)
-	fx_btn = btn("FX: on", _toggle_fx)
+	fx_btn = btn("Settings", _settings)
 	hud.add_child(fx_btn)
 	hud.add_child(btn("Save", func(): Game.save_game(); Game.say("Game saved.", false)))
-	hud.add_child(btn("New game", _intro.bind(true)))
+	hud.add_child(btn("Menu", _title))
 	radio_row = HBoxContainer.new()
 	radio_row.add_theme_constant_override("separation", 10)
 	radio_row.add_child(btn("< Station", func(): _tune(-1)))
@@ -703,7 +833,9 @@ func _build_ui() -> void:
 	var tabs = HBoxContainer.new()
 	v.add_child(tabs)
 	for t in ["stock", "shop", "staff", "pets", "party", "chain", "goals", "research", "charts"]:
-		tabs.add_child(btn(t.capitalize(), func(): tab = t; _rebuild()))
+		var tb = btn(t.capitalize(), func(): tab = t; _rebuild())
+		tb.icon = UiArt.icon(t, Color("#4ff3ff"), 2)
+		tabs.add_child(tb)
 	var scroll = ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(1180, 180)
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -716,7 +848,8 @@ func _build_ui() -> void:
 
 func _hud() -> void:
 	lbl.Date.text = Game.date_str(Game.s.m)
-	lbl.Cash.text = Game.money(Game.s.cash)
+	shown_cash = lerpf(shown_cash, Game.s.cash, 0.18) if absf(shown_cash - Game.s.cash) > 1 else Game.s.cash
+	lbl.Cash.text = Game.money(shown_cash)
 	lbl.Cash.add_theme_color_override("font_color", Color("#ff5a6a") if Game.s.cash < 0 else Color("#4ff3ff"))
 	lbl.Rep.text = str(int(Game.s.rep))
 	lbl.Vibe.text = str(Game.vibe())
@@ -931,13 +1064,11 @@ func _rebuild() -> void:
 
 func _on_toast(msg: String) -> void:
 	var p = PanelContainer.new()
-	var sb = StyleBoxFlat.new()
-	sb.bg_color = Color(0.03, 0.04, 0.08, 0.88)
-	sb.border_color = Color("#4ff3ff")
-	sb.set_border_width_all(2)
-	sb.content_margin_left = 12; sb.content_margin_right = 12; sb.content_margin_top = 4; sb.content_margin_bottom = 4
+	var sb = UiArt.frame(Color(0.03, 0.04, 0.08, 0.9), Color("#4ff3ff"), Color("#9fefff"), 2)
 	p.add_theme_stylebox_override("panel", sb)
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.modulate.a = 0.0
+	create_tween().tween_property(p, "modulate:a", 1.0, 0.2)
 	var l = label(msg, 18)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.custom_minimum_size = Vector2(1200, 0)
@@ -947,7 +1078,13 @@ func _on_toast(msg: String) -> void:
 		var old = toasts.get_child(0)
 		toasts.remove_child(old)
 		old.queue_free()
-	get_tree().create_timer(4.5).timeout.connect(p.queue_free)
+	var wr = weakref(p)
+	get_tree().create_timer(4.2).timeout.connect(func():
+		var q = wr.get_ref()
+		if q != null:
+			var tw = create_tween()
+			tw.tween_property(q, "modulate:a", 0.0, 0.3)
+			tw.tween_callback(q.queue_free))
 
 
 # ---------- title screen and intro story ----------
@@ -961,9 +1098,107 @@ const STORY := [
 ]
 
 
-func _intro(force_new := false) -> void:
+func _title() -> void:
+	if overlay:
+		overlay.queue_free()
+		overlay = null
+	if title_box:
+		title_box.queue_free()
+	title_mode = true
 	paused = true
-	popup("Groove Tycoon", func(v):
+	pl.walk_on = false; pl.ride = ""; pl.drive = false; pl.scene = "out"
+	if not Music.on:
+		Music.set_on(true)
+	title_box = VBoxContainer.new()
+	title_box.theme = theme
+	title_box.add_theme_constant_override("separation", 12)
+	title_box.position = Vector2(0, 120)
+	title_box.size = Vector2(1280, 0)
+	ui.add_child(title_box)
+	var logo = Label.new()
+	logo.text = "GROOVE TYCOON"
+	logo.add_theme_font_override("font", PIX_FONT)
+	logo.add_theme_font_size_override("font_size", 64)
+	logo.add_theme_color_override("font_color", Color("#4ff3ff"))
+	logo.add_theme_color_override("font_shadow_color", Color("#ff4fd8"))
+	logo.add_theme_constant_override("shadow_offset_x", 6)
+	logo.add_theme_constant_override("shadow_offset_y", 6)
+	logo.add_theme_color_override("font_outline_color", Color("#070912"))
+	logo.add_theme_constant_override("outline_size", 12)
+	logo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title_box.add_child(logo)
+	var sub = label("A record shop on an Amsterdam canal · 2070 to 2089", 20, Color("#ffd1f4"))
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title_box.add_child(sub)
+	var gap = Control.new()
+	gap.custom_minimum_size = Vector2(0, 40)
+	title_box.add_child(gap)
+	var col = VBoxContainer.new()
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_theme_constant_override("separation", 10)
+	var latest = Game.latest_slot()
+	var items = []
+	if latest > 0:
+		var inf = Game.slot_info(latest)
+		items.append(["Continue: %s, %s" % [inf.name, inf.date], func(): _load_slot(latest)])
+	items.append(["New game", _new_game])
+	if latest > 0:
+		items.append(["Load game", _load_menu])
+	items.append(["Settings", _settings])
+	items.append(["Quit", func(): get_tree().quit()])
+	for it in items:
+		var b = btn(it[0], it[1])
+		b.custom_minimum_size = Vector2(420, 52)
+		b.add_theme_font_size_override("font_size", 28)
+		var c = CenterContainer.new()
+		c.add_child(b)
+		col.add_child(c)
+	title_box.add_child(col)
+	var hint = label("Mouse, keyboard (arrows, E, W, B, Space) or a controller", 14, Color("#93a8cc"))
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title_box.add_child(hint)
+	logo.pivot_offset = Vector2(640, 40)
+	var tw = logo.create_tween().set_loops()
+	tw.tween_property(logo, "modulate", Color(1.15, 1.15, 1.15), 1.2)
+	tw.tween_property(logo, "modulate", Color(0.9, 0.9, 0.95), 1.2)
+	await get_tree().process_frame
+	for b in title_box.find_children("*", "Button", true, false):
+		b.grab_focus()
+		break
+
+
+func _close_title() -> void:
+	title_mode = false
+	if title_box:
+		title_box.queue_free()
+		title_box = null
+
+
+func _slot_label(i: int) -> String:
+	var inf = Game.slot_info(i)
+	return "Slot %d: empty" % i if inf.is_empty() else "Slot %d: %s · %s · %s" % [i, inf.name, inf.date, Game.money(inf.cash)]
+
+
+func _load_slot(i: int) -> void:
+	if Game.load_game(i):
+		_close_title()
+		_start()
+
+
+func _load_menu() -> void:
+	popup("Load game", func(v):
+		for i in range(1, 4):
+			var h = HBoxContainer.new()
+			var b = btn(_slot_label(i), _load_slot.bind(i), Game.slot_info(i).is_empty())
+			b.custom_minimum_size = Vector2(560, 44)
+			h.add_child(b)
+			h.add_child(btn("Delete", func(): Game.delete_slot(i); _load_menu(), Game.slot_info(i).is_empty()))
+			v.add_child(h)
+		v.add_child(btn("Back", close_popup)))
+
+
+func _new_game() -> void:
+	popup("New game", func(v):
 		v.add_child(label("It's January 2070. Most music gets beamed straight into people's implants, but you've opened a record shop anyway: a narrow old canal house in Amsterdam and two crates of records. In twenty years, will you still be a corner kiosk, or a chain from Neo Tokyo to Mars?", 18))
 		var name_row = HBoxContainer.new()
 		name_row.add_child(label("Shop name  ", 18))
@@ -977,17 +1212,63 @@ func _intro(force_new := false) -> void:
 		story.text = "Play the intro story"
 		story.button_pressed = true
 		v.add_child(story)
-		var btns = HBoxContainer.new()
-		btns.add_theme_constant_override("separation", 12)
-		v.add_child(btns)
-		btns.add_child(btn("Open the shop", func():
-			Game.new_game(le.text)
-			if story.button_pressed:
-				_story(0)
-			else:
-				_start()))
-		if Game.has_save() and not force_new:
-			btns.add_child(btn("Continue saved game", func(): Game.load_game(); _start())))
+		v.add_child(label("Save slot:", 16, Color("#93a8cc")))
+		for i in range(1, 4):
+			var used = not Game.slot_info(i).is_empty()
+			v.add_child(btn(_slot_label(i) + ("  (overwrite)" if used else ""), func():
+				Game.slot = i
+				Game.new_game(le.text)
+				_close_title()
+				if story.button_pressed:
+					_story(0)
+				else:
+					_start()))
+		v.add_child(btn("Back", close_popup)))
+
+
+func _intro(_force_new := false) -> void:
+	_title()
+
+
+func _settings() -> void:
+	var was_paused = paused
+	paused = true
+	popup("Settings", func(v):
+		var S = Settings.d
+		var toggles = [["fullscreen", "Fullscreen"], ["bloom", "Neon bloom"], ["palette", "Retro palette dithering"], ["lights", "Dynamic lights"],
+			["reflections", "Canal reflections"], ["scanlines", "Scanlines"], ["shake", "Screen shake"]]
+		var grid = GridContainer.new()
+		grid.columns = 2
+		grid.add_theme_constant_override("h_separation", 24)
+		for t in toggles:
+			var cb = CheckButton.new()
+			cb.text = t[1]
+			cb.button_pressed = bool(S[t[0]])
+			cb.toggled.connect(func(on): Settings.set_v(t[0], on))
+			grid.add_child(cb)
+		v.add_child(grid)
+		var wrow = HBoxContainer.new()
+		wrow.add_child(label("Window size  ", 16))
+		for i in Settings.WINDOWS.size():
+			var w = Settings.WINDOWS[i]
+			var b = btn("%dx%d" % [w[0], w[1]], func(): Settings.set_v("window", i); _settings())
+			b.toggle_mode = true
+			b.button_pressed = int(S.window) == i
+			wrow.add_child(b)
+		v.add_child(wrow)
+		var mrow = HBoxContainer.new()
+		mrow.add_child(label("Music volume  ", 16))
+		var sl = HSlider.new()
+		sl.min_value = 0; sl.max_value = 1; sl.step = 0.05
+		sl.value = float(S.music_vol)
+		sl.custom_minimum_size = Vector2(320, 32)
+		sl.value_changed.connect(func(x): Settings.set_v("music_vol", x))
+		mrow.add_child(sl)
+		v.add_child(mrow)
+		v.add_child(label("Controller: left stick or d-pad moves, A uses, Y walk mode, B bike/boat, X smoke, Start pauses.", 14, Color("#93a8cc")))
+		v.add_child(btn("Done", func():
+			close_popup()
+			paused = was_paused if not title_mode else true)))
 
 
 func _story(i: int) -> void:
@@ -1003,6 +1284,7 @@ func _story(i: int) -> void:
 
 
 func _start() -> void:
+	_close_title()
 	if overlay:
 		overlay.queue_free()
 		overlay = null

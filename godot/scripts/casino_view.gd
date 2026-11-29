@@ -79,3 +79,12 @@ func _draw() -> void:
 		it[1].call()
 	draw_rect(Rect2(0, 0, 256, 144), Color(0.35, 0.15, 0.24, 0.1))
 	screen_fx(0.5)
+
+
+func lights() -> Array:
+	return [[64, 10, 70, C("#ffdc96"), 0.7], [160, 10, 70, C("#ffdc96"), 0.7], [64, 40, 30, C("#5dff9a"), 0.5], [160, 40, 36, C("#ff3a3a"), 0.55],
+		[13, 46, 14, C("#ff3a3a"), 0.6], [117, 86, 18, Color.from_hsv(fmod(tp * 0.5, 1.0), 0.8, 1.0), 0.6], [224, 80, 30, C("#ff8a3d"), 0.35]]
+
+
+func ambient() -> Color:
+	return Color(0.78, 0.72, 0.78)

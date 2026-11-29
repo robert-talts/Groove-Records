@@ -12,6 +12,7 @@ config/features=PackedStringArray("4.3", "GL Compatibility")
 
 Game="*res://scripts/game.gd"
 Music="*res://scripts/music.gd"
+Settings="*res://scripts/settings.gd"
 
 [display]
 

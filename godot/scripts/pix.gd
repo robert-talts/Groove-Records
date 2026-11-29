@@ -191,8 +191,9 @@ func screen_fx(dark := 0.35) -> void:
 		_vig.width = 128
 		_vig.height = 72
 	draw_texture_rect(_vig, Rect2(0, 0, 256, 144), false, Color(1, 1, 1, dark))
-	for yy in 144:
-		draw_rect(Rect2(0, yy + T * 2, 256, T), Color(0, 0, 0, 0.1))
+	if Settings.d.scanlines:
+		for yy in 144:
+			draw_rect(Rect2(0, yy + T * 2, 256, T), Color(0, 0, 0, 0.1))
 
 
 ## An album cover with one of 12 designs (and sometimes vinyl peeking out).

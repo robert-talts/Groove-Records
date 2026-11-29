@@ -685,20 +685,58 @@ func don_rescue() -> void:
 
 
 # ---------- saving ----------
+var slot := 1
+
+
+func slot_path(i: int) -> String:
+	return "user://groove_save_%d.json" % i
+
+
 func save_game() -> void:
-	var f = FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	s.saved_at = Time.get_unix_time_from_system()
+	var f = FileAccess.open(slot_path(slot), FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify(s))
 
 
+func slot_info(i: int) -> Dictionary:
+	if i == 1 and not FileAccess.file_exists(slot_path(1)) and FileAccess.file_exists(SAVE_PATH):
+		DirAccess.rename_absolute(SAVE_PATH, slot_path(1))
+	if not FileAccess.file_exists(slot_path(i)):
+		return {}
+	var d = JSON.parse_string(FileAccess.open(slot_path(i), FileAccess.READ).get_as_text())
+	if typeof(d) != TYPE_DICTIONARY or not d.has("slots"):
+		return {}
+	return {"name": d.get("name", "?"), "date": date_str(int(d.get("m", 0))), "cash": float(d.get("cash", 0)), "at": float(d.get("saved_at", 0))}
+
+
+func latest_slot() -> int:
+	var best = 0
+	var at = -1.0
+	for i in range(1, 4):
+		var inf = slot_info(i)
+		if not inf.is_empty() and inf.at > at:
+			at = inf.at
+			best = i
+	return best
+
+
 func has_save() -> bool:
-	return FileAccess.file_exists(SAVE_PATH)
+	return latest_slot() > 0
 
 
-func load_game() -> bool:
-	if not has_save():
+func delete_slot(i: int) -> void:
+	if FileAccess.file_exists(slot_path(i)):
+		DirAccess.remove_absolute(slot_path(i))
+
+
+func load_game(i := 0) -> bool:
+	if i == 0:
+		i = latest_slot()
+	if i == 0 or slot_info(i).is_empty():
 		return false
-	var f = FileAccess.open(SAVE_PATH, FileAccess.READ)
+	slot = i
+	var f = FileAccess.open(slot_path(i), FileAccess.READ)
 	var d = JSON.parse_string(f.get_as_text())
 	if typeof(d) != TYPE_DICTIONARY or not d.has("slots"):
 		return false

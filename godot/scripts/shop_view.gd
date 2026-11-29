@@ -321,7 +321,9 @@ func _draw() -> void:
 	# shop sign
 	R(68, 3, 124, 15, C("#05060c")); R(68, 3, 124, 1, neon); R(68, 17, 124, 1, neon); R(68, 3, 1, 15, neon); R(191, 3, 1, 15, neon)
 	var sc = C("#ff4fd8") if Game.up("neon") > 0 else neon
-	glow2(130, 11, 40, sc, 0.25)
+	var flick = sin(tp * 23) < -0.97
+	if not flick:
+		glow2(130, 11, 40, sc, 0.25)
 	text(130, 14.5, String(Game.s.name).to_upper(), 8, C("#ffd1f4") if Game.up("neon") > 0 else C("#c8f8ff"), true, 118, sc)
 	# posters
 	var pc = ["#ff4fd8", "#4ff3ff", "#c6ff4f", "#ffb24f", "#b48cff"]
@@ -335,6 +337,7 @@ func _draw() -> void:
 		R(x + 5, yy + 4 + b, 6, 6, c); R(x + 7, yy + 6 + b, 2, 2, C("#05060c")); R(x + 3, yy + 14, 10, 1, c); R(x + 3, yy + 17, 7, 1, Color(1, 1, 1, 0.4))
 	R(70, 58, 122, 2, neon); R(70, 60, 122, 1, Color(0.31, 0.95, 1, 0.25))
 	_record_wall()
+	_dust()
 	# front window
 	R(2, 9, 60, 61, C("#2a3446")); R(4, 11, 56, 57, C("#c8d0dc"))
 	canal_view(5, 12, 54, 55, f, win_walkers)
@@ -778,3 +781,44 @@ func _draw_robber() -> void:
 	if r.flash > 0:
 		draw_line(Vector2(34, 87), Vector2(x, y - 8), Color(1, 0.95, 0.7, 0.9), T)
 		R(33, 85, 3, 3, C("#ffe24f"))
+
+
+# ---------- real lights (see lighting.gd) ----------
+func lights() -> Array:
+	var f: float = 0.93 if Game.party != null else Game.s.mt / Game.MONTH
+	var night = clampf((f - 0.6) / 0.4, 0, 1)
+	var neon = C(_era()[1].n)
+	var flick = 0.0 if sin(tp * 23) < -0.97 else 1.0
+	var L = [[32, 60, 46, C("#8cd2ff"), 0.45 * (1 - night * 0.8)], [238, 70, 34, C("#8cd2ff"), 0.35 * (1 - night * 0.8)],
+		[130, 11, 56, C("#ff4fd8") if Game.up("neon") > 0 else neon, 0.55 * flick], [15, 86, 18, C("#4ff3ff"), 0.6], [31, 50, 20, C("#ff4fd8"), 0.5]]
+	for k in 5:
+		L.append([80 + k * 25, 44, 20, C("#ffe9a8"), 0.35])
+	if Game.up("fish") > 0:
+		L.append([209, 54, 24, C("#4f8cff"), 0.6])
+	if Game.up("lava") > 0:
+		L.append([208, 80, 28, Color.from_hsv(fmod(tp * 0.07, 1.0), 0.9, 1.0), 0.55])
+	if Game.up("booth") > 0:
+		L.append([214, 92, 22, C("#4ff3ff"), 0.5])
+	if Game.up("neon") > 0:
+		L.append([238, 49, 22, C("#ff4fd8"), 0.6])
+	if Game.staff("dj") > 0:
+		L.append([44, 108, 30, Color.from_hsv(fmod(tp * 0.2, 1.0), 0.8, 1.0), 0.6])
+	if Game.party != null:
+		for i in 4:
+			L.append([128 + sin(tp * (0.9 + i * 0.37) + i * 2) * 100, 116 + cos(tp * (1.1 + i * 0.23) + i) * 22, 40, [C("#ff4fd8"), C("#4ff3ff"), C("#c6ff4f"), C("#ffb24f")][i], 0.9])
+	return L
+
+
+func ambient() -> Color:
+	var f: float = 0.93 if Game.party != null else Game.s.mt / Game.MONTH
+	var night = clampf((f - 0.6) / 0.4, 0, 1)
+	return Color(1, 1, 1).lerp(Color(0.72, 0.7, 0.86), night)
+
+
+# ---------- dust in the spotlights ----------
+func _dust() -> void:
+	for k in 34:
+		var x = 74 + fposmod(k * 37.0 + sin(tp * 0.3 + k) * 6, 112)
+		var y = 22 + fposmod(k * 23.0 + tp * (1.5 + (k % 4) * 0.4), 38)
+		var a = 0.25 + 0.25 * sin(tp * 2 + k)
+		Rf(x, y, T, T, Color(1, 0.93, 0.75, a))

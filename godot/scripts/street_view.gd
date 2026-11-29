@@ -647,3 +647,30 @@ func _skyline(f: float, night: bool) -> void:
 		for t in 6:
 			Rf(x2 - d * (4 + t * 2), y2 + 1, 2, T, Color(c2.r, c2.g, c2.b, 0.3 * (1 - t / 6.0)))
 		R(x2 - 3, y2, 6, 2, C("#2a3446")); R(x2 - 2, y2 - 1, 4, 1, C("#3a4458")); R(x2 + (2 if d > 0 else -3), y2, 1, 1, C("#ffe9a8")); Rf(x2 - 3, y2 + 2, 6, T, c2)
+
+
+# ---------- real lights (see lighting.gd) ----------
+func lights() -> Array:
+	var f: float = 0.93 if Game.party != null else Game.s.mt / Game.MONTH
+	var night = clampf((f - 0.6) / 0.35, 0, 1)
+	var L = []
+	for x in LAMPS:
+		if absf(x - cam_x - 128) < 170:
+			L.append([x, 84, 40, C("#ffe9a8"), 0.95 * night])
+	for sg in signs:
+		if absf(sg[0] - cam_x - 128) < 170:
+			L.append([sg[0], sg[1], 26, sg[2], 0.35 + 0.45 * night])
+	L.append([299, 50, 46, C("#ff4fd8") if Game.up("neon") > 0 else C("#4ff3ff"), 0.45 + 0.4 * night])
+	L.append([284, 82, 34, C("#ff4fd8") if Game.party != null else C("#ffc878"), 0.3 + 0.5 * night])
+	if Game.up("hboat") > 0:
+		L.append([Game.s.hbx - 12, 132, 26, C("#ffd27a"), 0.6 * night])
+	if pl.ride == "moto" and pl.scene == "out":
+		L.append([pl.pos.x + (-14 if pl.face == 2 else 14), pl.pos.y - 6, 22, C("#ffe9a8"), 0.8])
+	return L
+
+
+func ambient() -> Color:
+	var f: float = 0.93 if Game.party != null else Game.s.mt / Game.MONTH
+	var night = clampf((f - 0.6) / 0.35, 0, 1)
+	var c = Color(1, 1, 1).lerp(Color(0.62, 0.62, 0.84), night)
+	return c * (0.9 if rainy() else 1.0)

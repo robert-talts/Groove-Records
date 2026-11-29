@@ -40,7 +40,11 @@ The Godot version goes beyond the web version where the engine allows:
 - A distant 2070s skyline that scrolls slower than the street, with blinking beacons and hover-cars.
 - Rain on rainy months: streaks, splashes on the sidewalk and rings on the canal, plus drops on the shop window.
 - A smoother camera, and a restyled interface.
-- **FX** button: turns the bloom and reflections off on slower computers.
+- Real 2D lights: windows, neon signs, screens, street lamps, chandeliers and party lights light up the people around them, and nights get properly dark.
+- Dust drifting in the shop's spotlights, flickering neon, fade transitions, animated pop-ups and messages, a rolling cash counter and screen shake.
+- Pixel-art interface: framed panels and buttons, tab icons, a pixel cursor, and a title screen over the canal at night.
+- **Settings** (Esc): fullscreen, window size, music volume, and on/off for bloom, lights, reflections, scanlines, screen shake and retro palette dithering.
+- Three save slots (Load game on the title screen), and controller support: left stick or d-pad moves, A uses, Y walk mode, B bike/boat, X smoke, Start pauses. On keyboard, E or Enter uses what's in front of you.
 
 ## Files
 

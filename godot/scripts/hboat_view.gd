@@ -53,3 +53,16 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO)
 	set_meta("tx", Vector2.ZERO)
 	screen_fx(0.35)
+
+
+func lights() -> Array:
+	var L = [[120, 16, 90, C("#ffd27a"), 0.75]]
+	for px in [52, 128, 204]:
+		L.append([px, 42, 24, C("#8cd2ff"), 0.35])
+	if music:
+		L.append([91, 92, 18, C("#4ff3ff"), 0.6])
+	return L
+
+
+func ambient() -> Color:
+	return Color(0.82, 0.76, 0.72)
