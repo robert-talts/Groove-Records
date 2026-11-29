@@ -7,7 +7,6 @@ const SW := 1200.0
 const PX0 := -300.0
 const DOORX := 325.0
 const CASDOOR := 1010.0
-const HOUSE := ["#5a2a24", "#3a2a22", "#6a3a2a", "#2a3446", "#e8dcc0", "#7a4a3a", "#24343a", "#8a5a3a"]
 const BLOCKS := [[252, 346], [960, 1068]]
 const CHESS_X := [-262, -205, -150, -95]
 const VEND_SPR := ["#e0c060", "#ff4fd8", "#4ff3ff", "#5dff9a", "#ff4fd8", "#e0c060"]
@@ -199,11 +198,13 @@ func _draw() -> void:
 		for i in 14:
 			R((i * 37) % 256, (i * 11) % 22 + 2, 1, 1, Color.WHITE)
 	draw_set_transform(Vector2(-cam_x, 0))
+	set_meta("tx", Vector2(-cam_x, 0))
 	_park(night)
 	for h in houses:
 		if h.x + h.w < cam_x - 20 or h.x > cam_x + 280:
 			continue
 		_house(h, night, dusk)
+	signs = []
 	_shop_front(night)
 	_casino_front(night)
 	R(PX0, 100, SW - PX0, 24, C("#5c5c64"))
@@ -218,18 +219,30 @@ func _draw() -> void:
 	R(PX0, 135, SW - PX0, 9, C("#0e1630") if night else C("#3a2a50") if dusk else C("#2a4a5a"))
 	for i in 60:
 		R(PX0 + fmod(i * 31 + tp * 6.0, SW - PX0), 136 + (i * 5) % 8, 4, T, Color(1, 1, 1, 0.18))
+	for o in [0, 470]:
+		R(370 + o, 139, 72, 5, C("#2a3a2a")); R(372 + o, 138, 68, 1, C("#4a5a3a")); R(380 + o, 131, 48, 7, C("#c8a060")); R(378 + o, 130, 52, 1, C("#7a4a22"))
+		for k in 5:
+			R(384 + o + k * 9, 133, 5, 3, C("#ffd27a") if night else C("#7fa8c0"))
+		for q in [[392, "#ff4f6a"], [404, "#ffe24f"], [416, "#c6ff4f"]]:
+			R(q[0] + o, 127, 3, 3, C("#3a8a4a")); R(q[0] + o, 126, 2, 1, C(q[1]))
 	for x in [20, 200, 372, 560, 790, 905, 1110]:
-		R(x, 98, 2, 26, C("#3a2a20")); R(x - 8, 76, 18, 14, C("#2f5a3a")); R(x - 5, 72, 12, 6, C("#3a6a44"))
+		R(x, 98, 2, 26, C("#3a2a20")); R(x - 8, 76, 18, 14, C("#2f5a3a")); R(x - 5, 72, 12, 6, C("#3a6a44")); R(x - 10, 82, 6, 8, C("#2a4a30")); R(x + 6, 80, 6, 9, C("#2a4a30")); Rf(x - 6, 76, 8, T, Color(1, 1, 1, 0.15))
 	for x in LAMPS:
 		R(x, 78, 1, 46, C("#2a2a32")); R(x - 2, 76, 5, 2, C("#2a2a32")); R(x - 1, 78, 3, 1, C("#ffe9a8") if night else C("#9a9aa2"))
 		if night:
-			glow(x, 80, 26, C("#ffe9a8"), 0.25)
+			glow2(x, 80, 30, C("#ffe9a8"), 0.18)
 	# De Wallen sign, cart, bench, board
 	R(606, 78, 1, 22, C("#2a2a32")); R(596, 74, 22, 5, C("#2a4a9a")); text(607, 78.4, "DE WALLEN", 3, C("#e8f4ff"))
 	var items: Array = []
 	items.append([112, _cart])
 	items.append([118, _bench])
 	items.append([112, _board])
+	items.append([112, func(): spr("sEat247", 84, 81)])
+	for tx in [101, 242, 458]:
+		items.append([104, func(): spr("trash1", tx, 89)])
+	for bx in range(200, int(SW), 130):
+		items.append([122, func():
+			R(bx, 118, 4, 4, C("#1a1a1a")); R(bx + 8, 118, 4, 4, C("#1a1a1a")); R(bx + 2, 116, 8, 1, C("#c83a3a")); R(bx + 3, 113, 1, 3, C("#555"))])
 	for i in Game.VENDS.size():
 		items.append([101, _vend.bind(i)])
 	for i in CHESS_X.size():
@@ -258,11 +271,17 @@ func _draw() -> void:
 		_fishing()
 	if fish_anim != null:
 		_fish_anim()
+	glow2(DOORX - 40, 80, 40, C("#ff4fd8") if Game.party != null else C("#ffc878"), 0.12 + (0.1 if night else 0.0))
+	glow2(299, 50, 44, C("#ff4fd8") if Game.up("neon") > 0 else C("#4ff3ff"), 0.12)
+	for sg in signs:
+		glow2(sg[0], sg[1], 16, sg[2], 0.1 + (0.14 if night else 0.04))
 	for fl in floats:
 		text(fl.x, fl.y, fl.t, 6, Color(0.5, 1.0, 0.4, clampf(fl.life, 0, 1)))
 	draw_set_transform(Vector2.ZERO)
+	set_meta("tx", Vector2.ZERO)
 	if f > 0.6:
 		draw_rect(Rect2(0, 0, 256, 144), Color(0.04, 0.02, 0.16, minf(1, (f - 0.6) / 0.3) * 0.3))
+	screen_fx(0.35)
 
 
 func _player() -> void:
@@ -317,81 +336,125 @@ func _chess_table(i: int) -> void:
 		text(x - 10, y - 12, "?", 7, C("#ffe24f"))
 
 
+var signs = []
+
+
 func _house(h: Dictionary, night: bool, dusk: bool) -> void:
 	var x: float = h.x
 	var w: float = h.w
 	var top: float = h.top
 	var c = C(h.c)
+	var i = int(h.i)
 	var tr = C("#7a6a5a") if h.c == "#e8dcc0" else C("#e8e4dc")
 	R(x, top, w, 100 - top, c); Rf(x + w - 1, top, 1, 100 - top, Color(0, 0, 0, 0.25)); R(x, top, w, 1, tr)
 	if h.g == 0:
-		R(x + 3, top - 4, w - 6, 4, c); R(x + 7, top - 8, w - 14, 4, c)
+		R(x + 3, top - 4, w - 6, 4, c); R(x + 7, top - 8, w - 14, 4, c); R(x + 11, top - 11, w - 22, 3, c)
 	elif h.g == 1:
-		R(x + 5, top - 7, w - 10, 7, c); R(x + 8, top - 12, w - 16, 5, c)
+		R(x + 5, top - 7, w - 10, 7, c); R(x + 8, top - 12, w - 16, 5, c); R(x + 4, top - 7, 2, 2, tr); R(x + w - 6, top - 7, 2, 2, tr)
 	else:
 		for k in range(1, int(w / 2)):
 			R(x + k, top - k, w - 2 * k, 1, c)
+	R(x + int(w) / 2 - 1, top - (int(w) / 2 if h.g == 2 else 12 if h.g == 1 else 11) - 2, 2, 3, C("#1a1a1a"))
 	var cols = maxi(1, int((w - 4) / 10))
 	for wy in range(int(top) + 5, 78, 14):
 		for ci in cols:
 			var wx = int(x + 3 + ci * ((w - 6) / cols) + ((w - 6) / cols - 6) / 2)
-			var lit = night and ((wx * 3 + wy + h.i) % 3) != 0
+			var lit = night and ((wx * 3 + wy + i) % 3) != 0
 			R(wx - 1, wy - 1, 8, 11, tr); R(wx, wy, 6, 9, C("#ffd27a") if lit else C("#c88aa0") if dusk else C("#7fa8c0"))
 			R(wx + 3, wy, 1, 9, tr); R(wx, wy + 4, 6, 1, tr)
+			if not lit:
+				Rf(wx, wy, 2, T, Color(1, 1, 1, 0.4))
+	if not h.get("cs", false) and not h.get("rld", false) and i % 4 == 1:
+		var ac = C(["#c83a3a", "#3a5a9a", "#2f6a4a"][i % 3])
+		R(x + 3, 82, w - 6, 3, ac)
+		for k in range(0, int(w - 6), 4):
+			R(x + 3 + k, 85, 2, 1, ac)
+		R(x + 4, 86, w - 16, 13, Color(1, 0.82, 0.48, 0.55) if night else Color(0.55, 0.75, 0.86, 0.5))
+	var VS = ["sClub", "sFood", "sHotel", "sInn", "sEat", "sBar"]
+	var AN = ["a_red", "a_cy", "a_gr", "a_bl", "a_pk", "a_or"]
+	var NC = ["#ff4fd8", "#ffb24f", "#ff4f6a", "#5dff9a", "#ff4f6a", "#5dff9a"]
 	if h.get("cs", false):
-		R(x + 2, 73, w - 4, 8, C("#0a1a0a")); text(x + w / 2, 79, "COFFEESHOP", 4, C("#c6ff9a"))
+		R(x + 2, 73, w - 4, 8, C("#0a1a0a")); R(x + 2, 73, w - 4, T, C("#5dff9a")); R(x + 2, 81 - T, w - 4, T, C("#5dff9a"))
+		text(x + w / 2, 79, "COFFEESHOP", 4, C("#c6ff9a"))
 		for k in range(0, int(w - 6), 4):
 			R(x + 3 + k, 82, 2, 3, C("#2f8a3a")); R(x + 5 + k, 82, 2, 3, C("#e0c040"))
-		R(x + 3, 86, w - 16, 13, Color(0.6, 1, 0.5, 0.55) if night else Color(0.47, 0.78, 0.43, 0.45))
-		glow(x + w / 2, 77, 14, C("#5dff9a"), 0.3)
+		R(x + 3, 86, w - 16, 13, Color(0.6, 1, 0.47, 0.55) if night else Color(0.47, 0.78, 0.43, 0.45))
+		var lx = x + 6
+		R(lx + 2, 89, 1, 6, C("#3a8a2a")); R(lx, 90, 2, 1, C("#5dbf3a")); R(lx + 3, 90, 2, 1, C("#5dbf3a")); R(lx + 1, 88, 3, 1, C("#5dbf3a")); R(lx + 5, 92, 2, 4, C("#ff6a3a")); R(lx + 5, 90, 2, 2, Color(1, 0.55, 0.31, 0.7))
+		signs.append([x + w / 2, 77, C("#5dff9a")])
 	elif h.get("rld", false):
+		R(x + 1, 82, w - 2, 17, c)
 		var n = 2 if w >= 36 else 1
 		var ww = (w - 10) / 2 if n == 2 else w - 8
 		for k in n:
 			var wx2 = roundf(x + 3 + k * (ww + 3))
-			R(wx2 - 1, 84, ww + 2, 15, C("#2a0a10")); R(wx2, 85, ww, 13, C("#c8102e")); R(wx2, 85, 2, 13, C("#6a0814")); R(wx2 + ww - 2, 85, 2, 13, C("#6a0814"))
-			glow(wx2 + ww / 2, 91, 14, C("#ff2846"), 0.35)
-	R(x + w - 11, 85, 7, 15, C("#2a1a14")); R(x + w - 12, 84, 9, 1, tr)
-
+			var fl = fmod(tp * 1.3 + i + k, 7.0) < 0.15
+			R(wx2 - 1, 84, ww + 2, 15, C("#2a0a10")); R(wx2, 85, ww, 13, C("#5a0a14") if fl else C("#c8102e")); Rf(wx2, 85, ww, 13, Color(1, 0.24, 0.35, 0.35))
+			R(wx2, 85, 2, 13, C("#6a0814")); R(wx2 + ww - 2, 85, 2, 13, C("#6a0814")); Rf(wx2 - 1, 84, ww + 2, T, C("#ff4a6a")); Rf(wx2 - 1, 99 - T, ww + 2, T, C("#ff4a6a"))
+			signs.append([wx2 + ww / 2, 91, C("#ff2846")])
+		if i % 2 == 0:
+			R(x + w - 6, 74, 1, 4, C("#2a2a32")); R(x + w - 8, 78, 5, 5, C("#c8102e")); Rf(x + w - 8, 78, 5, T, C("#ff8aa0"))
+			signs.append([x + w - 5, 80, C("#ff2846")])
+	elif i % 3 == 0:
+		spr(VS[(i / 3) % 6], x + 3, 42)
+		signs.append([x + 7, 56, C(NC[(i / 3) % 6])])
+	elif i % 3 == 2 and w >= 32:
+		spr(AN[i % 6] + str(int(tp * 4 + i) % 3), x + w - 17, 38)
+		signs.append([x + w - 9, 54, C("#78dcff")])
+	if not h.get("cs", false) and not h.get("rld", false) and i % 4 == 1:
+		var nn = ["sMarket", "sShopping", "sMart"][i % 3]
+		if spr_w(nn) <= w:
+			spr(nn, x + int(w - spr_w(nn)) / 2, 70)
+	R(x + w - 11, 85, 7, 15, C("#2a1a14")); R(x + w - 12, 84, 9, 1, tr); Rf(x + w - 6, 92, T * 2, T * 2, C("#e0c060")); R(x + w - 12, 99, 9, 1, C("#6a6a72"))
 
 func _shop_front(night: bool) -> void:
 	var x = 252.0
 	var w = 94.0
-	R(x, 12, w, 88, C("#141a2e")); R(x + 4, 8, w - 8, 4, C("#141a2e")); R(x, 12, w, 1, C("#4ff3ff"))
+	var neon = C("#4ff3ff")
+	R(x, 12, w, 88, C("#141a2e")); R(x + 4, 8, w - 8, 4, C("#141a2e")); R(x + 10, 4, w - 20, 4, C("#141a2e")); R(x, 12, w, 1, neon)
 	for r in 2:
 		for c in 5:
 			var wx = x + 7 + c * 17
 			var wy = 17 + r * 13
-			R(wx, wy, 9, 9, C("#2a3446")); R(wx + 1, wy + 1, 7, 7, C("#ffd27a") if night or Game.party != null else C("#5a7fa0"))
-	R(x + 6, 44, w - 12, 12, C("#05060c")); R(x + 6, 44, w - 12, T, C("#4ff3ff"))
-	text(x + w / 2, 53, String(Game.s.name).to_upper(), 8, C("#c8f8ff"))
+			R(wx, wy, 9, 9, C("#2a3446")); R(wx + 1, wy + 1, 7, 7, C("#ffd27a") if night or Game.party != null else C("#5a7fa0")); R(wx + 4, wy + 1, 1, 7, C("#2a3446"))
+	R(x + 6, 44, w - 12, 12, C("#05060c")); R(x + 6, 44, w - 12, T, neon); R(x + 6, 56 - T, w - 12, T, neon)
+	var sc = C("#ff4fd8") if Game.up("neon") > 0 else neon
+	glow2(x + w / 2, 50, 36, sc, 0.18)
+	text(x + w / 2, 53, String(Game.s.name).to_upper().substr(0, 14), 8, C("#ffd1f4") if Game.up("neon") > 0 else C("#c8f8ff"))
 	for k in range(0, int(w - 8), 6):
 		R(x + 4 + k, 58, 3, 4, C("#ff4fd8")); R(x + 7 + k, 58, 3, 4, C("#e8f4ff"))
 	R(x + 6, 62, 52, 36, C("#0a0e1c")); R(x + 7, 63, 50, 34, Color(1, 0.31, 0.85, 0.35) if Game.party != null else Color(1, 0.78, 0.47, 0.28))
+	var held = Game.s.slots.filter(func(q): return q != null)
+	if held.is_empty():
+		held = ["rock"]
 	for i in 4:
-		disc(x + 14 + i * 12, 78, C(Game.GENRES[i].c), 4)
-	R(DOORX - 8, 64, 16, 36, C("#2a3446")); R(DOORX - 6, 66, 12, 33, Color(0.47, 0.86, 1, 0.25)); R(DOORX + 3, 81, 1, 4, C("#c8d0dc"))
-
+		cover(x + 10 + i * 12, 74, 9, held[(i * 5 + int(Game.s.m)) % held.size()], i * 5 + int(Game.s.m) + 2, i)
+	R(x + 6, 86, 52, 2, C("#2a3446"))
+	R(x + 42, 66, 13, 5, C("#05060c")); text(x + 48.5, 70.5, "OPEN", 3, C("#ff4f6a") if int(tp * 2) % 4 else C("#5a1a2a"))
+	R(DOORX - 8, 64, 16, 36, C("#2a3446")); R(DOORX - 6, 66, 12, 33, Color(0.47, 0.86, 1, 0.25)); R(DOORX - 6, 66, 12, T, C("#9fefff")); R(DOORX + 3, 81, 1, 4, C("#c8d0dc")); R(DOORX - 9, 99, 18, 1, C("#7a8aa0"))
 
 func _casino_front(night: bool) -> void:
 	var x = 960.0
 	var w = 108.0
 	var D = CASDOOR
-	R(x, 6, w, 94, C("#1a0c12")); R(x, 6, w, 1, C("#c8a040")); R(x, 99, w, 1, C("#c8a040"))
+	R(x, 6, w, 94, C("#1a0c12")); R(x + 6, 2, w - 12, 4, C("#1a0c12")); R(x, 6, w, 1, C("#c8a040")); R(x, 99, w, 1, C("#c8a040"))
 	for r in 2:
 		for c in 6:
 			var wx = x + 6 + c * 17
 			var wy = 12 + r * 14
 			R(wx, wy, 10, 10, C("#2a1a10")); R(wx + 1, wy + 1, 8, 8, Color(0.78, 0.16, 0.24, 0.6) if (c + r) % 3 else C("#3a0a14"))
+			for k in range(0, 8, 2):
+				Rf(wx + 1, wy + 1 + k, 8, T, Color(0, 0, 0, 0.35))
 	R(x + 12, 42, w - 24, 16, C("#05060c")); R(x + 12, 42, w - 24, T, C("#ff3a3a")); R(x + 12, 58 - T, w - 24, T, C("#ff3a3a"))
 	text(x + w / 2, 54, "LUCKY 7", 10, C("#ffd27a") if int(tp * 1.5) % 6 else C("#ff6a6a"))
-	glow(x + w / 2, 50, 30, C("#ff3a3a"), 0.3)
 	for k in range(0, int(w - 20), 6):
 		R(x + 10 + k, 62, 3, 4, C("#7a0a14")); R(x + 13 + k, 62, 3, 4, C("#c8a040"))
-	R(D - 9, 66, 18, 34, C("#2a1a10")); R(D - 8, 68, 16, 32, C("#5a0a14")); R(D, 68, T, 32, C("#2a0a0a")); R(D - 10, 65, 20, 1, C("#c8a040"))
+	R(D - 9, 66, 18, 34, C("#2a1a10")); R(D - 8, 68, 16, 32, C("#5a0a14")); R(D, 68, T, 32, C("#2a0a0a")); Rf(D - 3, 83, T * 2, 2, C("#c8a040")); Rf(D + 2, 83, T * 2, 2, C("#c8a040")); R(D - 10, 65, 20, 1, C("#c8a040"))
 	for px in [D - 17, D + 15]:
-		R(px, 93, 2, 8, C("#c8a040"))
-
+		R(px, 93, 2, 8, C("#c8a040")); R(px, 92, 2, 1, C("#ffd27a"))
+	draw_polyline(PackedVector2Array([Vector2(D - 15, 95), Vector2(D - 12, 98), Vector2(D - 10, 96)]), C("#b0102a"), 1.0)
+	draw_polyline(PackedVector2Array([Vector2(D + 10, 96), Vector2(D + 12, 98), Vector2(D + 15, 95)]), C("#b0102a"), 1.0)
+	signs.append([x + w / 2, 50, C("#ff3a3a")]); signs.append([D, 80, C("#ff5050")])
 
 func _mob(x: float, y: float) -> void:
 	person({"kind": "cyborg", "shirt": "#1c1c24", "skin": "#e0ac69", "hair": "#141414"}, x, y)
@@ -408,8 +471,7 @@ func _cart() -> void:
 
 
 func _bench() -> void:
-	R(402, 111, 30, 3, C("#c84a1a")); R(402, 106, 30, 3, C("#e86a2a")); R(403, 114, 1, 5, C("#222")); R(430, 114, 1, 5, C("#222"))
-
+	spr("benchO", 399, 99)
 
 func _board() -> void:
 	var x = 496.0
@@ -420,15 +482,11 @@ func _board() -> void:
 
 func _vend(i: int) -> void:
 	var x = float(Game.VENDS[i][0])
-	var c = C(VEND_SPR[i])
-	R(x, 81, 14, 20, C("#1c2232")); R(x + 1, 82, 12, 3, c); R(x + 2, 86, 7, 10, Color(0.6, 0.9, 1, 0.35))
-	for r in 3:
-		for k in 3:
-			R(x + 3 + k * 2, 87 + r * 3, 1, 2, [C("#4ff3ff"), C("#ff4f6a"), C("#c6ff4f")][r])
-	R(x + 10, 87, 2, 6, C("#141824")); R(x + 2, 97, 10, 2, C("#111"))
+	spr(["vend1", "vend2", "vend3", "vend4", "vend2", "vend1"][i], x, 81)
 	if Game.s.vends.has(str(i)):
-		R(x + 3, 78, 8, 3, C("#05060c")); R(x + 4, 79, 6, 1, C("#ff4fd8"))
-
+		R(x + 3, 78, 8, 3, C("#05060c")); R(x + 3, 78, 8, T, C("#ff4fd8")); Rf(x + 4, 79, 6, 1, C("#ff4fd8") if int(tp * 2 + i) % 3 else C("#ffd1f4"))
+		if fmod(tp * 0.7 + i * 0.37, 3.0) < 0.4:
+			text(x + 7, 76 - fmod(tp * 0.7 + i * 0.37, 3.0) * 8, "$", 5, C("#ffe24f"))
 
 func _rom_npc(c: Dictionary) -> void:
 	var dx = cos(tp * 0.25 + c.x) * 6

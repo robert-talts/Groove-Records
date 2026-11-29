@@ -50,3 +50,4 @@ func _draw() -> void:
 	if pl.walk_on:
 		shopkeeper(pl.pos.x, pl.pos.y, pl.face if pl.moving else 0, pl.moving, pl.walk)
 	draw_set_transform(Vector2.ZERO)
+	screen_fx(0.35)

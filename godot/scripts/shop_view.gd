@@ -250,49 +250,116 @@ func click(p: Vector2) -> Dictionary:
 
 
 # ---------- drawing ----------
-func _draw() -> void:
+var win_walkers = []
+var win_t = 0.0
+
+
+func _era():
 	var y = Game.year()
 	var e = 0 if y < 2075 else 1 if y < 2080 else 2 if y < 2085 else 3
-	var wall: Color = [C("#1c2a3a"), C("#2a1038"), C("#101830"), C("#07070f")][e]
-	var neon: Color = [C("#4ff3ff"), C("#ff4fd8"), C("#5a8cff"), C("#c6ff4f")][e]
-	var fl: Array = [C("#2a3446"), C("#222a3a")]
+	var E = [{"w": "#1c2a3a", "l": "#3a5068", "n": "#4ff3ff", "f": ["#2a3446", "#222a3a"]}, {"w": "#2a1038", "l": "#5a1e70", "n": "#ff4fd8", "f": ["#2a1838", "#22122e"]},
+		{"w": "#101830", "l": "#1e3a6a", "n": "#5a8cff", "f": ["#141e36", "#101830"]}, {"w": "#07070f", "l": "#1a1a3a", "n": "#c6ff4f", "f": ["#0e0e1a", "#141428"]}][e]
 	if Game.up("decor") > 0:
 		for d in Game.DECOR:
 			if d.id == Game.s.decor and d.has("w"):
-				wall = C(d.w); neon = C(d.neon); fl = [C(d.f[0]), C(d.f[1])]
-	R(0, 0, 256, 70, wall)
-	for x in range(0, 256, 16):
-		R(x, 0, 1, 70, wall.lightened(0.12))
-	R(0, 70, 256, 18, C("#141824")); R(0, 70, 256, 1, neon); R(0, 87, 256, 1, C("#2a3446"))
+				E = {"w": d.w, "l": C(d.w).lightened(0.18).to_html(false), "n": d.neon, "f": d.f}
+				e = [0, 1, 2, 2, 1][(Game.DECOR.find(d) - 1) % 5]
+	return [e, E]
+
+
+func _draw() -> void:
+	var ee = _era()
+	var e = ee[0]
+	var E = ee[1]
+	var f: float = 0.93 if Game.party != null else Game.s.mt / Game.MONTH
+	var neon = C(E.n)
+	win_t -= 1.0 / 60.0
+	if win_t <= 0:
+		win_t = 1 + randf() * 2.2
+		var d = 1 if randf() < 0.5 else -1
+		win_walkers.append({"k": "bike" if randf() < 0.62 else "boat", "d": d, "p": 0.0 if d > 0 else 1.0, "v": 0.07 + randf() * 0.06, "c": ["#ff4fd8", "#4ff3ff", "#ffb24f", "#e8e4dc", "#c6ff4f"].pick_random()})
+	for w in win_walkers:
+		w.p += w.d * w.v / 60.0 * (0.4 if w.k == "boat" else 1.0)
+	win_walkers = win_walkers.filter(func(w): return w.p >= 0 and w.p <= 1)
+	# wallpaper
+	R(0, 0, 256, 70, E.w)
+	if e == 0:
+		for x in range(0, 256, 16):
+			R(x, 0, 1, 70, E.l); R(x + 8, 0, 1, 70, C(E.w).lightened(0.08)); R(x + 3, 6, 1, 1, E.l); R(x + 3, 62, 1, 1, E.l)
+	elif e == 1:
+		for yy in range(4, 70, 10):
+			R(0, yy, 256, 1, E.l)
+			for x in range((yy * 7) % 20, 256, 40):
+				R(x, yy, 3, 1, neon)
+	elif e == 2:
+		for x in range(0, 256, 12):
+			R(x, 0, 1, 70, E.l)
+		for yy in range(0, 70, 12):
+			R(0, yy, 256, 1, E.l)
+		for i in 12:
+			if fmod(tp * 2 + i, 5.0) < 1:
+				R((i * 67) % 252, (i * 29) % 64, 2, 2, neon)
+	else:
+		for i in 30:
+			var x = (i * 61) % 250
+			var yy = (i * 37) % 64
+			R(x, yy, 8, 1, E.l); R(x + 8, yy, 1, 5, E.l)
+			if i % 5 == 0:
+				R(x + 8, yy + 5, 1, 1, C("#ff4fd8") if i % 2 else C("#4ff3ff"))
+	R(0, 70, 256, 18, C("#141824"))
+	for x in range(0, 256, 14):
+		R(x, 74, 8, 1, C("#232a3a")); R(x, 77, 8, 1, C("#232a3a")); R(x, 80, 8, 1, C("#232a3a"))
+	R(0, 70, 256, 1, neon); R(0, 87, 256, 1, C("#2a3446"))
 	for x in range(0, 256, 8):
 		for yy in range(88, 144, 8):
-			R(x, yy, 8, 8, fl[0] if ((x + yy) / 8) % 2 else fl[1])
-	# sign
-	R(68, 3, 124, 15, C("#05060c")); R(68, 3, 124, 1, neon); R(68, 17, 124, 1, neon)
-	text(130, 14, String(Game.s.name).to_upper(), 9, C("#c8f8ff"))
+			R(x, yy, 8, 8, C(E.f[((x + yy) / 8) % 2]))
+	for x in range(0, 256, 16):
+		R(x, 88, 1, 56, Color(0.31, 0.95, 1, 0.08))
+	for yy in range(96, 144, 16):
+		R(0, yy, 256, 1, Color(0.31, 0.95, 1, 0.08))
+	vgrad(0, 88, 256, 20, Color(1, 1, 1, 0.07), Color(1, 1, 1, 0)); vgrad(0, 108, 256, 36, Color(0, 0, 0, 0), Color(0, 0, 0, 0.25))
+	# shop sign
+	R(68, 3, 124, 15, C("#05060c")); R(68, 3, 124, 1, neon); R(68, 17, 124, 1, neon); R(68, 3, 1, 15, neon); R(191, 3, 1, 15, neon)
+	var sc = C("#ff4fd8") if Game.up("neon") > 0 else neon
+	glow2(130, 11, 40, sc, 0.25)
+	text(130, 14, String(Game.s.name).to_upper(), 9, C("#ffd1f4") if Game.up("neon") > 0 else C("#c8f8ff"))
+	# posters
+	var pc = ["#ff4fd8", "#4ff3ff", "#c6ff4f", "#ffb24f", "#b48cff"]
+	var np = 5 if Game.up("posters") > 0 else 1
+	for i in np:
+		var x = 74 + i * 23 if Game.up("posters") > 0 else 160
+		var yy = 22
+		var c = C(pc[i])
+		R(x, yy, 16, 22, Color(0.04, 0.05, 0.12, 0.85)); R(x, yy, 16, 1, c); R(x, yy + 21, 16, 1, c); R(x, yy, 1, 22, c); R(x + 15, yy, 1, 22, c)
+		var b = int(tp * 2 + i) % 2
+		R(x + 5, yy + 4 + b, 6, 6, c); R(x + 7, yy + 6 + b, 2, 2, C("#05060c")); R(x + 3, yy + 14, 10, 1, c); R(x + 3, yy + 17, 7, 1, Color(1, 1, 1, 0.4))
+	R(70, 58, 122, 2, neon); R(70, 60, 122, 1, Color(0.31, 0.95, 1, 0.25))
 	_record_wall()
-	# window with the canal
+	# front window
 	R(2, 9, 60, 61, C("#2a3446")); R(4, 11, 56, 57, C("#c8d0dc"))
-	_canal_view(5, 12, 54, 55)
-	R(31, 12, 2, 55, C("#c8d0dc")); R(5, 37, 54, 2, C("#c8d0dc"))
-	R(17, 44, 29, 11, C("#2a0a20")); text(31.5, 52.5, "OPEN", 7, C("#ff4fd8"))
-	# door
-	R(222, 26, 32, 62, C("#2a3446")); R(225, 29, 26, 38, C("#4a6a8a")); R(225, 67, 26, 19, C("#1c2232")); R(237, 67, 1, 19, neon)
-	if Game.up("posters") > 0:
-		for i in 2:
-			var px = 158 + i * 18
-			var col2: Color = [C("#ff4fd8"), C("#4ff3ff")][i]
-			var bob = int(tp * 2.0 + i) % 2
-			R(px, 22, 14, 20, Color(0.04, 0.05, 0.12, 0.9)); R(px, 22, 14, 1, col2); R(px, 41, 14, 1, col2); R(px, 22, 1, 20, col2); R(px + 13, 22, 1, 20, col2)
-			R(px + 4, 26 + bob, 6, 6, col2); R(px + 6, 28 + bob, 2, 2, C("#05060c")); R(px + 3, 35, 8, 1, col2)
+	canal_view(5, 12, 54, 55, f, win_walkers)
+	R(31, 12, 2, 55, C("#c8d0dc")); R(5, 37, 54, 2, C("#c8d0dc")); R(5, 12, 54, 1, Color(1, 1, 1, 0.35))
+	if int(tp * 1.3) % 7:
+		spr("signOpen", 17, 44)
+	R(1, 67, 62, 3, C("#c8d0dc"))
+	for fl in [[8, "#ff4f6a"], [12, "#ffb24f"], [16, "#ffe24f"], [20, "#ff4f6a"], [44, "#ff8a3d"], [48, "#ff4f6a"], [52, "#ffe24f"]]:
+		R(fl[0], 63, 1, 4, C("#3a8a4a")); R(fl[0] - 1, 61, 3, 2, C(fl[1]))
+	R(6, 66, 18, 1, C("#7a4a3a")); R(42, 66, 13, 1, C("#7a4a3a"))
+	if Game.up("lava") > 0:
+		_tv(196, 71)
 	if Game.up("fish") > 0:
 		_tank(194, 42)
 	if Game.up("stereo") > 0:
 		for x in [64, 190]:
-			var p = int(absf(sin(tp * 8.0)) * 2.0)
-			R(x, 24, 7, 13, C("#141824")); R(x + 1, 26 - p / 2.0, 5, 4 + p / 2.0, C("#3a4458")); R(x + 2, 27, 3, 2, neon); R(x + 1, 31, 5, 4, C("#3a4458"))
-	if Game.up("lava") > 0:
-		_tv(196, 71)
+			var pp = int(absf(sin(tp * 8.0)) * 2.0)
+			R(x, 24, 7, 13, C("#141824")); R(x + 1, 26 - pp / 2.0, 5, 4 + pp / 2.0, C("#3a4458")); R(x + 2, 27, 3, 2, neon); R(x + 1, 31, 5, 4, C("#3a4458")); R(x + 2, 32, 3, 2, neon)
+	# door with the canal behind it
+	R(222, 26, 32, 62, C("#2a3446"))
+	canal_view(225, 29, 26, 38, f)
+	R(228, 32, 2, 12, Color(1, 1, 1, 0.3)); R(231, 32, 1, 8, Color(1, 1, 1, 0.3)); R(225, 67, 26, 19, C("#1c2232")); R(237, 67, 1, 19, C("#4ff3ff")); R(225, 67, 26, 1, C("#4ff3ff"))
+	if Game.up("neon") > 0:
+		var rx = roundf(absf(cos(tp * 3)) * 6) + 1
+		R(238 - rx, 44, rx * 2, 10, Color(1, 0.31, 0.85, 0.55)); R(238 - maxf(1, floorf(rx / 3)), 47, maxf(2, floorf(rx / 3) * 2), 4, C("#4ff3ff"))
 	# items sorted by depth
 	var items: Array = []
 	for i in Game.s.slots.size():
@@ -320,71 +387,69 @@ func _draw() -> void:
 	items.sort_custom(func(a, b): return a[0] < b[0])
 	for it in items:
 		it[1].call()
+	_lights(f, neon)
 	for c in cust:
 		_bubble(c)
 	for q in puffs:
 		draw_circle(Vector2(q.x, q.y), q.r, Color(0.85, 0.88, 0.85, q.life / 3.0 * 0.35))
-	for f in floats:
-		text(f.x, f.y, f.t, 6, Color(0.5, 1.0, 0.4, clampf(f.life, 0, 1)))
+	for fl2 in floats:
+		text(fl2.x, fl2.y, fl2.t, 6, Color(0.5, 1.0, 0.4, clampf(fl2.life, 0, 1)))
 	if Game.party != null:
 		draw_rect(Rect2(0, 0, 256, 144), Color(0.04, 0.02, 0.16, 0.35))
 		for i in 4:
-			glow(128 + sin(tp * (0.9 + i * 0.37) + i * 2) * 100, 116 + cos(tp * (1.1 + i * 0.23) + i) * 22, 30, [C("#ff4fd8"), C("#4ff3ff"), C("#c6ff4f"), C("#ffb24f")][i], 0.22)
+			glow2(128 + sin(tp * (0.9 + i * 0.37) + i * 2) * 100, 116 + cos(tp * (1.1 + i * 0.23) + i) * 22, 30, [C("#ff4fd8"), C("#4ff3ff"), C("#c6ff4f"), C("#ffb24f")][i], 0.3)
 		R(203, 0, 1, 5, C("#888"))
 		for yy in 6:
 			for xx in 6:
 				R(200 + xx, 5 + yy, 1, 1, C("#ffffff") if (xx + yy + int(tp * 6)) % 3 == 0 else C("#c8d0dc"))
 		for i in 30:
 			Rf(fmod(i * 37 + tp * (10 + i % 5 * 4), 256), fmod(i * 53 + tp * (18 + i % 7 * 3), 144), T * 2, T * 2, [C("#ff4fd8"), C("#4ff3ff"), C("#c6ff4f"), C("#ffb24f")][i % 4])
-	# soft vignette
-	draw_rect(Rect2(0, 0, 256, 144), Color(0, 0, 0.05, 0.12))
+	elif f > 0.8:
+		draw_rect(Rect2(0, 0, 256, 144), Color(0.04, 0.02, 0.16, (f - 0.8) / 0.2 * 0.25))
+	screen_fx(0.35 + maxf(0, (f - 0.6) / 0.4) * 0.15)
 
 
-func _canal_view(x: float, yv: float, w: float, h: float) -> void:
-	var f: float = Game.s.mt / Game.MONTH
-	var sky = C("#78c8ff").lerp(C("#ff6eaa"), clampf((f - 0.55) * 4.0, 0, 1)).lerp(C("#14103c"), clampf((f - 0.8) * 5.0, 0, 1))
-	R(x, yv, w, h * 0.6, sky)
-	var cols = ["#5a2a24", "#3a2a22", "#6a3a2a", "#2a3446", "#e8dcc0", "#7a4a3a"]
-	var hx = x
-	var i = 0
-	while hx < x + w:
-		var hw = 8.0 + (i * 7) % 4
-		var hh = 14.0 + (i * 13) % 9
-		R(hx, yv + h * 0.6 - hh, minf(hw, x + w - hx), hh, C(cols[i % cols.size()]))
-		for wy in range(int(yv + h * 0.6 - hh + 3), int(yv + h * 0.6 - 3), 5):
-			if hx + 2 < x + w - 2:
-				R(hx + 2, wy, 2, 2, C("#ffd27a") if f > 0.72 else C("#8fb8d0"))
-		hx += hw
-		i += 1
-	R(x, yv + h * 0.6, w, h * 0.4, C("#2a4a5a") if f < 0.7 else C("#0e1630"))
-	for k in 6:
-		R(x + fmod(k * 13 + tp * 5, w - 4), yv + h * 0.65 + (k * 5) % int(h * 0.3), 4, T, Color(1, 1, 1, 0.2))
+func _lights(f: float, neon: Color) -> void:
+	var night = maxf(0, (f - 0.6) / 0.4)
+	glow2(31, 50, 16, C("#ff4fd8"), 0.14)
+	if Game.up("lava") > 0:
+		glow2(208, 80, 22, Color.from_hsv(fmod(tp * 0.07, 1.0), 0.9, 1.0), 0.14)
+	if Game.up("fish") > 0:
+		glow2(209, 54, 20, C("#4f8cff"), 0.16)
+	glow2(32, 96, 46, C("#8cd2ff"), 0.10 * (1 - night * 0.7))
+	glow2(238, 92, 30, C("#8cd2ff"), 0.08 * (1 - night * 0.7))
+	glow2(130, 59, 60, C("#4ff3ff"), 0.05 + night * 0.05)
+	glow2(15, 86, 16, C("#4ff3ff"), 0.12)
+	if Game.up("neon") > 0:
+		glow2(238, 49, 20, C("#ff4fd8"), 0.18)
+	if Game.up("booth") > 0:
+		glow2(214, 107, 20, C("#4ff3ff"), 0.12)
 
 
 func _record_wall() -> void:
-	R(70, 47, 122, 1, C("#3a2a1a"))
 	var held = Game.s.slots.filter(func(x): return x != null)
+	if held.is_empty():
+		held = ["rock"]
+	var o = int(Game.s.m) * 5
+	R(70, 47, 122, 1, C("#3a2a1a"))
 	for i in 11:
-		var gid = held[i % held.size()] if held.size() > 0 else "rock"
-		var c: Color = C(Game.genre(gid).c)
 		var x = 71 + i * 11
-		R(x, 48, 10, 10, c if i % 2 else C("#141824"))
-		match i % 4:
-			0: draw_circle(Vector2(x + 5, 53), 3, C("#141824")); draw_circle(Vector2(x + 5, 53), 1, c)
-			1: R(x + 2, 50, 6, 6, c); R(x + 4, 52, 2, 2, C("#141824"))
-			2: draw_circle(Vector2(x + 5, 54), 3, C("#ffe24f")); R(x, 55, 10, 1, C("#3a1a6a"))
-			3: R(x + 1, 49, 3, 3, C("#ffffff")); R(x + 5, 53, 4, 4, c.darkened(0.4))
-		Rf(x, 48, 10, T, Color(1, 1, 1, 0.4)); Rf(x + 10, 48, T * 2, 10, Color(0, 0, 0, 0.5))
-	for r in 2:
-		for c2 in 6:
-			var gid2 = held[(r * 6 + c2) % held.size()] if held.size() > 0 else "soul"
-			var x2 = 75 + c2 * 13
-			var y2 = 22 + r * 12
-			R(x2, y2, 10, 10, C(Game.genre(gid2).c).darkened(0.15 * ((c2 + r) % 3)))
-			draw_circle(Vector2(x2 + 5, y2 + 5), 2.5, C("#141824"))
+		cover(x, 48, 10, held[(i * 7 + o) % held.size()], i * 5 + o, i)
+		Rf(x + 3, 58.5, 4, 1, C("#f4f1e8")); Rf(x + 3.6, 58.8, 2.8, T, C("#c83a3a"))
+	if Game.up("posters") == 0:
+		for r in 2:
+			for c2 in 6:
+				var x2 = 75 + c2 * 13
+				var y2 = 22 + r * 12
+				Rf(x2 + 4.5, y2 - 1, 1, 1, C("#7a8aa0"))
+				cover(x2, y2, 10, held[(r * 6 + c2 + 3 + o) % held.size()], (r * 6 + c2) * 7 + o + 3, r * 6 + c2 + 2)
+		text(152, 26, "STAFF PICKS", 3, C("#ffd27a"), false)
+	R(70, 19, 122, 1, C("#2a2a34"))
 	for k in 5:
 		var lx = 80 + k * 25
 		R(lx - 1, 19, 3, 2, C("#3a3a48")); R(lx, 21, 1, 1, C("#ffe9a8"))
+		draw_primitive(PackedVector2Array([Vector2(lx - 1, 21), Vector2(lx + 2, 21), Vector2(lx + 10, 60)]), PackedColorArray([Color(1, 0.91, 0.66, 0.16), Color(1, 0.91, 0.66, 0.16), Color(1, 0.91, 0.66, 0)]), PackedVector2Array())
+		draw_primitive(PackedVector2Array([Vector2(lx - 1, 21), Vector2(lx + 10, 60), Vector2(lx - 9, 60)]), PackedColorArray([Color(1, 0.91, 0.66, 0.16), Color(1, 0.91, 0.66, 0), Color(1, 0.91, 0.66, 0)]), PackedVector2Array())
 
 
 func _counter() -> void:
@@ -392,8 +457,12 @@ func _counter() -> void:
 		shopkeeper(REG.x, REG.y, 0, false, 0.0)
 	for i in Game.staff("clerk"):
 		person({"kind": "robot", "shell": SHELL[i], "glow": GLOW[i]}, 36 + i * 8, 96)
-	R(4, 90, 58, 3, C("#c8d0dc")); R(4, 93, 58, 14, C("#1c2232")); R(4, 104, 58, 1, C("#4ff3ff"))
-	R(9, 81, 12, 9, Color(0.31, 0.95, 1, 0.25)); R(9, 81, 12, 1, C("#4ff3ff"))
+	var neon = C(_era()[1].n)
+	R(4, 90, 58, 3, C("#c8d0dc")); R(4, 93, 58, 14, C("#1c2232")); spr("plant1", 3, 82); R(4, 104, 58, 1, neon)
+	for x in range(10, 62, 12):
+		R(x, 95, 6, 1, C("#2a3446"))
+	var paying = not queue.is_empty() and queue[0].st == "pay"
+	R(9, 81, 12, 9, Color(0.31, 0.95, 1, 0.25)); R(9, 81, 12, 1, C("#4ff3ff")); R(14, 88, 2, 2, C("#7a8aa0")); R(10, 83, 10, 1, C("#c6ff4f") if paying and int(tp * 6) % 2 else C("#4ff3ff")); R(10, 85, 6, 1, C("#4ff3ff"))
 	if not queue.is_empty() and queue[0].st == "pay" and at_register():
 		var h: Dictionary = queue[0]
 		var pr = serve_t / Game.serve_dur()
@@ -406,13 +475,17 @@ func _counter() -> void:
 func _crate(i: int) -> void:
 	var p = crate_pos(i)
 	var id = Game.s.slots[i]
-	var c = C(Game.genre(id).c) if id != null else C("#555")
+	var g = Game.genre(id) if id != null else null
+	var c = C(g.c) if g != null else C("#3a4458")
 	var u = int(Game.s.stock.get(id, 0)) if id != null else 0
 	var n = mini(7, int(ceil(u / 12.0)))
 	for j in n:
 		R(p.x + 2 + j * 2.3, p.y - 6 + (j % 2), 2, 7, c if j % 2 else C("#111"))
 	Rf(p.x + 1, p.y + 10, 20, 1, Color(0, 0, 0, 0.35))
-	R(p.x, p.y, 20, 10, C("#2a3446")); R(p.x, p.y, 20, 1, C("#7a8aa0")); R(p.x, p.y + 9, 20, 1, c); R(p.x + 6, p.y + 3, 8, 3, c)
+	for j in n:
+		Rf(p.x + 2 + j * 2.3, p.y - 6 + (j % 2), T, 7, Color(1, 1, 1, 0.22))
+	R(p.x, p.y, 20, 10, C("#2a3446")); R(p.x, p.y, 20, 1, C("#7a8aa0")); Rf(p.x + 1, p.y + 1, 18, T, Color(1, 1, 1, 0.18)); Rf(p.x + 1, p.y + 8 + T, 18, T * 2, Color(0, 0, 0, 0.3)); Rf(p.x, p.y + T * 2, T, 10 - T * 2, Color(1, 1, 1, 0.1))
+	R(p.x, p.y + 9, 20, 1, c); R(p.x, p.y, 1, 10, C("#3a4458")); R(p.x + 19, p.y, 1, 10, C("#3a4458")); R(p.x + 6, p.y + 3, 8, 3, c if g != null else C("#555")); R(p.x + 7, p.y + 4, 6, 1, Color(1, 1, 1, 0.4))
 	if id != null and u <= 0 and sin(tp * 8.0) > 0:
 		R(p.x + 1, p.y - 7, 18, 6, C("#e0302a")); R(p.x + 3, p.y - 5, 14, 2, C("#ffffff"))
 

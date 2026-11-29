@@ -108,3 +108,212 @@ func glow(x: float, y: float, r: float, c: Color, a: float) -> void:
 	for i in range(4):
 		var f = 1.0 - i / 4.0
 		draw_circle(Vector2(x, y), r * f, Color(c.r, c.g, c.b, a * 0.25))
+
+
+# ---------- art ported from the web version ----------
+const SPR := {"char0":[0,0,64,64],"char1":[65,0,64,64],"char2":[130,0,64,64],"char3":[0,65,64,64],"char4":[65,65,64,64],"sHotel":[130,65,7,32],"a_red0":[138,65,16,32],"a_red1":[155,65,16,32],"a_red2":[172,65,16,32],"a_cy0":[189,65,16,32],"a_cy1":[206,65,16,32],"a_cy2":[223,65,16,32],"a_gr0":[240,65,16,32],"a_gr1":[0,130,16,32],"a_gr2":[17,130,16,32],"a_bl0":[34,130,16,32],"a_bl1":[51,130,16,32],"a_bl2":[68,130,16,32],"a_pk0":[85,130,16,32],"a_pk1":[102,130,16,32],"a_pk2":[119,130,16,32],"a_or0":[136,130,16,32],"a_or1":[153,130,16,32],"a_or2":[170,130,16,32],"sClub":[187,130,9,31],"sFood":[197,130,9,31],"sEat247":[207,130,32,31],"sInn":[240,130,12,28],"sEat":[0,163,10,28],"sBar":[11,163,10,28],"arcade1":[22,163,14,27],"fish0":[37,163,30,25],"fish1":[68,163,30,25],"fish2":[99,163,30,25],"fish3":[130,163,30,25],"fish4":[161,163,30,25],"fish5":[192,163,30,25],"vendR":[223,163,14,21],"vend1":[238,163,14,20],"vend2":[0,192,14,20],"vend3":[15,192,14,20],"vend4":[30,192,14,20],"benchO":[45,192,42,19],"trash1":[88,192,10,15],"signOpen":[99,192,29,12],"sMarket":[129,192,39,11],"sShopping":[169,192,47,11],"sMart":[217,192,27,10],"plant2":[245,192,7,9],"plant1":[0,213,5,8]}
+const HOUSE := ["#5a2a24", "#3a2a22", "#6a3a2a", "#2a3446", "#e8dcc0", "#7a4a3a", "#24343a", "#8a5a3a"]
+const VCOL := ["#111", "#111", "#c8102e", "#111", "#4ff3ff", "#111", "#ffd24f"]
+var _vig: GradientTexture2D
+
+
+func spr(n: String, x: float, y: float) -> void:
+	if not SPR.has(n):
+		return
+	var q = SPR[n]
+	draw_texture_rect_region(ATLAS, Rect2(roundf(x), roundf(y), q[2], q[3]), Rect2(q[0], q[1], q[2], q[3]))
+
+
+func spr_w(n: String) -> int:
+	return SPR[n][2] if SPR.has(n) else 0
+
+
+func sky(f: float) -> Color:
+	var K = [[0.0, Color8(120, 200, 255)], [0.55, Color8(90, 150, 230)], [0.8, Color8(255, 110, 170)], [1.0, Color8(20, 16, 60)]]
+	for i in range(1, K.size()):
+		if f <= K[i][0]:
+			return K[i - 1][1].lerp(K[i][1], (f - K[i - 1][0]) / (K[i][0] - K[i - 1][0]))
+	return K[3][1]
+
+
+## Soft radial light: colour fades from alpha a at the centre to 0 at radius r.
+func glow2(x: float, y: float, r: float, c: Color, a: float) -> void:
+	var cc = Color(c.r, c.g, c.b, a)
+	var ce = Color(c.r, c.g, c.b, 0)
+	var n = 20
+	for i in n:
+		var a0 = TAU * i / n
+		var a1 = TAU * (i + 1) / n
+		draw_primitive(PackedVector2Array([Vector2(x, y), Vector2(x + cos(a0) * r, y + sin(a0) * r), Vector2(x + cos(a1) * r, y + sin(a1) * r)]),
+			PackedColorArray([cc, ce, ce]), PackedVector2Array())
+
+
+## Vertical gradient rectangle.
+func vgrad(x: float, y: float, w: float, h: float, c0: Color, c1: Color) -> void:
+	draw_primitive(PackedVector2Array([Vector2(x, y), Vector2(x + w, y), Vector2(x + w, y + h)]), PackedColorArray([c0, c0, c1]), PackedVector2Array())
+	draw_primitive(PackedVector2Array([Vector2(x, y), Vector2(x + w, y + h), Vector2(x, y + h)]), PackedColorArray([c0, c1, c1]), PackedVector2Array())
+
+
+## Dark corners and faint scanlines over the whole 256x144 screen.
+func screen_fx(dark := 0.35) -> void:
+	if _vig == null:
+		var g = Gradient.new()
+		g.set_color(0, Color(0, 0, 0.04, 0))
+		g.set_color(1, Color(0, 0, 0.04, 1))
+		g.add_point(0.5, Color(0, 0, 0.04, 0))
+		_vig = GradientTexture2D.new()
+		_vig.gradient = g
+		_vig.fill = GradientTexture2D.FILL_RADIAL
+		_vig.fill_from = Vector2(0.5, 0.55)
+		_vig.fill_to = Vector2(1.05, 1.05)
+		_vig.width = 128
+		_vig.height = 72
+	draw_texture_rect(_vig, Rect2(0, 0, 256, 144), false, Color(1, 1, 1, dark))
+	for yy in 144:
+		draw_rect(Rect2(0, yy + T * 2, 256, T), Color(0, 0, 0, 0.1))
+
+
+## An album cover with one of 12 designs (and sometimes vinyl peeking out).
+func cover(x: float, y: float, s: float, gid, i: int, v: int) -> void:
+	var g = Game.genre(gid)
+	var c = C(g.c)
+	var d = posmod(i, 12)
+	var dk = C("#141824")
+	if v % 3 == 0:
+		draw_circle(Vector2(x + s, y + s / 2), s * 0.46, C(VCOL[(i + v) % VCOL.size()]))
+		draw_arc(Vector2(x + s, y + s / 2), s * 0.3, 0, TAU, 16, Color(1, 1, 1, 0.18), T)
+		draw_circle(Vector2(x + s, y + s / 2), s * 0.12, c)
+	match d:
+		0:
+			vgrad(x, y, s, s * 0.6, C("#3a1a6a"), C("#ff4f8a")); vgrad(x, y + s * 0.6, s, s * 0.4, C("#ff4f8a"), C("#ffb24f"))
+			draw_circle(Vector2(x + s / 2, y + s * 0.62), s * 0.26, C("#ffe24f"))
+			for k in 3:
+				Rf(x, y + s * 0.7 + k * 1.1, s, T, C("#3a1a6a"))
+		1:
+			Rf(x, y, s, s, c); draw_circle(Vector2(x + s / 2, y + s * 0.42), s * 0.2, dk); Rf(x + s * 0.2, y + s * 0.62, s * 0.6, s * 0.38, dk)
+		2:
+			Rf(x, y, s, s, dk); draw_circle(Vector2(x + s / 2, y + s / 2), s * 0.42, c); draw_circle(Vector2(x + s / 2, y + s / 2), s * 0.3, dk); draw_circle(Vector2(x + s / 2, y + s / 2), s * 0.12, c)
+		3:
+			Rf(x, y, s, s, C("#e8e4dc"))
+			draw_colored_polygon(PackedVector2Array([Vector2(x, y + s), Vector2(x + s / 2, y + s * 0.15), Vector2(x + s, y + s)]), c)
+			draw_colored_polygon(PackedVector2Array([Vector2(x + s * 0.3, y + s), Vector2(x + s * 0.6, y + s * 0.45), Vector2(x + s * 0.9, y + s)]), dk)
+		4:
+			for a in 3:
+				for b in 3:
+					Rf(x + a * s / 3, y + b * s / 3, s / 3, s / 3, c if (a + b) % 2 else dk)
+		5:
+			Rf(x, y, s, s, c)
+			for a in 4:
+				for b in 4:
+					draw_circle(Vector2(x + 1.2 + a * 2.4, y + 1.2 + b * 2.4), 0.35 + ((a + b) % 3) * 0.2, dk)
+		6:
+			Rf(x, y, s, s, dk)
+			draw_colored_polygon(PackedVector2Array([Vector2(x + s * 0.6, y), Vector2(x + s * 0.25, y + s * 0.55), Vector2(x + s * 0.5, y + s * 0.55), Vector2(x + s * 0.35, y + s), Vector2(x + s * 0.8, y + s * 0.4), Vector2(x + s * 0.55, y + s * 0.4)]), C("#ffe24f"))
+		7:
+			Rf(x, y, s, s, C("#0a0e24"))
+			for k in 5:
+				Rf(x + fmod(k * 37, s), y + fmod(k * 23, s), T, T, Color.WHITE)
+			draw_circle(Vector2(x + s / 2, y + s / 2), s * 0.25, c)
+			draw_set_transform(Vector2(x + s / 2, y + s / 2) + get_meta("tx", Vector2.ZERO), -0.3, Vector2(1, 0.27))
+			draw_arc(Vector2.ZERO, s * 0.45, 0, TAU, 20, C("#e8e4dc"), T * 4)
+			draw_set_transform(get_meta("tx", Vector2.ZERO))
+		8:
+			Rf(x, y, s, s, c)
+			draw_set_transform(Vector2(x + s / 2, y + s / 2) + get_meta("tx", Vector2.ZERO), 0, Vector2(1, 0.55))
+			draw_circle(Vector2.ZERO, s * 0.4, Color.WHITE)
+			draw_set_transform(get_meta("tx", Vector2.ZERO))
+			draw_circle(Vector2(x + s / 2, y + s / 2), s * 0.18, C("#2a6aff")); draw_circle(Vector2(x + s / 2, y + s / 2), s * 0.08, Color.BLACK)
+		9:
+			Rf(x, y, s, s, C("#1a3a6a"))
+			for k in 3:
+				var pts = PackedVector2Array()
+				for q in range(0, int(s * 2) + 1):
+					pts.append(Vector2(x + q * 0.5, y + 2.5 + k * 2.6 + sin(q * 0.45 + k) * 0.8))
+				draw_polyline(pts, c, T * 2)
+		10:
+			Rf(x, y, s, s, dk)
+			text(x + 1, y + 4, g.n.split(" ")[0].substr(0, 4).to_upper(), 3, c, false)
+			text(x + 1, y + 8, "LP", 3, Color.WHITE, false)
+		_:
+			Rf(x, y, s, s, c)
+			draw_colored_polygon(PackedVector2Array([Vector2(x + s, y), Vector2(x + s, y + s), Vector2(x, y + s)]), dk)
+			draw_circle(Vector2(x + s * 0.3, y + s * 0.3), s * 0.15, Color.WHITE)
+	Rf(x, y, s, T, Color(1, 1, 1, 0.4)); Rf(x, y, T, s, Color(1, 1, 1, 0.2)); Rf(x + s, y + T, T * 2, s, Color(0, 0, 0, 0.5)); Rf(x + T, y + s, s, T * 2, Color(0, 0, 0, 0.4))
+
+
+## The canal view seen through a window (scaled and clipped to x,y,w,h).
+func canal_view(x: float, y: float, w: float, h: float, f: float, walkers := []) -> void:
+	var s = h / 60.0
+	var vw = ceilf(w / s)
+	var night = f > 0.72
+	var dusk = f > 0.6
+	var clip = Rect2(x, y, w, h)
+	var L = func(lx, ly, lw, lh, c):
+		var r = Rect2(x + lx * s, y + ly * s, lw * s, lh * s).intersection(clip)
+		if r.size.x > 0 and r.size.y > 0:
+			draw_rect(r, c if c is Color else C(c))
+	L.call(0, 0, vw, 44, sky(f))
+	if night:
+		for i in 8:
+			L.call((i * 23) % int(vw), (i * 7) % 14 + 2, 1, 1, Color.WHITE)
+	var off = -(int(Game.s.m) % 5)
+	var hx = off
+	var i = 0
+	while hx < vw:
+		var hw = 9 + (i * 7) % 4
+		var hh = 20 + (i * 13) % 11
+		var top = 40 - hh
+		var hc = HOUSE[(i * 5) % HOUSE.size()]
+		var g = i % 3
+		L.call(hx, top, hw, hh, hc)
+		if g == 0:
+			L.call(hx + 1, top - 2, hw - 2, 2, hc); L.call(hx + 3, top - 4, hw - 6, 2, hc)
+		elif g == 1:
+			L.call(hx + 2, top - 3, hw - 4, 3, hc); L.call(hx + 3, top - 5, hw - 6, 2, hc)
+		else:
+			for k in range(1, hw / 2 + 1):
+				L.call(hx + k, top - k, hw - 2 * k, 1, hc)
+		var fr = "#7a6a5a" if hc == "#e8dcc0" else "#e8e4dc"
+		var wy = top + 3
+		while wy < 35:
+			var wx = hx + 1
+			while wx < hx + hw - 3:
+				L.call(wx, wy, 3, 1, fr)
+				L.call(wx, wy + 1, 3, 3, (("#ffd27a" if (wx * 3 + wy + i) % 3 else "#2a2a3a") if night else ("#e8a0b0" if dusk else "#8fb8d0")))
+				L.call(wx + 1, wy + 1, 1, 3, fr)
+				wx += 4
+			wy += 6
+		L.call(hx + hw / 2 - 1, 36, 3, 4, "#2a1a14")
+		if i % 4 == 2:
+			L.call(hx, top + hh - 7, hw, 1, "#ff4fd8" if night else "#b05aa8")
+		hx += hw
+		i += 1
+	var tx = 8
+	while tx < vw:
+		L.call(tx + 3, 32, 2, 8, "#3a2a20"); L.call(tx, 25, 8, 8, "#2f5a3a"); L.call(tx + 1, 23, 6, 2, "#3a6a44")
+		tx += 26
+	L.call(0, 40, vw, 4, "#5a5a62"); L.call(0, 40, vw, 1, "#7a7a82")
+	var bx = 4
+	while bx < vw:
+		L.call(bx, 41, 2, 2, "#1a1a1a"); L.call(bx + 4, 41, 2, 2, "#1a1a1a"); L.call(bx + 1, 40, 4, 1, ["#c83a3a", "#3a5a9a", "#1a1a1a"][bx % 3])
+		bx += 13
+	L.call(0, 44, vw, 16, "#0e1630" if night else ("#3a2a50" if dusk else "#2a4a5a"))
+	hx = off
+	i = 0
+	while hx < vw:
+		var hw2 = 9 + (i * 7) % 4
+		var rc = C(HOUSE[(i * 5) % HOUSE.size()])
+		L.call(hx, 45, hw2, 7, Color(rc.r, rc.g, rc.b, 0.27))
+		hx += hw2
+		i += 1
+	if night:
+		for k in 10:
+			L.call((k * 17 + 3) % int(vw), 47 + (k % 3) * 3, 2, 1, Color(1, 0.82, 0.48, 0.6) if k % 3 else Color(1, 0.31, 0.85, 0.5))
+	for k in 12:
+		L.call(fmod(k * 19 + tp * 6, vw + 10) - 5, 46 + (k * 5) % 13, 4, 1, Color(1, 1, 1, 0.15))
+	for m in walkers:
+		var mx = roundf(m.p * (vw + 20) - 10)
+		if m.k == "bike":
+			L.call(mx - 3, 38, 2, 2, "#1a1a1a"); L.call(mx + 1, 38, 2, 2, "#1a1a1a"); L.call(mx - 2, 37, 4, 1, "#555"); L.call(mx - 1, 33, 2, 4, m.c); L.call(mx - 1, 31, 2, 2, "#f1c27d")
+		else:
+			L.call(mx - 6, 50, 12, 2, "#e8e4dc"); L.call(mx - 5, 52, 10, 1, "#4ff3ff"); L.call(mx - 3, 48, 6, 2, m.c)

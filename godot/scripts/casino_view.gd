@@ -78,3 +78,4 @@ func _draw() -> void:
 	for it in items:
 		it[1].call()
 	draw_rect(Rect2(0, 0, 256, 144), Color(0.35, 0.15, 0.24, 0.1))
+	screen_fx(0.5)
