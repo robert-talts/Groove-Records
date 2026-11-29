@@ -39,6 +39,7 @@ const UPGRADES := [
 	{"id": "fish", "n": "Neon aquarium", "d": "A wall tank of glowing fish. Very calming.", "c": 800, "v": 4},
 	{"id": "neon", "n": "Holo sign", "d": "A spinning holographic record in the window.", "c": 900, "v": 7},
 	{"id": "booth", "n": "Neural listening pod", "d": "Preview albums straight into your brain: +7% buy chance.", "c": 1200, "v": 8},
+	{"id": "walkman", "n": "Radio Walkman", "d": "A pocket radio with 7 AI stations that generate new electronic tracks forever. Change stations anywhere.", "c": 150, "v": 1},
 	{"id": "decor", "n": "Interior designer", "d": "Unlocks the Decor picker at the top of this tab.", "c": 600, "v": 2},
 	{"id": "gun", "n": "Pistol", "d": "Kept under the counter, just in case. You will know when you need it.", "c": 800, "v": 0},
 	{"id": "rod", "n": "Fishing rod", "d": "Fish the canal in Walk mode. Your catch is sold on the spot.", "c": 120, "v": 0},
@@ -317,7 +318,7 @@ func fresh(name := "Groove Records") -> Dictionary:
 		"pets": {"dog": {"h": 80.0, "n": "Biscuit"}, "cat": {"h": 80.0, "n": "Pixel"}},
 		"res": {"done": [], "cur": "", "left": 0}, "perks": [], "goals": [], "yr": {"sold": 0, "rev": 0.0, "streak": 0, "best": 0},
 		"br": {}, "mgr": {}, "br_last": {}, "fx": [], "done": {}, "flags": {}, "decor": "era",
-		"joints": 0, "cigs": 0, "loan": 0.0, "vends": {}, "rom": {}, "hbx": 300.0, "fish_n": 0, "dj_name": "DJ Fox",
+		"joints": 0, "cigs": 0, "loan": 0.0, "vends": {}, "rom": {}, "hbx": 300.0, "fish_n": 0, "dj_name": "DJ Fox", "radio": 0,
 	}
 
 

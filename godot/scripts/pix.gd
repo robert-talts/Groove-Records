@@ -54,6 +54,12 @@ func shopkeeper(x: float, y: float, row: int, moving: bool, walk: float) -> void
 	var gold = C("#ffd24f")
 	var shade = C("#0a0a12")
 	var glint = C("#8fd8ff")
+	if Game.up("walkman") > 0 and Music.on:
+		var hp = C("#ff4fd8")
+		if row < 2:
+			Rf(ox + 3, t + 1, 10, T, C("#c8d0dc")); R(ox + 2, t + 4, 2, 3, hp); R(ox + 12, t + 4, 2, 3, hp)
+		else:
+			Rf(ox + 5, t, 6, T, C("#c8d0dc")); R(ox + 8 if row == 2 else ox + 6, t + 4, 2, 3, hp)
 	if row == 0:
 		R(ox + 4, t + 1, 8, 2, cap); Rf(ox + 3, t + 3, 10, T * 2, cap); Rf(ox + 7.33, t + 1.33, 1.33, T, gold)
 		R(ox + 4, t + 6, 3, 2, shade); R(ox + 9, t + 6, 3, 2, shade); Rf(ox + 7, t + 6, 2, T, shade)

@@ -43,6 +43,9 @@ var toasts: VBoxContainer
 var overlay: PanelContainer
 var walk_btn: Button
 var smoke_btn: Button
+var music_btn: Button
+var radio_row: HBoxContainer
+var radio_lbl: Label
 var speed_btns := []
 var ui_t := 0.0
 var events := []
@@ -419,8 +422,9 @@ func label(t: String, size := 18, color := Color("#e8f4ff")) -> Label:
 	l.text = t
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", color)
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.custom_minimum_size = Vector2(720, 0) if t.length() > 50 else Vector2.ZERO
+	if t.length() > 50:
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size = Vector2(720, 0)
 	return l
 
 
@@ -542,7 +546,7 @@ func _build_ui() -> void:
 	ui.add_child(toasts)
 	var panel = PanelContainer.new()
 	panel.position = Vector2(0, 720)
-	panel.size = Vector2(1280, 280)
+	panel.size = Vector2(1280, 360)
 	var sb = StyleBoxFlat.new()
 	sb.bg_color = Color("#0e1222")
 	sb.border_color = Color("#4ff3ff")
@@ -575,14 +579,26 @@ func _build_ui() -> void:
 	hud.add_child(walk_btn)
 	smoke_btn = btn("Smoke", func(): act.smoke())
 	hud.add_child(smoke_btn)
+	music_btn = btn("Music: off", func(): Music.set_on(not Music.on))
+	hud.add_child(music_btn)
 	hud.add_child(btn("Save", func(): Game.save_game(); Game.say("Game saved.", false)))
 	hud.add_child(btn("New game", _intro.bind(true)))
+	radio_row = HBoxContainer.new()
+	radio_row.add_theme_constant_override("separation", 10)
+	radio_row.add_child(btn("< Station", func(): _tune(-1)))
+	radio_lbl = label("", 16, Color("#ff4fd8"))
+	radio_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	radio_row.add_child(radio_lbl)
+	radio_row.add_child(btn("Station >", func(): _tune(1)))
+	v.add_child(radio_row)
+	Music.track_changed.connect(_radio_ui)
 	var tabs = HBoxContainer.new()
 	v.add_child(tabs)
 	for t in ["stock", "shop", "staff", "pets", "party", "chain", "goals", "research", "charts"]:
 		tabs.add_child(btn(t.capitalize(), func(): tab = t; _rebuild()))
 	var scroll = ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(1240, 150)
+	scroll.custom_minimum_size = Vector2(1240, 180)
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	v.add_child(scroll)
 	content = VBoxContainer.new()
@@ -597,9 +613,23 @@ func _hud() -> void:
 	lbl.Rep.text = str(int(Game.s.rep))
 	lbl.Vibe.text = str(Game.vibe())
 	lbl.Rank.text = Game.rank()
+	music_btn.text = "Music: on" if Music.on else "Music: off"
+	radio_row.visible = Game.up("walkman") > 0
 	var n = int(Game.s.joints) + int(Game.s.cigs)
 	smoke_btn.visible = n > 0
 	smoke_btn.text = "Smoke (%d)" % n
+
+
+func _tune(d: int) -> void:
+	Music.tune(d, Music.STATIONS.size() if Game.up("walkman") > 0 else 1)
+	Game.s.radio = Music.station
+	if not Music.on:
+		Music.set_on(true)
+
+
+func _radio_ui() -> void:
+	var S = Music.STATIONS[Music.station]
+	radio_lbl.text = "RADIO  %s  ·  %s" % [S.n, ("Now playing: %s · %s" % [Music.trk.name, S.d]) if Music.on and not Music.trk.is_empty() else "off · " + S.d]
 
 
 func _menu_open() -> bool:
@@ -619,11 +649,14 @@ func _row(swatch: Color, title: String, sub: String, buttons: Array) -> void:
 	var info = VBoxContainer.new()
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var tl = label(title, 18)
+	tl.autowrap_mode = TextServer.AUTOWRAP_OFF
 	tl.custom_minimum_size = Vector2.ZERO
 	info.add_child(tl)
 	if sub != "":
 		var sl = label(sub, 14, Color("#93a8cc"))
-		sl.custom_minimum_size = Vector2.ZERO
+		sl.autowrap_mode = TextServer.AUTOWRAP_OFF
+		sl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		sl.custom_minimum_size = Vector2(300, 0)
 		info.add_child(sl)
 	h.add_child(info)
 	for b in buttons:
@@ -633,6 +666,7 @@ func _row(swatch: Color, title: String, sub: String, buttons: Array) -> void:
 
 func _note(t: String, color := Color("#93a8cc")) -> void:
 	var l = label(t, 14, color)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.custom_minimum_size = Vector2(1200, 0)
 	content.add_child(l)
 
@@ -797,6 +831,7 @@ func _on_toast(msg: String) -> void:
 	p.add_theme_stylebox_override("panel", sb)
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var l = label(msg, 18)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.custom_minimum_size = Vector2(1200, 0)
 	p.add_child(l)
 	toasts.add_child(p)
@@ -854,7 +889,7 @@ func _story(i: int) -> void:
 	popup(STORY[i][0], func(v):
 		v.add_child(label(STORY[i][1], 20))
 		var h = HBoxContainer.new()
-		h.add_child(btn("Continue ▸" if i < STORY.size() - 1 else "Open the doors", _story.bind(i + 1)))
+		h.add_child(btn("Continue >" if i < STORY.size() - 1 else "Open the doors", _story.bind(i + 1)))
 		h.add_child(btn("Skip intro", _start))
 		v.add_child(h))
 
@@ -868,5 +903,8 @@ func _start() -> void:
 	walk_btn.text = "Walk"
 	_set_speed(1.0)
 	Game.say("Doors open! Welcome to %s." % Game.s.name, false)
+	if Game.up("walkman") > 0 and int(Game.s.radio) != Music.station:
+		Music.tune(int(Game.s.radio) - Music.station, Music.STATIONS.size())
+	_radio_ui()
 	_rebuild()
 	_next_event()

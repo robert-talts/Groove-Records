@@ -1,0 +1,251 @@
+extends Node
+## Generative electronic radio. Seven stations; each keeps generating new tracks
+## (tempo, key, chords, bassline, drums, melody, invented artist and title).
+## A tiny software synth fills an AudioStreamGenerator. Autoloaded as "Music".
+
+signal track_changed
+
+const SR := 22050.0
+const STATIONS := [
+	{"n": "Groove FM", "d": "synthwave", "bpm": [96, 108], "sc": [0, 2, 3, 5, 7, 8, 10], "kick": [0, 8], "snare": [4, 12], "hat": "8", "bass": "8", "bw": "saw", "lead": "arp", "lw": "square", "pad": true},
+	{"n": "Chrome 88.1", "d": "chrome funk", "bpm": [104, 114], "sc": [0, 2, 3, 5, 7, 9, 10], "kick": [0, 7, 10], "snare": [4, 12], "hat": "16", "bass": "funk", "bw": "square", "lead": "stab", "lw": "saw"},
+	{"n": "Lunar Dub Radio", "d": "lunar dub", "bpm": [70, 78], "sc": [0, 2, 3, 5, 7, 8, 10], "kick": [0, 10], "snare": [8], "hat": "off", "bass": "dub", "bw": "sine", "lead": "skank", "lw": "square", "echo": true},
+	{"n": "Bot-Pop 24/7", "d": "bot-pop", "bpm": [120, 126], "sc": [0, 2, 4, 5, 7, 9, 11], "kick": [0, 4, 8, 12], "snare": [4, 12], "hat": "open", "bass": "oct", "bw": "saw", "lead": "arp", "lw": "square"},
+	{"n": "Gridpunk Pirate", "d": "gridpunk", "bpm": [160, 174], "sc": [0, 1, 3, 5, 7, 8, 10], "kick": [0, 10], "snare": [4, 12], "hat": "16", "bass": "drive", "bw": "square", "lead": "riff", "lw": "saw"},
+	{"n": "Neuro-Rap Uplink", "d": "neuro-rap", "bpm": [84, 94], "sc": [0, 3, 5, 7, 10], "kick": [0, 3, 10], "snare": [4, 12], "hat": "16", "bass": "808", "bw": "sine", "lead": "sparse", "lw": "triangle"},
+	{"n": "Orbital Drift", "d": "orbital ambient", "bpm": [64, 72], "sc": [0, 2, 4, 7, 9], "kick": [], "snare": [], "hat": "none", "bass": "drone", "bw": "sine", "lead": "bells", "lw": "sine", "pad": true, "echo": true, "vol": 2.2},
+]
+const ART := ["NEURAL//KID", "DJ CORTEX", "Synth Mother", "OMNI-7", "Lady Voltage", "The Glitch Choir", "KR0NOS", "Mira Mix", "Byte Club", "Echo Unit", "PROXY", "Velvet Machine"]
+const W1 := ["Midnight", "Chrome", "Neon", "Orbital", "Quantum", "Electric", "Digital", "Lunar", "Binary", "Hyper", "Canal", "Static"]
+const W2 := ["Circuit", "Drift", "Overdrive", "Heartbeat", "Rain", "Signal", "Skyline", "Protocol", "Dream", "Pulse", "Memory", "Groove"]
+
+var on := false
+var station := 0
+var trk: Dictionary = {}
+var player: AudioStreamPlayer
+var pb: AudioStreamGeneratorPlayback
+var voices: Array = []
+var step := 0
+var bar := 0
+var to_next := 0.0  # samples until the next 16th-note step
+var nseed := 1
+
+
+func _ready() -> void:
+	player = AudioStreamPlayer.new()
+	var gen = AudioStreamGenerator.new()
+	gen.mix_rate = SR
+	gen.buffer_length = 0.3
+	player.stream = gen
+	player.volume_db = -4.0
+	add_child(player)
+
+
+# ---------- tracks ----------
+func make_track(si: int, seed: int) -> Dictionary:
+	var S: Dictionary = STATIONS[si]
+	var r = RandomNumberGenerator.new()
+	r.seed = seed * 7919 + si * 104729
+	var pk = func(a): return a[r.randi() % a.size()]
+	var T = {"S": S, "bpm": S.bpm[0] + r.randf() * (S.bpm[1] - S.bpm[0]), "root": 33 + r.randi() % 12,
+		"name": "%s - %s %s" % [pk.call(ART), pk.call(W1), pk.call(W2)], "prog": [0, pk.call([3, 5, 4]), pk.call([5, 2, 6]), pk.call([4, 3, 1])],
+		"bass": [], "lead": [], "ghost": [], "hatv": []}
+	for i in 16:
+		var n = -1
+		match S.bass:
+			"8": n = 0 if i % 2 == 0 else -1
+			"funk": n = [0, -1, -1, 7, -1, -1, 0, 12, -1, 10, -1, 0, -1, -1, 7, -1][i]
+			"dub": n = [0, -1, -1, -1, -1, -1, 7, -1, 5, -1, -1, -1, 3, -1, -1, -1][i]
+			"oct": n = (0 if i % 4 == 0 else 12) if i % 2 == 0 else -1
+			"drive": n = 0 if i % 2 == 0 else (7 if r.randf() < 0.3 else -1)
+			"808": n = 0 if i in [0, 3, 10] else -1
+			"drone": n = 0 if i == 0 else -1
+		if n >= 0 and r.randf() < 0.18 and S.bass != "drone":
+			n = pk.call([0, 7, 12, 10, 5])
+		T.bass.append(n)
+	for i in 16:
+		var n = null
+		match S.lead:
+			"arp": n = [0, 2, 4, 7][i % 4] + (7 if i >= 8 and r.randf() < 0.5 else 0)
+			"stab": n = "c" if i in [2, 6, 10, 13] or r.randf() < 0.08 else null
+			"skank": n = "c" if i % 4 == 2 else null
+			"riff": n = pk.call([0, 1, 2, 4, 7]) if r.randf() < 0.55 else null
+			"sparse": n = pk.call([4, 5, 7, 9, 11]) if r.randf() < 0.22 else null
+			"bells": n = pk.call([7, 9, 11, 14, 16]) if r.randf() < 0.25 else null
+		T.lead.append(n)
+	for i in 16:
+		T.ghost.append(r.randf() < 0.12)
+		T.hatv.append(0.5 + r.randf() * 0.5)
+	return T
+
+
+func deg(i: int) -> int:
+	var sc: Array = trk.S.sc
+	var o = floori(float(i) / sc.size())
+	return sc[posmod(i, sc.size())] + 12 * o
+
+
+func new_track() -> void:
+	nseed = randi()
+	bar = 0
+	trk = make_track(station, nseed)
+	track_changed.emit()
+
+
+func set_on(v: bool) -> void:
+	on = v
+	if on:
+		if trk.is_empty():
+			new_track()
+		player.play()
+		pb = player.get_stream_playback()
+	else:
+		player.stop()
+		voices.clear()
+	track_changed.emit()
+
+
+func tune(d: int, n_stations: int) -> void:
+	station = posmod(station + d, n_stations)
+	voices.clear()
+	step = 0
+	to_next = 0
+	new_track()
+
+
+# ---------- synth ----------
+func midi(n: float) -> float:
+	return 440.0 * pow(2.0, (n - 69.0) / 12.0)
+
+
+func add_voice(kind: String, f: float, dur: float, vol: float, wave := "sine", cut := 4000.0, delay := 0.0) -> void:
+	if kind == "tone":
+		vol *= float(trk.S.get("vol", 1.0))
+	voices.append({"k": kind, "f": f, "dur": dur, "v": vol, "w": wave, "a": clampf(cut / SR * 6.28, 0.01, 1.0), "age": -delay, "ph": 0.0, "lp": 0.0, "lp2": 0.0})
+	if kind == "tone" and trk.S.get("echo", false) and dur < 1.0 and delay == 0.0:
+		add_voice("tone", f, dur, vol * 0.35 / float(trk.S.get("vol", 1.0)), wave, cut, 60.0 / trk.bpm * 0.75)
+
+
+func on_step() -> void:
+	var T = trk
+	var S = T.S
+	var s = step % 16
+	if s == 0 and step > 0:
+		bar += 1
+		if bar >= 32:
+			new_track()
+			T = trk
+			S = T.S
+	var sp = 60.0 / T.bpm / 4.0
+	var ch = T.prog[(bar >> 1) % 4]
+	var root = T.root + deg(ch)
+	var drop = (bar >> 3) % 4 == 2 and S.kick.size() > 0
+	if S.kick.has(s) and not drop:
+		add_voice("kick", 0, 0.3, 0.5 if S.bass == "808" else 0.42)
+	if S.snare.has(s) and not drop:
+		add_voice("snare", 0, 0.12, 0.3, "", 2500.0 if S.d == "lunar dub" else 1800.0)
+	if T.ghost[s] and S.snare.size() > 0:
+		add_voice("snare", 0, 0.05, 0.1, "", 2000.0)
+	var hv = T.hatv[s] * 0.06
+	match S.hat:
+		"8":
+			if s % 2 == 0: add_voice("hat", 0, 0.04, hv)
+		"16": add_voice("hat", 0, 0.03, hv * 0.8)
+		"off":
+			if s % 4 == 2: add_voice("hat", 0, 0.06, hv)
+		"open":
+			if s % 4 == 2: add_voice("hat", 0, 0.16, hv * 1.2)
+	var b = T.bass[s]
+	if b >= 0:
+		var d = sp * 6 if S.bass == "808" else sp * 16 if S.bass == "drone" else sp * 3 if S.bass == "dub" else sp * 1.6
+		add_voice("tone", midi(root + b), d, 0.22 if S.bass == "808" else 0.08 if S.bass == "drone" else 0.11, S.bw, 900.0 if S.bw == "saw" else 2000.0)
+	var L = T.lead[s]
+	if L != null and bar % 8 < 7:
+		if L is String:
+			for iv in [0, 2, 4]:
+				add_voice("tone", midi(T.root + 24 + deg(ch + iv)), sp * (0.7 if S.lead == "skank" else 1.2), 0.022, S.lw, 2600)
+		else:
+			add_voice("tone", midi(T.root + 24 + deg(ch + L)), sp * 8 if S.lead == "bells" else sp * 1.5, 0.04 if S.lead == "bells" else 0.025, S.lw, 3000)
+	if S.get("pad", false) and s == 0 and bar % 2 == 0:
+		for iv in [0, 2, 4]:
+			add_voice("tone", midi(T.root + 12 + deg(ch + iv)), sp * 30, 0.018, "triangle", 1500)
+	step += 1
+
+
+func render(frames: int) -> PackedVector2Array:
+	var out = PackedVector2Array()
+	out.resize(frames)
+	var dt = 1.0 / SR
+	for i in frames:
+		if to_next <= 0:
+			on_step()
+			to_next += SR * 60.0 / trk.bpm / 4.0
+		to_next -= 1
+		var sum = 0.0
+		for v in voices:
+			v.age += dt
+			if v.age < 0:
+				continue
+			var x = 0.0
+			match v.k:
+				"kick":
+					var f = 42.0 + 108.0 * exp(-v.age / 0.04)
+					v.ph += f * dt
+					x = sin(v.ph * TAU) * exp(-v.age / 0.08)
+				"snare":
+					var n = randf() * 2.0 - 1.0
+					v.lp += (n - v.lp) * v.a
+					v.lp2 += (v.lp - v.lp2) * 0.25
+					x = (v.lp - v.lp2) * 2.5 * exp(-v.age / (v.dur * 0.4))
+				"hat":
+					var n2 = randf() * 2.0 - 1.0
+					v.lp += (n2 - v.lp) * 0.6
+					x = (n2 - v.lp) * exp(-v.age / (v.dur * 0.4))
+				_:
+					v.ph = fmod(v.ph + v.f * dt, 1.0)
+					var p = v.ph
+					var w = 0.0
+					match v.w:
+						"square": w = 1.0 if p < 0.5 else -1.0
+						"saw": w = p * 2.0 - 1.0
+						"triangle": w = 1.0 - 4.0 * absf(p - 0.5)
+						_: w = sin(p * TAU)
+					v.lp += (w - v.lp) * v.a
+					var env = minf(1.0, v.age / 0.008) * exp(-v.age / (v.dur * 0.35))
+					x = v.lp * env
+			sum += x * v.v
+		var o = clampf(sum * 0.9, -1.0, 1.0)
+		out[i] = Vector2(o, o)
+		if i % 512 == 0:
+			voices = voices.filter(func(v): return v.age < v.dur * 1.6 + 0.05)
+	return out
+
+
+func _process(_dt: float) -> void:
+	if not on or pb == null:
+		return
+	var n = pb.get_frames_available()
+	if n > 0:
+		pb.push_buffer(render(n))
+
+
+## Renders seconds of a station to a WAV file (used for testing).
+func render_wav(si: int, seed: int, secs: float, path: String) -> Dictionary:
+	station = si
+	trk = make_track(si, seed)
+	voices.clear(); step = 0; bar = 0; to_next = 0
+	var t0 = Time.get_ticks_msec()
+	var buf = render(int(SR * secs))
+	var ms = Time.get_ticks_msec() - t0
+	var data = PackedByteArray()
+	data.resize(buf.size() * 2)
+	var pk = 0.0
+	for i in buf.size():
+		pk = maxf(pk, absf(buf[i].x))
+		data.encode_s16(i * 2, int(buf[i].x * 32767))
+	var w = AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.mix_rate = int(SR)
+	w.data = data
+	w.save_to_wav(path)
+	return {"name": trk.name, "ms": ms, "peak": pk}

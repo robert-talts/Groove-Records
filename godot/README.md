@@ -28,6 +28,7 @@ Everything from the web version:
 - **Systems:** pets (with the auto-feeder), parties, research, yearly goals and perks, career ranks, branches across the solar system, random events, King's Day and ADE, the one-time robbery, Don Vinnie's loans and rescue, and the 2090 ending.
 - **The canal street:** the robot park with playable chess, the coffeeshop and smoking (with the wavy screen effect), vending machines you can buy for income, De Wallen, bike lane crashes, fishing, riding, steering the houseboat and its cabin.
 - **The Lucky 7:** blackjack, Texas Hold'em, slots and Don Vinnie.
+- **Radio Walkman:** 7 stations of generated electronic music (a small software synth in `scripts/music.gd`). Turn music on with the Music button; with the Walkman, change stations with the radio bar.
 - **Romance** with Mira, Nova-9 and Zara (their lines are in `data/dialogue.json`), and the intro story.
 
 ## Files
