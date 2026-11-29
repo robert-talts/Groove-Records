@@ -35,6 +35,8 @@ Further along the canal:
 
 More to find:
 
+- **Radio Walkman** (Shop tab): 7 radio stations of generated electronic music (Groove FM synthwave, Chrome 88.1 funk, Lunar Dub Radio, Bot-Pop 24/7, Gridpunk Pirate, Neuro-Rap Uplink, Orbital Drift). Each station keeps making new tracks with their own key, tempo, chords, bassline, drums and invented artist name. Change stations with the radio bar under the game, anywhere you are. Without the Walkman, Music plays Groove FM.
+
 - **DJ Fox:** hire the fox-head DJ (Staff tab). He stands behind his own turntable booth, scratching, and shoppers dance. You can rename him.
 - **Gravity lounge:** in Walk mode, tap a free chair to sit in it yourself.
 - **Robot Park:** at the far left of the canal, robots play chess. Sit down at a table and play a real game of chess against Pawnbot 3000 (easy), Rook-9 or Grandmaster Gearhart (hard) for money.

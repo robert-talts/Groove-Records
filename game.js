@@ -4,14 +4,14 @@ const $=s=>document.querySelector(s);
 const cv=$('#scr'),cx=cv.getContext('2d'),SC=3;cx.setTransform(SC,0,0,SC,0,0);cx.imageSmoothingEnabled=false;
 /* Pixel art: pieces of BeeZeeBox's Cyberpunk City Exterior & Interiors tilesets (beezeebox.itch.io), combined into sprites.png */
 const SPR={"char0":[0,0,64,64],"char1":[65,0,64,64],"char2":[130,0,64,64],"char3":[0,65,64,64],"char4":[65,65,64,64],"sHotel":[130,65,7,32],"a_red0":[138,65,16,32],"a_red1":[155,65,16,32],"a_red2":[172,65,16,32],"a_cy0":[189,65,16,32],"a_cy1":[206,65,16,32],"a_cy2":[223,65,16,32],"a_gr0":[240,65,16,32],"a_gr1":[0,130,16,32],"a_gr2":[17,130,16,32],"a_bl0":[34,130,16,32],"a_bl1":[51,130,16,32],"a_bl2":[68,130,16,32],"a_pk0":[85,130,16,32],"a_pk1":[102,130,16,32],"a_pk2":[119,130,16,32],"a_or0":[136,130,16,32],"a_or1":[153,130,16,32],"a_or2":[170,130,16,32],"sClub":[187,130,9,31],"sFood":[197,130,9,31],"sEat247":[207,130,32,31],"sInn":[240,130,12,28],"sEat":[0,163,10,28],"sBar":[11,163,10,28],"arcade1":[22,163,14,27],"fish0":[37,163,30,25],"fish1":[68,163,30,25],"fish2":[99,163,30,25],"fish3":[130,163,30,25],"fish4":[161,163,30,25],"fish5":[192,163,30,25],"vendR":[223,163,14,21],"vend1":[238,163,14,20],"vend2":[0,192,14,20],"vend3":[15,192,14,20],"vend4":[30,192,14,20],"benchO":[45,192,42,19],"trash1":[88,192,10,15],"signOpen":[99,192,29,12],"sMarket":[129,192,39,11],"sShopping":[169,192,47,11],"sMart":[217,192,27,10],"plant2":[245,192,7,9],"plant1":[0,213,5,8]};
-const ATL=new Image();let atlOK=false;ATL.onload=()=>{atlOK=true};ATL.src='sprites.png?v=202611290622';
+const ATL=new Image();let atlOK=false;ATL.onload=()=>{atlOK=true};ATL.src='sprites.png?v=202611290655';
 function spr(n,x,y){const q=SPR[n];if(!atlOK||!q)return false;cx.drawImage(ATL,q[0],q[1],q[2],q[3],Math.round(x),Math.round(y),q[2],q[3]);return true}
 const sprW=n=>SPR[n]?SPR[n][2]:0;
 function chr(i,row,fr,x,y){const q=SPR['char'+i];cx.drawImage(ATL,q[0]+fr*16,q[1]+row*16,16,16,Math.round(x)-8,Math.round(y)-16,16,16)}
 function sprPerson(o,x,y){let row=0;const mv=o.moving;if(o.face!=null)row=o.face;else if(mv){const dx=(o.tx??o.x)-o.x,dy=(o.ty??o.y)-o.y;row=Math.abs(dx)>Math.abs(dy)?(dx<0?2:3):(dy<0?1:0)}
  const fr=mv?((o.walk*8|0)%4):0;Rf(x-4,y-T,8,1+T,'rgba(0,0,0,.32)');chr(o.spr,row,fr,x,y);if(o.me)swag(row,fr,Math.round(x)-8,Math.round(y)-16)}
 const HEADT=[[0,1,0,1],[1,0,1,0],[1,0,1,0],[1,0,1,0]];
-function swag(row,fr,ox,oy){const t=oy+HEADT[row][fr],C='#141414',G='#ffd24f',S='#0a0a12';
+function swag(row,fr,ox,oy){const t=oy+HEADT[row][fr],C='#141414',G='#ffd24f',S='#0a0a12';if(st&&st.up.walkman&&music){const hp='#ff4fd8';if(row<2){Rf(ox+3,t+1,10,T,'#c8d0dc');R(ox+2,t+4,2,3,hp);R(ox+12,t+4,2,3,hp)}else{Rf(ox+5,t,6,T,'#c8d0dc');R(row==2?ox+8:ox+6,t+4,2,3,hp)}}
  if(row==0){R(ox+4,t+1,8,2,C);Rf(ox+3,t+3,10,T*2,C);Rf(ox+7.33,t+1.33,1.33,T,G);R(ox+4,t+6,3,2,S);R(ox+9,t+6,3,2,S);Rf(ox+7,t+6,2,T,S);Rf(ox+4+T,t+6+T,T,T,'#8fd8ff');Rf(ox+9+T,t+6+T,T,T,'#8fd8ff');Rf(ox+6,t+10,4,T,G);Rf(ox+7.67,t+10+T,T*2,T*2,G)}
  else if(row==1){R(ox+4,t+1,8,3,C);R(ox+7,t+3,2,1,'#3a3a3a');R(ox+4,t+4,8,3,'#8a5a36');Rf(ox+5,t+4+T,1,2,'#6a4026');Rf(ox+8,t+4+T,1,2,'#6a4026');Rf(ox+10,t+5,1,1,'#6a4026');R(ox+6,t+7,4,1,'#f1c27d');Rf(ox+5,t+8+T,6,T,G)}
  else if(row==2){R(ox+4,t+1,8,2,C);Rf(ox+1,t+3,7,T*2,C);R(ox+6,t+6,2,2,S);Rf(ox+8,t+6,3,T,S);Rf(ox+6+T,t+6+T,T,T,'#8fd8ff');Rf(ox+6,t+9+T,3,T,G)}
@@ -53,6 +53,7 @@ const U=[
 {id:'video',n:'Hologram stage',d:'A life-size hologram performer dancing above the counter. A huge draw.',c:3000,v:12,from:2081.6},
 {id:'bike',n:'Bicycle',d:'A classic Dutch bike. Ride it along the canal in Walk mode.',c:250,v:0},
 {id:'moto',n:'Motorcycle',d:'A neon street bike with a growl. Tear down the canal in Walk mode.',c:2500,v:2},
+{id:'walkman',n:'Radio Walkman',d:'A pocket radio with 7 AI stations that generate new electronic tracks forever. Change stations anywhere: in the shop, on the street, on your boat.',c:150,v:1},
 {id:'decor',n:'Interior designer',d:'Unlocks the Decor picker at the top of this tab: wallpaper, floor and neon colours.',c:600,v:2},
 {id:'gun',n:'Pistol',d:'Kept under the counter, just in case. You will know when you need it.',c:800,v:0},
 {id:'rod',n:'Fishing rod',d:'Fish the canal from the sidewalk edge in Walk mode. Your catch is sold on the spot.',c:120,v:0},
@@ -180,15 +181,47 @@ function chime(){if(tP-lastChime<.15)return;lastChime=tP;beep(1320,.08);beep(176
 const midi=n=>440*2**((n-69)/12);
 function tone(f,t,d,type,v){const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(mG);o.start(t);o.stop(t+d+.02)}
 function noise(t,v,freq,type){const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=nb;f.type=type;f.frequency.value=freq;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+.05);s.connect(f).connect(g).connect(mG);s.start(t)}
-const SONG={70:{bpm:100,prog:[[45,[0,3,7,10]],[45,[0,3,7,10]],[50,[0,4,7,10]],[50,[0,4,7,10]]],bass:[0,-1,12,0,-1,0,10,-1,0,-1,12,0,7,-1,10,12],stab:[0,0,1,0,0,0,1,0,0,0,1,0,0,1,0,1]},
-80:{bpm:116,prog:[[48,[0,4,7,12]],[43,[0,4,7,12]],[45,[0,3,7,12]],[41,[0,4,7,12]]],bass:[0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,12,-1],arp:1}};
-function sched(){if(!ac)return;try{const S2=st&&yF()>=2080?SONG[80]:SONG[70],sp=60/S2.bpm/4;if(mNext<ac.currentTime)mNext=ac.currentTime+.05;
- while(mNext<ac.currentTime+.25){const s=mStep%16,[root,ch]=S2.prog[(mStep/16|0)%S2.prog.length],b=S2.bass[s];
-  if(b>=0)tone(midi(root+b),mNext,sp*1.7,'triangle',.11);
-  if(S2.arp){if(s%2==0)tone(midi(root+24+ch[(s/2)%ch.length]),mNext,sp*1.6,'square',.016)}else if(S2.stab[s])for(const iv of ch)tone(midi(root+24+iv),mNext,sp*.8,'square',.011);
-  if(s%2==1)noise(mNext,.025,7000,'highpass');if(s==4||s==12)noise(mNext,.06,1800,'bandpass');
+/* ---------- generative radio ---------- */
+const RSTATIONS=[
+ {id:'gfm',n:'Groove FM',d:'synthwave',bpm:[96,108],sc:[0,2,3,5,7,8,10],kick:[0,8],snare:[4,12],hat:'8',bass:'8',bw:'sawtooth',lead:'arp',lw:'square',pad:1},
+ {id:'chrome',n:'Chrome 88.1',d:'chrome funk',bpm:[104,114],sc:[0,2,3,5,7,9,10],kick:[0,7,10],snare:[4,12],hat:'16',bass:'funk',bw:'square',lead:'stab',lw:'sawtooth'},
+ {id:'luna',n:'Lunar Dub Radio',d:'lunar dub',bpm:[70,78],sc:[0,2,3,5,7,8,10],kick:[0,10],snare:[8],hat:'off',bass:'dub',bw:'sine',lead:'skank',lw:'square',echo:1},
+ {id:'bot',n:'Bot-Pop 24/7',d:'bot-pop',bpm:[120,126],sc:[0,2,4,5,7,9,11],kick:[0,4,8,12],snare:[4,12],hat:'open',bass:'oct',bw:'sawtooth',lead:'arp',lw:'square'},
+ {id:'grid',n:'Gridpunk Pirate',d:'gridpunk',bpm:[160,174],sc:[0,1,3,5,7,8,10],kick:[0,10],snare:[4,12],hat:'16',bass:'drive',bw:'square',lead:'riff',lw:'sawtooth'},
+ {id:'neuro',n:'Neuro-Rap Uplink',d:'neuro-rap',bpm:[84,94],sc:[0,3,5,7,10],kick:[0,3,10],snare:[4,12],hat:'16',bass:'808',bw:'sine',lead:'sparse',lw:'triangle'},
+ {id:'orbit',n:'Orbital Drift',d:'orbital ambient',bpm:[64,72],sc:[0,2,4,7,9],kick:[],snare:[],hat:'none',bass:'drone',bw:'sine',lead:'bells',lw:'sine',pad:1,echo:1,vol:2.2}];
+const RART=['NEURAL//KID','DJ CORTEX','Synth Mother','OMNI-7','Lady Voltage','The Glitch Choir','KR0NOS','Mira Mix','Byte Club','Echo Unit','PROXY','Velvet Machine'],RW1=['Midnight','Chrome','Neon','Orbital','Quantum','Electric','Digital','Lunar','Binary','Hyper','Canal','Static'],RW2=['Circuit','Drift','Overdrive','Heartbeat','Rain','Signal','Skyline','Protocol','Dream','Pulse','Memory','Groove'];
+let rad={on:false,st:0,seed:1,bar:0,trk:null};
+function rng(seed){let a=seed>>>0;return()=>{a=a+0x6D2B79F5>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
+function makeTrack(si,seed){const S=RSTATIONS[si],r=rng(seed*7919+si*104729),pk=a=>a[r()*a.length|0],sc=S.sc,deg=i=>{const o=Math.floor(i/sc.length);return sc[((i%sc.length)+sc.length)%sc.length]+12*o};
+ const T={S,bpm:S.bpm[0]+r()*(S.bpm[1]-S.bpm[0]),root:33+(r()*12|0),name:`${pk(RART)} - ${pk(RW1)} ${pk(RW2)}`,prog:[0,pk([3,5,4]),pk([5,2,6]),pk([4,3,1])],bass:[],lead:[],ghost:[],hatv:[]};
+ for(let i=0;i<16;i++){const b=S.bass;let n=-1;
+  if(b=='8')n=i%2==0?0:-1;else if(b=='funk')n=[0,-1,-1,7,-1,-1,0,12,-1,10,-1,0,-1,-1,7,-1][i];else if(b=='dub')n=[0,-1,-1,-1,-1,-1,7,-1,5,-1,-1,-1,3,-1,-1,-1][i];
+  else if(b=='oct')n=i%2==0?(i%4==0?0:12):-1;else if(b=='drive')n=i%2==0?0:(r()<.3?7:-1);else if(b=='808')n=[0,-1,-1,0,-1,-1,-1,-1,-1,-1,0,-1,-1,-1,-1,-1][i];else if(b=='drone')n=i==0?0:-1;
+  if(n>=0&&r()<.18&&b!='drone')n=pk([0,7,12,10,5]);T.bass.push(n)}
+ const L=S.lead;for(let i=0;i<16;i++){let n=null;
+  if(L=='arp')n=[0,2,4,7][i%4]+(i>=8&&r()<.5?7:0);else if(L=='stab')n=[2,6,10,13].includes(i)||r()<.08?'c':null;else if(L=='skank')n=i%4==2?'c':null;
+  else if(L=='riff')n=r()<.55?pk([0,1,2,4,7]):null;else if(L=='sparse')n=r()<.22?pk([4,5,7,9,11]):null;else if(L=='bells')n=r()<.25?pk([7,9,11,14,16]):null;T.lead.push(n)}
+ for(let i=0;i<16;i++){T.ghost.push(r()<.12);T.hatv.push(.5+r()*.5)}T.deg=deg;return T}
+function kick(t,v){const o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(42,t+.12);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+.3);o.connect(g).connect(mG);o.start(t);o.stop(t+.32)}
+function nz(t,v,freq,type,dur){const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=nb;s.loop=true;f.type=type;f.frequency.value=freq;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);s.connect(f).connect(g).connect(mG);s.start(t);s.stop(t+dur+.02)}
+function voice(f,t,d,type,v,cut){v*=rad.trk&&rad.trk.S.vol||1;const o=ac.createOscillator(),g=ac.createGain(),fl=ac.createBiquadFilter();o.type=type;o.frequency.value=f;fl.type='lowpass';fl.frequency.value=cut||4000;g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(v,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(fl).connect(g).connect(mG);o.start(t);o.stop(t+d+.03);
+ if(rad.trk&&rad.trk.S.echo&&d<1){const o2=ac.createOscillator(),g2=ac.createGain();o2.type=type;o2.frequency.value=f;const t2=t+60/rad.trk.bpm*.75;g2.gain.setValueAtTime(v*.35,t2);g2.gain.exponentialRampToValueAtTime(.0001,t2+d);o2.connect(g2).connect(mG);o2.start(t2);o2.stop(t2+d+.03)}}
+function newTrack(){rad.seed=(Math.random()*1e9)|0;rad.bar=0;rad.trk=makeTrack(rad.st,rad.seed);radioUI()}
+function sched(){if(!ac)return;try{if(!rad.trk)newTrack();let T=rad.trk;const sp=60/T.bpm/4;if(mNext<ac.currentTime)mNext=ac.currentTime+.05;
+ while(mNext<ac.currentTime+.3){const s=mStep%16,S=T.S;if(s==0&&mStep>0){rad.bar++;if(rad.bar>=32){newTrack();T=rad.trk}}
+  const ch=T.prog[(rad.bar>>1)%4],root=T.root+T.deg(ch),sec=(rad.bar>>3)%4,drop=sec==2&&S.kick.length;
+  if(S.kick.includes(s)&&!drop)kick(mNext,S.bass=='808'?.5:.42);
+  if(S.snare.includes(s)&&!drop)nz(mNext,.16,S.d=='lunar dub'?2500:1800,'bandpass',.12);
+  if(T.ghost[s]&&S.snare.length)nz(mNext,.05,2000,'bandpass',.05);
+  const hv=T.hatv[s]*.05;if(S.hat=='8'&&s%2==0)nz(mNext,hv,8000,'highpass',.04);else if(S.hat=='16')nz(mNext,hv*.8,8000,'highpass',.03);else if(S.hat=='off'&&s%4==2)nz(mNext,hv,7000,'highpass',.06);else if(S.hat=='open'&&s%4==2)nz(mNext,hv*1.2,7000,'highpass',.16);
+  const b=T.bass[s];if(b>=0){const d=S.bass=='808'?sp*6:S.bass=='drone'?sp*16:S.bass=='dub'?sp*3:sp*1.6;voice(midi(root+b),mNext,d,S.bw,S.bass=='808'?.22:S.bass=='drone'?.08:.11,S.bw=='sawtooth'?900:2000)}
+  const L=T.lead[s];if(L!=null&&rad.bar%8<7){if(L=='c'){for(const iv of [0,2,4])voice(midi(T.root+24+T.deg(ch+iv)),mNext,sp*(S.lead=='skank'?.7:1.2),S.lw,.022,2600)}else voice(midi(T.root+24+T.deg(ch+L)),mNext,S.lead=='bells'?sp*8:sp*1.5,S.lw,S.lead=='bells'?.04:.025,3000)}
+  if(S.pad&&s==0&&rad.bar%2==0)for(const iv of [0,2,4])voice(midi(T.root+12+T.deg(ch+iv)),mNext,sp*30,'triangle',.018,1500);
   mNext+=sp;mStep++}}catch(e){}}
-function setMusic(on){music=on;if(on){ensureAC();if(!mT){mNext=0;mT=setInterval(sched,60)}}else{clearInterval(mT);mT=null}}
+function setMusic(on){music=on;rad.on=on;if(on){ensureAC();if(!rad.trk)newTrack();if(!mT){mNext=0;mT=setInterval(sched,50)}}else{clearInterval(mT);mT=null}radioUI()}
+function tuneRadio(d){const n=st.up.walkman?RSTATIONS.length:1;rad.st=((rad.st+d)%n+n)%n;st.radio=rad.st;rad.trk=null;mStep=0;if(music){newTrack();if(ac)mNext=ac.currentTime+.05}radioUI();beep(900,.03)}
+function radioUI(){const el=$('#radio');if(!el||!st)return;if(st.radio!=null&&st.radio!==rad.st&&!music)rad.st=st.radio;const W=st&&st.up.walkman;el.hidden=!W;if(!W)return;const S=RSTATIONS[rad.st];$('#radSt').textContent=S.n;$('#radTr').textContent=music&&rad.trk?`♪ ${rad.trk.name} · ${S.d}`:`Walkman off · ${S.d}`;$('#radPw').textContent=music?'Stop':'Play'}
 
 /* ---------- toasts ---------- */
 function toast(msg,nolog){const el=document.createElement('div');el.textContent=msg;const t=$('#toast');t.appendChild(el);while(t.children.length>3)t.firstChild.remove();setTimeout(()=>el.remove(),4500);if(nolog)return;st.log.unshift(MON.some(m=>msg.startsWith(m))?msg:dateStr(st.m)+': '+msg);st.log.length=Math.min(st.log.length,12)}
@@ -375,7 +408,7 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}}
 
 /* ---------- UI ---------- */
 function hud(){$('#hDate').textContent=dateStr(st.m);const c=$('#hCash');c.textContent=money(st.cash);c.classList.toggle('neg',st.cash<0);$('#hRep').textContent=Math.round(st.rep);$('#hVibe').textContent=vibe();$('#hRank').textContent=rankOf(st.gDone);$('#hProg').style.width=(st.mt/MONTH*100)+'%'}
-function spdUI(){document.querySelectorAll('#spd button[data-a^=speed]').forEach(b=>{const v=+b.dataset.a.split(':')[1];b.classList.toggle('on',v==0?paused:!paused&&v==speed)});const a=$('#arrB');a.classList.toggle('on',arranging);a.textContent=arranging?'Done':'Arrange';const sb=$('#smkB');if(sb){const n=(st.joints||0)+(st.cigs||0);sb.hidden=!n;sb.textContent=`Smoke (${n})`}const wb=$('#walkB');wb.classList.toggle('on',walkOn);wb.textContent=walkOn?'Stop walking':'Walk';document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.a=='tab:'+tab));$('#sndB').textContent='Sound: '+(sound?'on':'off');$('#musB').textContent='Music: '+(music?'on':'off');tipUI()}
+function spdUI(){document.querySelectorAll('#spd button[data-a^=speed]').forEach(b=>{const v=+b.dataset.a.split(':')[1];b.classList.toggle('on',v==0?paused:!paused&&v==speed)});const a=$('#arrB');a.classList.toggle('on',arranging);a.textContent=arranging?'Done':'Arrange';const sb=$('#smkB');if(sb){const n=(st.joints||0)+(st.cigs||0);sb.hidden=!n;sb.textContent=`Smoke (${n})`}const wb=$('#walkB');wb.classList.toggle('on',walkOn);wb.textContent=walkOn?'Stop walking':'Walk';document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.a=='tab:'+tab));$('#sndB').textContent='Sound: '+(sound?'on':'off');$('#musB').textContent='Music: '+(music?'on':'off');radioUI();tipUI()}
 function arrow(g,y){const d=pop(g,y)-pop(g,y-.5);return d>.03?'<span class="up">▲ rising</span>':d<-.03?'<span class="dn">▼ falling</span>':'steady'}
 function tStock(){const y=yF(),hs=hot(y),tot=hs.reduce((a,g)=>a+pop(g,y),0),sh=fshare(y);
  let h=`<div class="pm"><span>Pricing:</span>${['Bargain','Fair','Premium'].map((n,i)=>`<button data-a="price:${i}" class="${st.price==i?'on':''}">${n}</button>`).join('')}</div><p class="note">LP price ${'$'+(lp(y)*PM[st.price].mult).toFixed(2)} · a crate of 50 costs ${money(crateCost())}${fx('cost')>1?' (shortage!)':''}${st.staff.buyer?' · your buyer is auto-restocking':''}</p>`;
@@ -435,6 +468,7 @@ function act(a,p){
  else if(a=='cutskip'){if(cut)endCut()}
  else if(a=='sound'){sound=!sound;if(sound){ensureAC();chime()}}
  else if(a=='music')setMusic(!music);
+ else if(a=='radio'){if(p=='pw')setMusic(!music);else tuneRadio(+p)}
  else if(a=='names')st.real=!st.real;
  else if(a=='skiptip')st.tips=false;
  else if(a=='save'){save();toast('Game saved.',1)}
