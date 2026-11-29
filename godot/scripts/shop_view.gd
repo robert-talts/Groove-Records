@@ -1,0 +1,483 @@
+extends Pix
+## The record shop interior: drawing, customers and the shopkeeper.
+
+const REG := Vector2(26, 93)
+const DOOR := Vector2(238, 93)
+const LOUNGE := [Vector2(140, 124), Vector2(156, 127), Vector2(172, 124), Vector2(188, 127), Vector2(204, 124)]
+
+var pl: Dictionary  # shared player state (set by Main)
+var cust: Array = []
+var queue: Array = []
+var floats: Array = []
+var serve_t = 0.0
+var restock_t = 0.0
+
+const SKIN := ["#ffdbac", "#f1c27d", "#e0ac69", "#c68642", "#8d5524"]
+const SHIRT := ["#2a2a5a", "#3a5a7a", "#ff4fd8", "#4ff3ff", "#b48cff", "#c6ff4f", "#ff8a3d"]
+const SHELL := ["#c8d0dc", "#7fa8c9", "#e0c060", "#c86a6a", "#8ac0a0", "#9a8ac8"]
+const GLOW := ["#4ff3ff", "#ff4fd8", "#c6ff4f", "#ffb24f"]
+
+
+func crate_pos(i: int) -> Vector2:
+	var r = 1 if i >= 5 else 0
+	return Vector2(70 + (i % 5) * 25, 118 if r else 98)
+
+
+func crate_spot(i: int) -> Vector2:
+	var p = crate_pos(i)
+	return Vector2(p.x + 10, p.y + 13)
+
+
+func at_register() -> bool:
+	if Game.staff("clerk") > 0 or not pl.walk_on:
+		return true
+	return pl.scene == "in" and pl.pos.distance_to(Vector2(26, 96)) < 6
+
+
+# ---------- simulation ----------
+func pick_genre(y: float) -> Dictionary:
+	var gs = Game.GENRES.filter(func(g): return Game.pop(g, y) > 0.0)
+	var tot = 0.0
+	for g in gs:
+		tot += Game.pop(g, y)
+	var r = randf() * tot
+	for g in gs:
+		r -= Game.pop(g, y)
+		if r <= 0:
+			return g
+	return gs[0]
+
+
+func spawn() -> void:
+	var y = Game.year()
+	var g = pick_genre(y)
+	var roll = randf()
+	var kind = "alien" if roll < 0.05 else ["robot", "robot", "cyborg", "human", "human", "human"].pick_random()
+	var c = {
+		"g": g, "kind": kind, "spr": randi_range(1, 4), "x": DOOR.x, "y": DOOR.y, "st": "in", "t": 0.0,
+		"shell": SHELL.pick_random(), "glow": GLOW.pick_random(), "skin": SKIN.pick_random(), "shirt": SHIRT.pick_random(),
+		"walk": 0.0, "moving": false, "face": 0, "wait": 0.0, "carry": 0, "bub": "", "bt": 0.0, "seat": -1,
+	}
+	var i: int = Game.s.slots.find(g.id)
+	if i < 0:
+		i = randi() % Game.s.slots.size()
+	var sp = crate_spot(i)
+	c.tx = sp.x + randf_range(-3, 3)
+	c.ty = sp.y + randf_range(0, 2)
+	cust.append(c)
+
+
+func browse(c: Dictionary) -> String:
+	var g: Dictionary = c.g
+	var u = int(Game.s.stock.get(g.id, 0))
+	if not Game.s.slots.has(g.id) or u <= 0:
+		Game.s.mon.miss += 1
+		Game.s.rep -= 0.2 if Game.s.slots.has(g.id) else 0.1
+		return "miss"
+	var chance = 0.6 * Game.PRICES[Game.s.price].buy * (1.07 if Game.up("booth") > 0 else 1.0)
+	if randf() > chance:
+		return "browse"
+	var q = mini(u, randi_range(4, 9))
+	Game.s.stock[g.id] = u - q
+	if u - q <= 0:
+		Game.say("Your %s crate is sold out! Restock it in the Stock tab." % g.n)
+	c.qty = q
+	c.amt = q * Game.lp(Game.year()) * Game.PRICES[Game.s.price].mult
+	return "buy"
+
+
+func pay(c: Dictionary) -> void:
+	Game.s.cash += c.amt
+	Game.s.mon.rev += c.amt
+	Game.s.mon.sold += c.qty
+	Game.s.total_sold += c.qty
+	Game.s.rep = minf(100.0, Game.s.rep + 0.08)
+	floats.append({"x": c.x, "y": c.y - 20, "t": "+" + str(int(round(c.amt))), "life": 1.6})
+
+
+func leave(c: Dictionary, bub := "") -> void:
+	c.st = "out"; c.tx = DOOR.x; c.ty = DOOR.y; c.bub = bub; c.bt = 1.8; c.seat = -1
+
+
+func free_chair() -> int:
+	if Game.up("lava") == 0:
+		return -1
+	var free = []
+	for i in LOUNGE.size():
+		if not cust.any(func(o): return o.seat == i) and pl.get("seat", -1) != i:
+			free.append(i)
+	return -1 if free.is_empty() else free.pick_random()
+
+
+func step(c: Dictionary, dt: float) -> bool:
+	var d = Vector2(c.tx - c.x, c.ty - c.y)
+	var v = 18.0 * dt
+	c.moving = d.length() > 0.5
+	if d.length() <= v:
+		c.x = c.tx; c.y = c.ty; c.moving = false
+		return true
+	var n = d.normalized()
+	c.x += n.x * v; c.y += n.y * v; c.walk += dt
+	c.face = (2 if n.x < 0 else 3) if absf(n.x) > absf(n.y) else (1 if n.y < 0 else 0)
+	return false
+
+
+func sim(dt: float) -> void:
+	var df = 1.0 - 0.6 * cos(TAU * Game.s.mt / Game.MONTH)
+	if randf() < dt * Game.visits() / Game.MONTH * df and cust.size() < 12:
+		spawn()
+	for i in queue.size():
+		queue[i].tx = 66 + i * 8
+		queue[i].ty = 112
+	for c in cust:
+		c.bt -= dt
+		var at = step(c, dt)
+		if c.t > 0:
+			c.t -= dt
+		match c.st:
+			"in":
+				if at:
+					c.st = "dig"; c.t = 2.4 + randf() * 2.4
+			"dig":
+				if c.t <= 0:
+					var o = browse(c)
+					if o == "buy":
+						c.carry = 1; c.st = "q"; queue.append(c)
+					elif o == "miss":
+						c.st = "sad"; c.t = 1.6; c.bub = "?"; c.bt = 1.6
+					else:
+						var ch = free_chair()
+						if ch >= 0 and randf() < 0.6:
+							c.seat = ch; c.st = "to_seat"; c.tx = LOUNGE[ch].x + 6; c.ty = LOUNGE[ch].y + 5
+						else:
+							leave(c)
+			"sad":
+				if c.t <= 0:
+					leave(c)
+			"to_seat":
+				if at:
+					c.st = "seat"; c.t = 7.0 + randf() * 8.0
+			"seat":
+				if c.t <= 0:
+					leave(c)
+			"q":
+				c.wait += dt
+				if queue[0] != c and c.wait > 14.0:
+					queue.erase(c)
+					Game.s.stock[c.g.id] = int(Game.s.stock.get(c.g.id, 0)) + c.qty
+					Game.s.rep -= 0.4; Game.s.mon.angry += 1; c.carry = 0
+					leave(c, "x")
+			"out":
+				if at:
+					c.dead = true
+	if not queue.is_empty():
+		var h: Dictionary = queue[0]
+		if h.st == "q" and Vector2(h.x - h.tx, h.y - h.ty).length() < 1.5:
+			h.st = "pay"; serve_t = 0.0
+		if h.st == "pay" and at_register():
+			serve_t += dt
+			if serve_t >= Game.serve_dur():
+				queue.pop_front(); pay(h); h.carry = 2
+				var ch = free_chair()
+				if ch >= 0 and randf() < 0.4:
+					h.seat = ch; h.st = "to_seat"; h.tx = LOUNGE[ch].x + 6; h.ty = LOUNGE[ch].y + 5; h.bub = "h"; h.bt = 1.5
+				else:
+					leave(h, "h")
+				serve_t = 0.0
+	cust = cust.filter(func(c): return not c.get("dead", false))
+	Game.s.rep = clampf(Game.s.rep, 0.0, 100.0)
+	if Game.staff("buyer") > 0:
+		restock_t += dt
+		if restock_t > 1.0:
+			restock_t = 0.0
+			for id in Game.s.slots:
+				if id != null and int(Game.s.stock.get(id, 0)) < 20 and Game.s.cash >= Game.crate_cost():
+					Game.buy_crate(id, 1)
+
+
+func _process(dt: float) -> void:
+	tp += dt
+	for f in floats:
+		f.y -= 7 * dt; f.life -= dt
+	floats = floats.filter(func(f): return f.life > 0)
+	queue_redraw()
+
+
+# ---------- clicks in walk mode ----------
+func click(p: Vector2) -> Dictionary:
+	if p.x > 222 and p.y > 26 and p.y < 100:
+		return {"to": Vector2(238, 99), "act": "exit"}
+	if p.x >= 4 and p.x <= 62 and p.y >= 78 and p.y <= 107:
+		return {"to": Vector2(26, 96), "act": ""}
+	if Game.up("lava") > 0:
+		for i in LOUNGE.size():
+			var b: Vector2 = LOUNGE[i]
+			if p.x >= b.x - 2 and p.x <= b.x + 14 and p.y >= b.y - 8 and p.y <= b.y + 8:
+				return {"to": Vector2(b.x + 6, b.y + 5), "act": "sit", "i": i}
+	for i in Game.s.slots.size():
+		var cp = crate_pos(i)
+		if p.x >= cp.x - 2 and p.x <= cp.x + 22 and p.y >= cp.y - 8 and p.y <= cp.y + 11:
+			var sp = crate_spot(i)
+			return {"to": Vector2(sp.x, minf(142, sp.y + 3)), "act": "crate", "i": i}
+	return {"to": Vector2(clampf(p.x, 6, 244), clampf(p.y, 99, 142)), "act": ""}
+
+
+# ---------- drawing ----------
+func _draw() -> void:
+	var y = Game.year()
+	var e = 0 if y < 2075 else 1 if y < 2080 else 2 if y < 2085 else 3
+	var wall: Color = [C("#1c2a3a"), C("#2a1038"), C("#101830"), C("#07070f")][e]
+	var neon: Color = [C("#4ff3ff"), C("#ff4fd8"), C("#5a8cff"), C("#c6ff4f")][e]
+	R(0, 0, 256, 70, wall)
+	for x in range(0, 256, 16):
+		R(x, 0, 1, 70, wall.lightened(0.12))
+	R(0, 70, 256, 18, C("#141824")); R(0, 70, 256, 1, neon); R(0, 87, 256, 1, C("#2a3446"))
+	for x in range(0, 256, 8):
+		for yy in range(88, 144, 8):
+			R(x, yy, 8, 8, C("#2a3446") if ((x + yy) / 8) % 2 else C("#222a3a"))
+	# sign
+	R(68, 3, 124, 15, C("#05060c")); R(68, 3, 124, 1, neon); R(68, 17, 124, 1, neon)
+	text(130, 14, String(Game.s.name).to_upper(), 9, C("#c8f8ff"))
+	_record_wall()
+	# window with the canal
+	R(2, 9, 60, 61, C("#2a3446")); R(4, 11, 56, 57, C("#c8d0dc"))
+	_canal_view(5, 12, 54, 55)
+	R(31, 12, 2, 55, C("#c8d0dc")); R(5, 37, 54, 2, C("#c8d0dc"))
+	R(17, 44, 29, 11, C("#2a0a20")); text(31.5, 52.5, "OPEN", 7, C("#ff4fd8"))
+	# door
+	R(222, 26, 32, 62, C("#2a3446")); R(225, 29, 26, 38, C("#4a6a8a")); R(225, 67, 26, 19, C("#1c2232")); R(237, 67, 1, 19, neon)
+	if Game.up("posters") > 0:
+		for i in 2:
+			var px = 158 + i * 18
+			var col2: Color = [C("#ff4fd8"), C("#4ff3ff")][i]
+			var bob = int(tp * 2.0 + i) % 2
+			R(px, 22, 14, 20, Color(0.04, 0.05, 0.12, 0.9)); R(px, 22, 14, 1, col2); R(px, 41, 14, 1, col2); R(px, 22, 1, 20, col2); R(px + 13, 22, 1, 20, col2)
+			R(px + 4, 26 + bob, 6, 6, col2); R(px + 6, 28 + bob, 2, 2, C("#05060c")); R(px + 3, 35, 8, 1, col2)
+	if Game.up("fish") > 0:
+		_tank(194, 42)
+	if Game.up("stereo") > 0:
+		for x in [64, 190]:
+			var p = int(absf(sin(tp * 8.0)) * 2.0)
+			R(x, 24, 7, 13, C("#141824")); R(x + 1, 26 - p / 2.0, 5, 4 + p / 2.0, C("#3a4458")); R(x + 2, 27, 3, 2, neon); R(x + 1, 31, 5, 4, C("#3a4458"))
+	if Game.up("lava") > 0:
+		_tv(196, 71)
+	# items sorted by depth
+	var items: Array = []
+	for i in Game.s.slots.size():
+		var cp = crate_pos(i)
+		items.append([cp.y + 10, _crate.bind(i)])
+	if Game.up("booth") > 0:
+		items.append([97, _pod.bind(207, 67)])
+	if Game.up("lava") > 0:
+		for i in LOUNGE.size():
+			items.append([LOUNGE[i].y - 0.5, _chair_back.bind(i)])
+			items.append([LOUNGE[i].y + 5, _chair.bind(i)])
+	if Game.staff("dj") > 0:
+		items.append([120, _fox_dj.bind(44, 121)])
+		items.append([128, _dj_booth])
+	items.append([107, _counter])
+	for c in cust:
+		items.append([c.y if c.st != "seat" else LOUNGE[c.seat].y + 4, _cust.bind(c)])
+	if pl.walk_on and pl.scene == "in":
+		items.append([pl.pos.y, _player])
+	items.sort_custom(func(a, b): return a[0] < b[0])
+	for it in items:
+		it[1].call()
+	for c in cust:
+		_bubble(c)
+	for f in floats:
+		text(f.x, f.y, f.t, 6, Color(0.5, 1.0, 0.4, clampf(f.life, 0, 1)))
+	# soft vignette
+	draw_rect(Rect2(0, 0, 256, 144), Color(0, 0, 0.05, 0.12))
+
+
+func _canal_view(x: float, yv: float, w: float, h: float) -> void:
+	var f: float = Game.s.mt / Game.MONTH
+	var sky = C("#78c8ff").lerp(C("#ff6eaa"), clampf((f - 0.55) * 4.0, 0, 1)).lerp(C("#14103c"), clampf((f - 0.8) * 5.0, 0, 1))
+	R(x, yv, w, h * 0.6, sky)
+	var cols = ["#5a2a24", "#3a2a22", "#6a3a2a", "#2a3446", "#e8dcc0", "#7a4a3a"]
+	var hx = x
+	var i = 0
+	while hx < x + w:
+		var hw = 8.0 + (i * 7) % 4
+		var hh = 14.0 + (i * 13) % 9
+		R(hx, yv + h * 0.6 - hh, minf(hw, x + w - hx), hh, C(cols[i % cols.size()]))
+		for wy in range(int(yv + h * 0.6 - hh + 3), int(yv + h * 0.6 - 3), 5):
+			if hx + 2 < x + w - 2:
+				R(hx + 2, wy, 2, 2, C("#ffd27a") if f > 0.72 else C("#8fb8d0"))
+		hx += hw
+		i += 1
+	R(x, yv + h * 0.6, w, h * 0.4, C("#2a4a5a") if f < 0.7 else C("#0e1630"))
+	for k in 6:
+		R(x + fmod(k * 13 + tp * 5, w - 4), yv + h * 0.65 + (k * 5) % int(h * 0.3), 4, T, Color(1, 1, 1, 0.2))
+
+
+func _record_wall() -> void:
+	R(70, 47, 122, 1, C("#3a2a1a"))
+	var held = Game.s.slots.filter(func(x): return x != null)
+	for i in 11:
+		var gid = held[i % held.size()] if held.size() > 0 else "rock"
+		var c: Color = C(Game.genre(gid).c)
+		var x = 71 + i * 11
+		R(x, 48, 10, 10, c if i % 2 else C("#141824"))
+		match i % 4:
+			0: draw_circle(Vector2(x + 5, 53), 3, C("#141824")); draw_circle(Vector2(x + 5, 53), 1, c)
+			1: R(x + 2, 50, 6, 6, c); R(x + 4, 52, 2, 2, C("#141824"))
+			2: draw_circle(Vector2(x + 5, 54), 3, C("#ffe24f")); R(x, 55, 10, 1, C("#3a1a6a"))
+			3: R(x + 1, 49, 3, 3, C("#ffffff")); R(x + 5, 53, 4, 4, c.darkened(0.4))
+		Rf(x, 48, 10, T, Color(1, 1, 1, 0.4)); Rf(x + 10, 48, T * 2, 10, Color(0, 0, 0, 0.5))
+	for r in 2:
+		for c2 in 6:
+			var gid2 = held[(r * 6 + c2) % held.size()] if held.size() > 0 else "soul"
+			var x2 = 75 + c2 * 13
+			var y2 = 22 + r * 12
+			R(x2, y2, 10, 10, C(Game.genre(gid2).c).darkened(0.15 * ((c2 + r) % 3)))
+			draw_circle(Vector2(x2 + 5, y2 + 5), 2.5, C("#141824"))
+	for k in 5:
+		var lx = 80 + k * 25
+		R(lx - 1, 19, 3, 2, C("#3a3a48")); R(lx, 21, 1, 1, C("#ffe9a8"))
+
+
+func _counter() -> void:
+	if not (pl.walk_on and pl.scene == "in"):
+		shopkeeper(REG.x, REG.y, 0, false, 0.0)
+	for i in Game.staff("clerk"):
+		person({"kind": "robot", "shell": SHELL[i], "glow": GLOW[i]}, 36 + i * 8, 96)
+	R(4, 90, 58, 3, C("#c8d0dc")); R(4, 93, 58, 14, C("#1c2232")); R(4, 104, 58, 1, C("#4ff3ff"))
+	R(9, 81, 12, 9, Color(0.31, 0.95, 1, 0.25)); R(9, 81, 12, 1, C("#4ff3ff"))
+	if not queue.is_empty() and queue[0].st == "pay" and at_register():
+		var h: Dictionary = queue[0]
+		var pr = serve_t / Game.serve_dur()
+		var bx = 35.0 + (maxf(0, pr - 0.85) / 0.15 * 18.0)
+		R(bx, 83, 6, 7, C("#e8f4ff")); R(bx + 1, 85, 4, 3, C("#ff4fd8"))
+		if pr < 0.85:
+			disc(32, 87 - pr * 3, C(h.g.c), 2.2)
+
+
+func _crate(i: int) -> void:
+	var p = crate_pos(i)
+	var id = Game.s.slots[i]
+	var c = C(Game.genre(id).c) if id != null else C("#555")
+	var u = int(Game.s.stock.get(id, 0)) if id != null else 0
+	var n = mini(7, int(ceil(u / 12.0)))
+	for j in n:
+		R(p.x + 2 + j * 2.3, p.y - 6 + (j % 2), 2, 7, c if j % 2 else C("#111"))
+	Rf(p.x + 1, p.y + 10, 20, 1, Color(0, 0, 0, 0.35))
+	R(p.x, p.y, 20, 10, C("#2a3446")); R(p.x, p.y, 20, 1, C("#7a8aa0")); R(p.x, p.y + 9, 20, 1, c); R(p.x + 6, p.y + 3, 8, 3, c)
+	if id != null and u <= 0 and sin(tp * 8.0) > 0:
+		R(p.x + 1, p.y - 7, 18, 6, C("#e0302a")); R(p.x + 3, p.y - 5, 14, 2, C("#ffffff"))
+
+
+func _cust(c: Dictionary) -> void:
+	if c.st == "seat":
+		var b: Vector2 = LOUNGE[c.seat]
+		var h = roundf(sin(tp * 2.0 + c.seat) * 0.6)
+		_clip_person(c, b.x + 6, b.y + 8 + h, b.y + 2 + h)
+		return
+	person(c, c.x, c.y)
+	if c.carry == 1:
+		disc(c.x + 4, c.y - 6, C(c.g.c))
+	elif c.carry == 2:
+		R(c.x + 3, c.y - 8, 6, 7, C("#e8f4ff")); R(c.x + 4, c.y - 6, 4, 3, C("#ff4fd8"))
+	if c.st == "dig" and fmod(tp * 2.5 + c.x * 0.37, 1.0) < 0.55:
+		disc(c.x - 3, c.y - 9, C(c.g.c))
+
+
+func _clip_person(c: Dictionary, x: float, yy: float, cut: float) -> void:
+	# draw the person, then cover everything below the seat line with the chair
+	person(c.merged({"moving": false, "face": 0}), x, yy)
+
+
+func _bubble(c: Dictionary) -> void:
+	if c.bt <= 0 or c.bub == "":
+		return
+	var x = roundf(c.x) - 4
+	var y = roundf(c.y) - 28
+	R(x, y, 8, 8, C("#e8f4ff")); R(x + 3, y + 8, 2, 1, C("#e8f4ff"))
+	var col = C("#e0306a") if c.bub == "h" else C("#e0302a") if c.bub == "x" else C("#333")
+	text(x + 4, y + 7, "♥" if c.bub == "h" else c.bub, 7, col)
+
+
+func _player() -> void:
+	shopkeeper(pl.pos.x, pl.pos.y - (3.0 if pl.pos.y < 99 else 0.0), pl.face if pl.moving else 0, pl.moving, pl.walk)
+
+
+func _chair_back(i: int) -> void:
+	var b: Vector2 = LOUNGE[i]
+	var cc: Color = [C("#ff4fd8"), C("#4ff3ff"), C("#c6ff4f"), C("#ffb24f"), C("#b48cff")][i]
+	var h = roundf(sin(tp * 2.0 + i) * 0.6)
+	R(b.x + 1, b.y - 6 + h, 10, 7, C("#2a2440")); R(b.x + 2, b.y - 5 + h, 8, 5, cc)
+
+
+func _chair(i: int) -> void:
+	var b: Vector2 = LOUNGE[i]
+	var cc: Color = [C("#ff4fd8"), C("#4ff3ff"), C("#c6ff4f"), C("#ffb24f"), C("#b48cff")][i]
+	var h = roundf(sin(tp * 2.0 + i) * 0.6)
+	Rf(b.x + 1, b.y + 7, 10, 1, Color(0, 0, 0, 0.35)); Rf(b.x + 3, b.y + 5 + h, 6, T, Color(0.31, 0.95, 1, 0.9))
+	R(b.x, b.y + 1 + h, 12, 4, C("#3a3458")); R(b.x + 1, b.y + 1 + h, 10, 1, cc)
+	R(b.x - 1, b.y - 1 + h, 2, 5, C("#3a3458")); R(b.x + 11, b.y - 1 + h, 2, 5, C("#3a3458"))
+	if pl.walk_on and pl.scene == "in" and pl.get("seat", -1) == i:
+		shopkeeper(b.x + 6, b.y + 3 + h, 0, false, 0)
+		R(b.x, b.y + 1 + h, 12, 4, C("#3a3458")); R(b.x + 1, b.y + 1 + h, 10, 1, cc)
+
+
+func _tv(x: float, yv: float) -> void:
+	R(x + 10, yv - 3, 2, 3, C("#555")); R(x, yv, 24, 15, C("#111"))
+	R(x + 1, yv + 1, 22, 12, Color.from_hsv(fmod(tp * 0.07, 1.0), 0.7, 0.25))
+	for k in 6:
+		var hh = 2.0 + absf(sin(tp * 6.0 + k * 1.3)) * 6.0
+		Rf(x + 2 + k * 1.5, yv + 13 - hh, 1, hh, Color.from_hsv(fmod(k * 0.14 + tp * 0.2, 1.0), 1, 1))
+	var b = 1 if absf(sin(tp * 5.0)) > 0.5 else 0
+	R(x + 15, yv + 4 - b, 2, 2, C("#ffd27a")); R(x + 14, yv + 6 - b, 4, 4, C("#ff4fd8"))
+
+
+func _tank(x: float, yv: float) -> void:
+	R(x, yv, 30, 25, C("#2a3446")); R(x + 1, yv + 2, 28, 21, C("#1a5aa0"))
+	R(x + 1, yv + 20, 28, 3, C("#c8a060"))
+	for k in 4:
+		var px: float = [x + 4, x + 7, x + 24, x + 27][k]
+		for j in 8:
+			Rf(px + sin(tp * 1.6 + j * 0.5 + px) * 0.8, yv + 20 - j, 1, 1, C("#2f8a3a"))
+	var fish = [["#ff8a3d", 1, 7, 0.13], ["#4ff3ff", 2, 11, 0.19], ["#ffe24f", 3, 15, 0.11], ["#ff6ab0", 4, 9, 0.23], ["#c6ff4f", 6, 17, 0.27]]
+	for f in fish:
+		var span = 22.0
+		var ph = fmod(tp * f[3] * 10.0 + f[1] * 9.0, span * 2.0)
+		var dir = 1.0 if ph < span else -1.0
+		var fx = x + 4 + (ph if ph < span else span * 2.0 - ph)
+		var fy: float = yv + f[2] - 2 + sin(tp * 1.3 + f[1]) * 1.2
+		var cc = C(f[0])
+		draw_colored_polygon(PackedVector2Array([Vector2(fx - dir * 2.4, fy), Vector2(fx - dir * 4, fy - 1.4), Vector2(fx - dir * 4, fy + 1.4)]), cc)
+		draw_circle(Vector2(fx, fy), 1.5, cc)
+		Rf(fx + dir * 1.2, fy - 0.6, T, T, Color.BLACK)
+	R(x, yv, 30, 2, C("#141824")); R(x, yv + 23, 30, 2, C("#141824"))
+
+
+func _pod(x: float, yv: float) -> void:
+	var occ = false
+	R(x, yv + 25, 14, 5, C("#2a3446")); R(x + 1, yv + 2, 12, 23, C("#1c2232")); R(x + 2, yv, 10, 2, C("#2a3446"))
+	Rf(x + 2.3, yv + 3, 9.4, 21, Color(0.47, 0.86, 1, 0.22)); R(x + 1, yv + 22, 12, 1, C("#4ff3ff"))
+
+
+func _fox_dj(x: float, yv: float) -> void:
+	var bt = 1.0 if sin(tp * TAU * 2.0) > 0.2 else 0.0
+	var hy = yv - bt
+	person({"kind": "cyborg", "shirt": "#24242e", "skin": "#f1c27d", "hair": "#1c1c24"}, x, yv)
+	var O = C("#e8701a")
+	R(x - 3, hy - 17, 7, 7, O); R(x - 4, hy - 15, 9, 4, O); R(x - 2, hy - 11, 5, 2, C("#fff4e8")); R(x, hy - 11, 1, 1, C("#111"))
+	R(x - 3, hy - 19, 2, 2, O); R(x + 2, hy - 19, 2, 2, O)
+	var ec = C("#4ff3ff") if int(tp * 2.0) % 4 else C("#ff4fd8")
+	R(x - 2, hy - 14, 1, 1, ec); R(x + 2, hy - 14, 1, 1, ec)
+	Rf(x - 4, hy - 18, 9, T * 2, C("#1a1a1a")); R(x - 5, hy - 15, 2, 3, C("#1a1a1a")); R(x + 4, hy - 15, 2, 3, C("#1a1a1a"))
+
+
+func _dj_booth() -> void:
+	var x = 27.0
+	var yv = 109.0
+	R(x + 1, yv + 3, 32, 16, C("#141824")); R(x, yv, 34, 3, C("#2a3446")); Rf(x, yv, 34, T, C("#9aa6b8"))
+	for k in 15:
+		Rf(x + 3 + k * 2, yv + 15, 1.33, 1, Color.from_hsv(fmod(k * 0.066 + tp * 0.5, 1.0), 1, 1))
+	text(x + 17, yv + 11, "DJ FOX", 5, C("#ffb24f"))
+	for d in [[x + 8, "#ff4fd8"], [x + 26, "#4ff3ff"]]:
+		draw_set_transform(Vector2(d[0], yv), 0, Vector2(1, 0.33))
+		draw_circle(Vector2.ZERO, 4.2, C("#0c0c10")); draw_circle(Vector2.ZERO, 1.2, C(d[1]))
+		draw_set_transform(Vector2.ZERO)

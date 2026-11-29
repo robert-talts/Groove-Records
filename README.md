@@ -8,6 +8,11 @@ An 8-bit record shop sim. Run a record shop in an old canal house in Amsterdam f
 - Look after Biscuit the shop dog and Pixel the shop cat. Feed them, pet them and rename them (Pets tab). Happy pets add vibe.
 - Throw a record store party or an album release party (Party tab). The shop goes dark, the lights come up and the crowds pour in.
 
+## Two versions
+
+- **Web version** (this folder: `index.html`, `game.js`, `style.css`, `dialogue.js`, `sprites.png`): the full game, playable in a browser and on GitHub Pages.
+- **Godot 4 version** (the `godot/` folder): a separate port for desktop and mobile apps. See `godot/README.md` for what's ported so far.
+
 ## Play
 
 Open `index.html` in a browser. No build step and no dependencies. Fonts load from Google Fonts.
