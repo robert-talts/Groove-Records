@@ -1,6 +1,6 @@
 # Groove Tycoon (Godot 4 version)
 
-This is the Godot 4 port of Groove Tycoon. It is a separate project from the web version in the repository root: nothing here is shared, and changing one doesn't touch the other.
+This is the Godot 4 version of Groove Tycoon. It is a separate project from the web version in the repository root: nothing here is shared, and changing one doesn't touch the other.
 
 ## Opening it
 
@@ -12,27 +12,32 @@ To make an app for Windows, Mac, Android or the web, use **Project → Export** 
 
 ## Controls
 
-- **Walk** button (or W): control your shopkeeper. Click the floor to walk, or use the arrow keys.
-- Click a crate to walk over and restock it, the counter to go back to the register, a lounge chair to sit, and the door to go out onto the canal street (or walk into it).
-- Space pauses. The buttons under the game run the shop: Stock, Shop (upgrades), Staff and Charts.
+- **Walk** button (or W): control your shopkeeper. Click to walk, or use the arrow keys.
+- In the shop: click a crate to restock it, the counter to serve, a lounge chair to sit, a pet to feed or pet it, and the door to go outside.
+- On the canal street: click the coffeeshop, vending machines, romance characters, chess tables, the Lucky 7, your houseboat, your parked bike or motorcycle, or the canal to fish. **B** gets on or off your ride or boat.
+- **Smoke** appears once you have joints (coffeeshop) or cigarettes (vending machines).
+- Space pauses. The tabs under the game run the shop: Stock, Shop, Staff, Pets, Party, Chain, Goals, Research and Charts.
 - The game autosaves every month; **Save** saves right away, and the title screen offers **Continue**.
 
-## What's in this first stage
+## What's in it
 
-- The shop: genres with popularity that changes from 2070 to 2089, crates and stock, pricing, customers who browse, queue and pay, rent and wages, reputation and vibe, monthly summaries, game over and the 2090 ending.
-- Upgrades (extra crates, posters, speakers, gravity lounge, aquarium, holo sign, listening pod) and staff (clerk bots, buyer AI, DJ Fox).
-- Walking around the shop and out onto the canal street, with houses, your shop front, pedestrians, cyclists and the canal.
-- Saving and loading.
+Everything from the web version:
 
-## Still to port from the web version
-
-Pets, parties, the coffeeshop and smoking, vending machines, bike and motorcycle, houseboat, fishing, the Lucky 7 casino (blackjack, poker, slots), Don Vinnie's loans, the robbery, romance, the robot chess park, research, goals and perks, and the intro story.
+- **The shop:** genres whose popularity changes from 2070 to 2089, crates and stock, pricing, customers who browse, queue, pay, dance and sit in the lounge, rent and wages, reputation and vibe, monthly reports.
+- **Upgrades and staff:** lounge, aquarium, listening pod, decor picker, pistol, fishing rod, bike, motorcycle and houseboat; clerk bots, buyer AI, security mech and DJ Fox.
+- **Systems:** pets (with the auto-feeder), parties, research, yearly goals and perks, career ranks, branches across the solar system, random events, King's Day and ADE, the one-time robbery, Don Vinnie's loans and rescue, and the 2090 ending.
+- **The canal street:** the robot park with playable chess, the coffeeshop and smoking (with the wavy screen effect), vending machines you can buy for income, De Wallen, bike lane crashes, fishing, riding, steering the houseboat and its cabin.
+- **The Lucky 7:** blackjack, Texas Hold'em, slots and Don Vinnie.
+- **Romance** with Mira, Nova-9 and Zara (their lines are in `data/dialogue.json`), and the intro story.
 
 ## Files
 
 - `project.godot`, `main.tscn`: the project and its single scene.
 - `scripts/game.gd`: game data, economy, months and saving (autoloaded as `Game`).
 - `scripts/main.gd`: input, walking, switching between shop and street, and the UI panel.
-- `scripts/shop_view.gd`, `scripts/street_view.gd`: drawing and simulation for each area.
+- `scripts/shop_view.gd`, `scripts/street_view.gd`, `scripts/casino_view.gd`, `scripts/hboat_view.gd`: drawing and simulation for each area.
+- `scripts/activities.gd`: pop-up activities (casino games, chess, vending, coffeeshop, romance, houseboat, smoking).
+- `scripts/chess.gd`, `scripts/chess_board.gd`, `scripts/card_view.gd`, `scripts/glyphs.gd`: the chess engine, board, cards and pixel icons.
+- `data/dialogue.json`: romance characters and their lines.
 - `scripts/pix.gd`: shared pixel-art drawing helpers and characters.
 - `art/sprites.png`: the same BeeZeeBox sprite pieces the web version uses (see the root README for credits).

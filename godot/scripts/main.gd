@@ -1,27 +1,53 @@
 extends Node2D
-## Main scene: scales the 256x144 world up 5x, switches between the shop and
-## the street, handles input and walking, and builds the UI panel underneath.
+## Main scene: scales the 256x144 world up 5x, switches between the shop, the
+## street, the casino and the houseboat, handles input and walking, pop-ups and
+## events, and builds the UI panel underneath.
 
 const SCALE := 5.0
 const ShopView := preload("res://scripts/shop_view.gd")
 const StreetView := preload("res://scripts/street_view.gd")
+const CasinoView := preload("res://scripts/casino_view.gd")
+const HboatView := preload("res://scripts/hboat_view.gd")
+const Activities := preload("res://scripts/activities.gd")
+
+const HIGH_SHADER := """
+shader_type canvas_item;
+uniform float amt = 0.0;
+uniform sampler2D screen_texture : hint_screen_texture, filter_nearest;
+void fragment() {
+	vec2 uv = SCREEN_UV;
+	uv.x += sin(uv.y * 28.0 + TIME * 2.2) * 0.006 * amt;
+	vec4 c = texture(screen_texture, uv);
+	vec3 tint = 0.5 + 0.5 * cos(6.2831 * (TIME * 0.15 + vec3(0.0, 0.33, 0.67)));
+	COLOR = vec4(mix(c.rgb, c.rgb * (0.6 + tint * 0.9), 0.35 * amt), 1.0);
+}
+"""
 
 var world: Node2D
 var shop
 var street
-var speed = 1.0
-var paused = true
-var pl = {"walk_on": false, "scene": "in", "pos": Vector2(26, 96), "path": [], "act": {}, "face": 0, "moving": false, "walk": 0.0, "seat": -1}
+var casino
+var hboat
+var act
+var speed := 1.0
+var paused := true
+var smoke_t := 0.0
+var puffs := []
+var pl := {"walk_on": false, "scene": "in", "pos": Vector2(26, 96), "path": [], "act": {}, "face": 0, "moving": false, "walk": 0.0, "seat": -1, "ride": "", "drive": false}
 
 var ui: CanvasLayer
-var lbl = {}
-var tab = "stock"
+var lbl := {}
+var tab := "stock"
 var content: VBoxContainer
 var toasts: VBoxContainer
 var overlay: PanelContainer
 var walk_btn: Button
-var speed_btns = []
-var ui_t = 0.0
+var smoke_btn: Button
+var speed_btns := []
+var ui_t := 0.0
+var events := []
+var high_rect: ColorRect
+var fx_layer: Node2D
 
 
 func _ready() -> void:
@@ -29,16 +55,32 @@ func _ready() -> void:
 	world.scale = Vector2(SCALE, SCALE)
 	world.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_child(world)
-	shop = ShopView.new()
-	shop.pl = pl
-	world.add_child(shop)
-	street = StreetView.new()
-	street.pl = pl
-	street.visible = false
-	world.add_child(street)
+	shop = ShopView.new(); shop.pl = pl; world.add_child(shop)
+	street = StreetView.new(); street.pl = pl; world.add_child(street)
+	casino = CasinoView.new(); casino.pl = pl; world.add_child(casino)
+	hboat = HboatView.new(); hboat.pl = pl; world.add_child(hboat)
+	fx_layer = Node2D.new()
+	fx_layer.draw.connect(_draw_fx)
+	world.add_child(fx_layer)
+	act = Activities.new(); act.m = self; add_child(act)
+	var hl = CanvasLayer.new()
+	hl.layer = 1
+	add_child(hl)
+	high_rect = ColorRect.new()
+	high_rect.size = Vector2(1280, 720)
+	high_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var mat = ShaderMaterial.new()
+	var sh = Shader.new()
+	sh.code = HIGH_SHADER
+	mat.shader = sh
+	high_rect.material = mat
+	high_rect.visible = false
+	hl.add_child(high_rect)
 	_build_ui()
 	Game.toast.connect(_on_toast)
 	Game.changed.connect(_rebuild)
+	Game.ask.connect(func(e): events.append(e); _next_event())
+	Game.robbery.connect(_start_robbery)
 	_intro()
 
 
@@ -55,6 +97,20 @@ func _process(dt: float) -> void:
 		_update_player(dt)
 	shop.visible = pl.scene == "in"
 	street.visible = pl.scene == "out"
+	casino.visible = pl.scene == "casino"
+	hboat.visible = pl.scene == "hboat"
+	if smoke_t > 0:
+		smoke_t -= dt
+		if randf() < dt * 9:
+			var o = _owner_pos()
+			puffs.append({"x": o.x + 5, "y": o.y - 10, "vx": randf_range(-1.5, 3), "life": 2.4, "r": 0.8})
+	for q in puffs:
+		q.life -= dt; q.y -= 6 * dt; q.x += q.vx * dt; q.r += dt * 1.6
+	puffs = puffs.filter(func(q): return q.life > 0)
+	fx_layer.queue_redraw()
+	var I = clampf(minf(Game.high / 8.0, 1.0), 0, 1)
+	high_rect.visible = I > 0
+	high_rect.material.set_shader_parameter("amt", I)
 	_hud()
 	ui_t += dt
 	if ui_t > 1.5:
@@ -63,20 +119,46 @@ func _process(dt: float) -> void:
 			_rebuild()
 
 
+func _owner_pos() -> Vector2:
+	if not pl.walk_on:
+		return Vector2(26, 93)
+	if pl.scene == "out":
+		return Vector2(pl.pos.x - street.cam_x, pl.pos.y - (5 if pl.ride != "" else 0))
+	return pl.pos
+
+
+func _draw_fx() -> void:
+	if smoke_t > 0:
+		var o = _owner_pos()
+		fx_layer.draw_rect(Rect2(o.x + 2, o.y - 9, 3, 0.67), Color("#f4f1e8"))
+		fx_layer.draw_rect(Rect2(o.x + 5, o.y - 9, 0.67, 0.67), Color("#ff8a3d") if int(smoke_t * 6) % 2 else Color("#ffd27a"))
+	for q in puffs:
+		fx_layer.draw_circle(Vector2(q.x, q.y), q.r, Color(0.85, 0.88, 0.85, q.life / 2.4 * 0.4))
+
+
 func _update_player(dt: float) -> void:
-	var sp = 34.0 * dt
+	if pl.drive:
+		Game.s.hbx = pl.pos.x - 21
+	var base = 45.0 if pl.drive else 140.0 if pl.ride == "moto" else 75.0 if pl.ride == "bike" else 34.0
+	var sp = base * (1.6 if Game.volt > 0 and pl.ride == "" and not pl.drive else 1.0) * dt
 	var k = Vector2(Input.get_axis("ui_left", "ui_right"), Input.get_axis("ui_up", "ui_down"))
 	if k != Vector2.ZERO:
-		pl.path = []; pl.act = {}; pl.seat = -1
+		pl.path = []; pl.act = {}; pl.seat = -1; street.fishing = null
 		pl.face = (2 if k.x < 0 else 3) if absf(k.x) > absf(k.y) else (1 if k.y < 0 else 0)
-		var np: Vector2 = pl.pos + k.normalized() * sp
+		var np = pl.pos + k.normalized() * sp
 		if _ok(np):
 			pl.pos = np
+		elif _ok(Vector2(np.x, pl.pos.y)):
+			pl.pos.x = np.x
 		pl.moving = true; pl.walk += dt
 		if pl.scene == "in" and k.y < 0 and pl.pos.x >= 228 and pl.pos.y <= 99.5:
 			_go_out()
-		elif pl.scene == "out" and k.y < 0 and absf(pl.pos.x - street.DOORX) < 8 and pl.pos.y <= 102.5:
+		elif pl.scene == "out" and pl.ride == "" and not pl.drive and k.y < 0 and absf(pl.pos.x - street.DOORX) < 8 and pl.pos.y <= 102.5:
 			_go_in()
+		elif pl.scene == "casino" and k.x < 0 and pl.pos.x <= 9:
+			_leave_casino()
+		elif pl.scene == "hboat" and k.x > 0 and pl.pos.x >= 245:
+			_leave_hb()
 		return
 	if pl.path.size() > 0:
 		var t: Vector2 = pl.path[0]
@@ -87,6 +169,7 @@ func _update_player(dt: float) -> void:
 			pl.pos = t
 			pl.path.pop_front()
 			if pl.path.is_empty():
+				pl.moving = false
 				_arrive()
 		else:
 			pl.pos += d.normalized() * sp
@@ -97,12 +180,24 @@ func _update_player(dt: float) -> void:
 
 
 func _ok(p: Vector2) -> bool:
-	if pl.scene == "out":
-		return p.x >= 6 and p.x <= street.SW - 6 and p.y >= 102 and p.y <= 122
+	match pl.scene:
+		"out":
+			if pl.drive:
+				return p.x >= street.PX0 + 61 and p.x <= street.SW - 19 and absf(p.y - 137) < 1.5
+			if pl.ride != "":
+				return p.x >= street.PX0 + 6 and p.x <= street.SW - 6 and p.y >= 127 and p.y <= 131
+			return p.x >= street.PX0 + 6 and p.x <= street.SW - 6 and p.y >= 102 and p.y <= 133
+		"casino":
+			return p.x >= 8 and p.x <= 248 and p.y >= 104 and p.y <= 142
+		"hboat":
+			return p.x >= 10 and p.x <= 246 and p.y >= 104 and p.y <= 140
 	return (p.y >= 99 and p.y <= 142 and p.x >= 6 and p.x <= 244) or (p.y >= 95 and p.y < 99 and p.x >= 8 and p.x <= 66)
 
 
 func _walk_to(r: Dictionary) -> void:
+	if not r.has("to"):
+		_arrive_with(r)
+		return
 	pl.act = r
 	pl.seat = -1
 	var t: Vector2 = r.to
@@ -122,11 +217,12 @@ func _walk_to(r: Dictionary) -> void:
 func _arrive() -> void:
 	var a: Dictionary = pl.act
 	pl.act = {}
+	_arrive_with(a)
+
+
+func _arrive_with(a: Dictionary) -> void:
 	match a.get("act", ""):
-		"exit":
-			_go_out()
-		"door":
-			_go_in()
+		"exit": _go_out()
 		"crate":
 			var id = Game.s.slots[a.i]
 			if id == null:
@@ -139,15 +235,117 @@ func _arrive() -> void:
 			else:
 				pl.seat = a.i
 				Game.say("You sink into the gravity chair. Ahh.", false)
+		"pet": _pet_popup(a.k)
+		"catch": street.catch_fish()
+		"wait": Game.say("Patience... wait for a bite.", false)
+		"moor": _stop_drive()
+		"dismount": _dismount()
+		"mount": _mount(a.v)
+		"norod": Game.say("You need a fishing rod to fish here (Shop tab).", false)
+		"fish": street.start_fish()
+		"hb": act.open_hb()
+		"ride_to":
+			_dismount()
+			_walk_to({"to": Vector2(pl.pos.x, 103), "act": "spot", "spot": a.spot})
+		"spot": _spot(a.spot)
+		"cexit": _leave_casino()
+		"bj": act.open_blackjack()
+		"poker": act.open_poker()
+		"slots": act.open_slots()
+		"boss": act.open_boss()
+		"hbexit": _leave_hb()
+		"nap":
+			Game.s.mt = minf(Game.MONTH - 0.5, Game.s.mt + Game.MONTH * 0.35)
+			Game.high = minf(Game.high, 2)
+			Game.say("You nap in your bunk while the canal rocks you to sleep. Time flies.", false)
+		"rp":
+			hboat.music = not hboat.music
+			Game.say("You drop the needle. The cabin fills with music." if hboat.music else "You lift the needle.", false)
+		"kit": Game.say("You make a cup of synth-caf in your tiny galley.", false)
+
+
+func _spot(id: String) -> void:
+	var k = Game.K()
+	if id == "door":
+		_go_in()
+	elif id == "coffee":
+		act.open_coffee()
+	elif id == "casino":
+		_go_casino()
+	elif id.begins_with("vend"):
+		act.open_vend(int(id.substr(4)))
+	elif id.begins_with("chess"):
+		act.open_chess(int(id.substr(5)))
+	elif id.begins_with("rom:"):
+		act.open_rom(id.substr(4))
+	elif id == "cart":
+		if Game.s.cash >= 3 * k:
+			Game.s.cash -= 3 * k
+			Game.say("Best. Stroopwafel. Ever." if Game.high > 0 else "A warm stroopwafel. Caramel everywhere. Worth it.", false)
+	elif id == "bench":
+		Game.say("You sit and watch the boats drift by.", false)
+	elif id == "board":
+		if Game.s.done.has("fly" + str(Game.s.m)):
+			Game.say("Your flyers are already up this month.", false)
+		elif Game.s.cash >= 40 * k:
+			Game.s.cash -= 40 * k
+			Game.s.done["fly" + str(Game.s.m)] = 1
+			Game.s.fx.append({"k": "visits", "v": 1.1, "until": Game.s.m + 1})
+			Game.s.rep = minf(100, Game.s.rep + 1)
+			Game.say("Flyers up. More shoppers this month, +1 rep.", false)
 
 
 func _go_out() -> void:
-	pl.scene = "out"; pl.pos = Vector2(street.DOORX, 104); pl.path = []
+	pl.scene = "out"; pl.pos = Vector2(street.DOORX, 104); pl.path = []; pl.seat = -1
 	Game.say("You step out onto the canal.", false)
 
 
 func _go_in() -> void:
+	_dismount()
 	pl.scene = "in"; pl.pos = Vector2(238, 100); pl.path = []
+
+
+func _go_casino() -> void:
+	pl.scene = "casino"; pl.pos = Vector2(20, 118); pl.path = []
+	if not Game.s.flags.has("cas"):
+		Game.s.flags.cas = 1
+		Game.say("The bouncer looks you up and down. \"Boss says you're alright. Go on in.\"", false)
+
+
+func _leave_casino() -> void:
+	pl.scene = "out"; pl.pos = Vector2(street.CASDOOR, 104); pl.path = []
+
+
+func enter_hboat() -> void:
+	pl.scene = "hboat"; pl.pos = Vector2(228, 122); pl.path = []; street.fishing = null
+	Game.say("You step aboard. Home sweet home.", false)
+
+
+func _leave_hb() -> void:
+	pl.scene = "out"; pl.pos = Vector2(Game.s.hbx, 122); pl.path = []
+
+
+func start_drive() -> void:
+	_dismount()
+	pl.drive = true; pl.pos = Vector2(Game.s.hbx + 21, 137); pl.path = []; street.fishing = null
+	Game.say("You take the wheel. The little engine putters to life.", false)
+
+
+func _stop_drive() -> void:
+	pl.drive = false; Game.s.hbx = pl.pos.x - 21; pl.pos.y = 122; pl.path = []
+	Game.say("You moor the boat and hop onto the sidewalk.", false)
+
+
+func _mount(k: String) -> void:
+	pl.ride = k; pl.pos = Vector2(street.park[k], 129); pl.path = []; pl.face = 3
+	Game.say("VRRRM. The motorcycle roars to life." if k == "moto" else "You hop on your bike. Ring ring!", false)
+
+
+func _dismount() -> void:
+	if pl.ride != "":
+		street.park[pl.ride] = pl.pos.x
+		pl.ride = ""
+		pl.pos.y = 121
 
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -157,20 +355,40 @@ func _unhandled_input(e: InputEvent) -> void:
 		var p: Vector2 = e.position / SCALE
 		if p.y > 144:
 			return
+		if pl.scene == "in":
+			var pk = shop.pet_at(p)
+			if pk != null:
+				_pet_popup(pk)
+				return
 		if not pl.walk_on:
 			Game.say("Tap Walk to move your shopkeeper around.", false)
 			return
-		_walk_to(shop.click(p) if pl.scene == "in" else street.click(p))
+		match pl.scene:
+			"in": _walk_to(shop.click(p))
+			"out": _walk_to(street.click(p))
+			"casino": _walk_to(casino.click(p))
+			"hboat": _walk_to(hboat.click(p))
 	elif e is InputEventKey and e.pressed and not e.echo:
-		if e.keycode == KEY_SPACE:
-			_set_speed(0.0 if not paused else speed)
-		elif e.keycode == KEY_W:
-			_toggle_walk()
+		match e.keycode:
+			KEY_SPACE: _set_speed(0.0 if not paused else speed)
+			KEY_W: _toggle_walk()
+			KEY_B:
+				if pl.scene == "out":
+					if pl.drive:
+						_stop_drive()
+					elif pl.ride != "":
+						_dismount()
+					else:
+						for k in ["moto", "bike"]:
+							if Game.up(k) > 0 and absf(street.park[k] - pl.pos.x) < 16:
+								_mount(k)
+								break
 
 
 func _toggle_walk() -> void:
 	pl.walk_on = not pl.walk_on
-	pl.scene = "in"; pl.pos = Vector2(26, 96); pl.path = []; pl.seat = -1
+	pl.scene = "in"; pl.pos = Vector2(26, 96); pl.path = []; pl.seat = -1; pl.ride = ""; pl.drive = false
+	street.fishing = null
 	walk_btn.text = "Stop walking" if pl.walk_on else "Walk"
 	if pl.walk_on:
 		Game.say("Walk mode: nobody gets served while you're away from the register!" if Game.staff("clerk") == 0 else "Walk mode: your clerk bots cover the register.", false)
@@ -186,8 +404,8 @@ func _set_speed(v: float) -> void:
 		b.button_pressed = (b.get_meta("v") == 0.0 and paused) or (not paused and b.get_meta("v") == speed)
 
 
-# ---------- UI ----------
-func _btn(t: String, cb: Callable, disabled := false) -> Button:
+# ---------- pop-ups and events ----------
+func btn(t: String, cb: Callable, disabled := false) -> Button:
 	var b = Button.new()
 	b.text = t
 	b.disabled = disabled
@@ -196,16 +414,126 @@ func _btn(t: String, cb: Callable, disabled := false) -> Button:
 	return b
 
 
-func _label(t: String, size := 18, color := Color("#e8f4ff")) -> Label:
+func label(t: String, size := 18, color := Color("#e8f4ff")) -> Label:
 	var l = Label.new()
 	l.text = t
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", color)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(720, 0) if t.length() > 50 else Vector2.ZERO
 	return l
 
 
+func popup(title: String, build: Callable) -> void:
+	if overlay:
+		overlay.queue_free()
+		overlay.visible = false
+	overlay = PanelContainer.new()
+	var sb = StyleBoxFlat.new()
+	sb.bg_color = Color("#141a2e")
+	sb.border_color = Color("#4ff3ff")
+	sb.set_border_width_all(3)
+	sb.set_content_margin_all(20)
+	overlay.add_theme_stylebox_override("panel", sb)
+	overlay.custom_minimum_size = Vector2(760, 0)
+	ui.add_child(overlay)
+	var v = VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	overlay.add_child(v)
+	v.add_child(label(title, 26, Color("#4ff3ff")))
+	build.call(v)
+	var me = overlay
+	me.modulate.a = 0.0
+	await get_tree().process_frame
+	if is_instance_valid(me):
+		me.size = Vector2.ZERO
+		await get_tree().process_frame
+	if is_instance_valid(me):
+		me.size = Vector2.ZERO
+		me.position = Vector2((1280 - me.size.x) / 2.0, maxf(10, (720 - me.size.y) / 2.0))
+		me.modulate.a = 1.0
+
+
+func close_popup() -> void:
+	if overlay:
+		overlay.queue_free()
+		overlay = null
+	_rebuild()
+	_next_event()
+
+
+func _next_event() -> void:
+	if overlay != null or events.is_empty():
+		return
+	var e = events.pop_front()
+	popup(e.t, func(v):
+		v.add_child(label(e.x, 18))
+		for o in e.o:
+			v.add_child(btn(o[0], func():
+				close_popup()
+				var msg = o[1].call()
+				if msg is String and msg != "":
+					Game.say(msg)
+				Game.check_goals())))
+
+
+func _start_robbery() -> void:
+	if pl.walk_on:
+		_dismount()
+		pl.drive = false
+		pl.scene = "in"; pl.pos = Vector2(26, 96); pl.path = []
+		Game.say("Your implant buzzes: something is wrong at the shop. You rush back behind the counter.")
+	shop.start_robbery()
+
+
+func rob_event() -> void:
+	var k = Game.K()
+	var take = roundf(minf(maxf(0, Game.s.cash) * 0.3, 2500 * k))
+	var o = []
+	if Game.up("gun") > 0:
+		o.append(["Grab the pistol from under the counter and shoot", func():
+			shop.robber.st = "down"; shop.robber.t = 0.0; shop.robber.flash = 0.25
+			var bounty = roundf(500 * k)
+			Game.s.cash += bounty
+			Game.s.rep = minf(100, Game.s.rep + 6)
+			return "BANG! The robber drops. A police drone hauls him off, and there's a %s reward. +6 rep." % Game.money(bounty)])
+	if Game.staff("guard") > 0:
+		o.append(["Signal your security mech", func():
+			shop.robber.st = "down"; shop.robber.t = 0.0
+			Game.s.rep = minf(100, Game.s.rep + 3)
+			return "Your security mech tackles him. Police are on the way. +3 rep."])
+	o.append(["Hand over the cash (%s)" % Game.money(take), func():
+		Game.s.cash -= take
+		shop.robber.st = "flee"
+		return "He grabs %s and runs out into the rain." % Game.money(take)])
+	if Game.up("gun") == 0 and Game.staff("guard") == 0:
+		o.append(["Refuse and stare him down", func():
+			shop.robber.st = "flee"
+			if randf() < 0.5:
+				return "He loses his nerve and bolts. (Maybe buy a pistol in the Shop tab.)"
+			return "He shoves you, grabs an armful of records and runs."])
+	Game.event("Robbery!", "A man in a ski mask walks up to the counter and pulls a gun. \"The cash. Now. Nobody gets hurt.\"", o)
+
+
+func _pet_popup(k: String) -> void:
+	var P0 = Game.s.pets[k]
+	var h = int(P0.h)
+	popup("%s the %s" % [P0.n, k], func(v):
+		v.add_child(label(("Tail going a mile a minute." if k == "dog" else "Purring like a tiny engine.") if h >= 60 else ("Staring at the empty bowl. Pointedly." if h < 25 else "Doing fine, but would not say no to a snack.") + " Fullness: %d%%." % h, 18))
+		var row = HBoxContainer.new()
+		row.add_child(btn("Feed (%s)" % Game.money(6 * Game.K()), func():
+			if Game.feed(k):
+				shop.go_bowl(k)
+			close_popup(), h > 90))
+		row.add_child(btn("Pet " + ("him" if k == "dog" else "her"), func(): Game.pat(k); close_popup()))
+		row.add_child(btn("Close", close_popup))
+		v.add_child(row))
+
+
+# ---------- UI ----------
 func _build_ui() -> void:
 	ui = CanvasLayer.new()
+	ui.layer = 2
 	add_child(ui)
 	toasts = VBoxContainer.new()
 	toasts.position = Vector2(20, 16)
@@ -225,12 +553,12 @@ func _build_ui() -> void:
 	var v = VBoxContainer.new()
 	panel.add_child(v)
 	var hud = HBoxContainer.new()
-	hud.add_theme_constant_override("separation", 22)
+	hud.add_theme_constant_override("separation", 16)
 	v.add_child(hud)
 	for k in ["Date", "Cash", "Rep", "Vibe", "Rank"]:
 		var box = VBoxContainer.new()
-		box.add_child(_label(k, 13, Color("#93a8cc")))
-		var l = _label("-", 20, Color("#4ff3ff"))
+		box.add_child(label(k, 13, Color("#93a8cc")))
+		var l = label("-", 20, Color("#4ff3ff"))
 		box.add_child(l)
 		lbl[k] = l
 		hud.add_child(box)
@@ -238,19 +566,21 @@ func _build_ui() -> void:
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hud.add_child(spacer)
 	for pair in [["Pause", 0.0], ["1x", 1.0], ["2x", 2.0], ["4x", 4.0]]:
-		var b = _btn(pair[0], _set_speed.bind(pair[1]))
+		var b = btn(pair[0], _set_speed.bind(pair[1]))
 		b.toggle_mode = true
 		b.set_meta("v", pair[1])
 		speed_btns.append(b)
 		hud.add_child(b)
-	walk_btn = _btn("Walk", _toggle_walk)
+	walk_btn = btn("Walk", _toggle_walk)
 	hud.add_child(walk_btn)
-	hud.add_child(_btn("Save", func(): Game.save_game(); Game.say("Game saved.", false)))
-	hud.add_child(_btn("New game", _intro.bind(true)))
+	smoke_btn = btn("Smoke", func(): act.smoke())
+	hud.add_child(smoke_btn)
+	hud.add_child(btn("Save", func(): Game.save_game(); Game.say("Game saved.", false)))
+	hud.add_child(btn("New game", _intro.bind(true)))
 	var tabs = HBoxContainer.new()
 	v.add_child(tabs)
-	for t in ["stock", "shop", "staff", "charts"]:
-		tabs.add_child(_btn(t.capitalize(), func(): tab = t; _rebuild()))
+	for t in ["stock", "shop", "staff", "pets", "party", "chain", "goals", "research", "charts"]:
+		tabs.add_child(btn(t.capitalize(), func(): tab = t; _rebuild()))
 	var scroll = ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(1240, 150)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -267,6 +597,9 @@ func _hud() -> void:
 	lbl.Rep.text = str(int(Game.s.rep))
 	lbl.Vibe.text = str(Game.vibe())
 	lbl.Rank.text = Game.rank()
+	var n = int(Game.s.joints) + int(Game.s.cigs)
+	smoke_btn.visible = n > 0
+	smoke_btn.text = "Smoke (%d)" % n
 
 
 func _menu_open() -> bool:
@@ -285,13 +618,23 @@ func _row(swatch: Color, title: String, sub: String, buttons: Array) -> void:
 	h.add_child(sw)
 	var info = VBoxContainer.new()
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	info.add_child(_label(title, 18))
+	var tl = label(title, 18)
+	tl.custom_minimum_size = Vector2.ZERO
+	info.add_child(tl)
 	if sub != "":
-		info.add_child(_label(sub, 14, Color("#93a8cc")))
+		var sl = label(sub, 14, Color("#93a8cc"))
+		sl.custom_minimum_size = Vector2.ZERO
+		info.add_child(sl)
 	h.add_child(info)
 	for b in buttons:
 		h.add_child(b)
 	content.add_child(h)
+
+
+func _note(t: String, color := Color("#93a8cc")) -> void:
+	var l = label(t, 14, color)
+	l.custom_minimum_size = Vector2(1200, 0)
+	content.add_child(l)
 
 
 func _rebuild() -> void:
@@ -300,6 +643,7 @@ func _rebuild() -> void:
 	for c in content.get_children():
 		c.queue_free()
 	var y = Game.year()
+	var k = Game.cpi(y)
 	var hs = Game.hot(y)
 	var tot = 0.0
 	for g in hs:
@@ -307,13 +651,13 @@ func _rebuild() -> void:
 	match tab:
 		"stock":
 			var pr = HBoxContainer.new()
-			pr.add_child(_label("Pricing:  ", 16))
+			pr.add_child(label("Pricing:  ", 16))
 			for i in 3:
-				var b = _btn(Game.PRICES[i].n, Game.set_price.bind(i))
+				var b = btn(Game.PRICES[i].n, Game.set_price.bind(i))
 				b.toggle_mode = true
 				b.button_pressed = Game.s.price == i
 				pr.add_child(b)
-			pr.add_child(_label("   LP $%.2f  ·  a crate of 50 costs %s" % [Game.lp(y) * Game.PRICES[Game.s.price].mult, Game.money(Game.crate_cost())], 15, Color("#93a8cc")))
+			pr.add_child(label("   LP $%.2f  ·  a crate of 50 costs %s" % [Game.lp(y) * Game.PRICES[Game.s.price].mult, Game.money(Game.crate_cost())], 15, Color("#93a8cc")))
 			content.add_child(pr)
 			for i in Game.s.slots.size():
 				var id = Game.s.slots[i]
@@ -323,7 +667,7 @@ func _rebuild() -> void:
 						if not Game.s.slots.has(g.id):
 							ob.add_item("%s (%d%%)" % [g.n, int(Game.pop(g, y) / tot * 100)])
 							ob.set_item_metadata(ob.item_count - 1, g.id)
-					var fill = _btn("Stock it", func(): if ob.item_count > 0: Game.fill_slot(i, ob.get_item_metadata(ob.selected)))
+					var fill = btn("Stock it", func(): if ob.item_count > 0: Game.fill_slot(i, ob.get_item_metadata(ob.selected)))
 					_row(Color("#1e2742"), "Empty crate", "Pick a genre to stock", [ob, fill])
 				else:
 					var g = Game.genre(id)
@@ -331,32 +675,98 @@ func _rebuild() -> void:
 					var d = Game.pop(g, y) - Game.pop(g, y - 0.5)
 					var trend = "rising" if d > 0.03 else "falling" if d < -0.03 else "steady"
 					_row(Color(g.c), g.n, "%d in crate%s · %d%% of demand, %s" % [u, " (low!)" if u < 20 else "", int(Game.pop(g, y) / tot * 100), trend],
-						[_btn("+1 crate", func(): Game.buy_crate(id, 1)), _btn("+3", func(): Game.buy_crate(id, 3)), _btn("Clear", Game.clear_slot.bind(i))])
+						[btn("+1 crate", func(): Game.buy_crate(id, 1)), btn("+3", func(): Game.buy_crate(id, 3)), btn("Clear", Game.clear_slot.bind(i))])
 		"shop":
-			content.add_child(_label("Vibe %d. More vibe brings more shoppers." % Game.vibe(), 15, Color("#93a8cc")))
+			if Game.up("decor") > 0:
+				var dr = HBoxContainer.new()
+				dr.add_child(label("Decor: ", 16))
+				for d in Game.DECOR:
+					var b = btn(d.n, func(): Game.s.decor = d.id; _rebuild())
+					b.toggle_mode = true
+					b.button_pressed = Game.s.decor == d.id
+					dr.add_child(b)
+				content.add_child(dr)
+			_note("Vibe %d. More vibe brings more shoppers." % Game.vibe())
 			for u in Game.UPGRADES:
 				var n = Game.up(u.id)
 				var mx = int(u.get("max", 1))
 				var c = Game.up_cost(u)
 				var owned = n >= mx
 				_row(Color("#2f8a5a") if owned else Color("#1e2742"), u.n + (" (%d/%d)" % [n, mx] if mx > 1 else ""), u.d + (" +%d vibe." % u.v if u.v > 0 else ""),
-					[_label("Owned", 16, Color("#5dff9a"))] if owned else [_btn("Buy " + Game.money(c), Game.buy_upgrade.bind(u.id), Game.s.cash < c)])
+					[label("Owned", 16, Color("#5dff9a"))] if owned else [btn("Buy " + Game.money(c), Game.buy_upgrade.bind(u.id), Game.s.cash < c)])
 		"staff":
-			var k = Game.cpi(y)
 			for st in Game.STAFF:
 				var n = Game.staff(st.id)
 				var bs = []
 				if n > 0:
-					bs.append(_btn("Let go", Game.fire.bind(st.id)))
+					bs.append(btn("Let go", Game.fire.bind(st.id)))
 				if n < st.max:
-					bs.append(_btn("Hire", Game.hire.bind(st.id)))
-				_row(Color("#2f8a5a") if n > 0 else Color("#1e2742"), st.n + (" × %d" % n if st.max > 1 else " (hired)" if n > 0 else ""), "%s Wage %s/month." % [st.d, Game.money(st.w * k)], bs)
-			content.add_child(_label("You always work the register yourself. Checkout takes %.1fs per customer." % Game.serve_dur(), 14, Color("#93a8cc")))
+					bs.append(btn("Hire", Game.hire.bind(st.id)))
+				_row(Color("#2f8a5a") if n > 0 else Color("#1e2742"), st.n + (" × %d" % n if st.max > 1 else " (hired)" if n > 0 else ""), "%s Wage %s/month." % [st.d, Game.money(st.w * k * (0.8 if Game.perk("union") else 1.0))], bs)
+			_note("You always work the register yourself. Checkout takes %.1fs per customer." % Game.serve_dur())
+		"pets":
+			for pid in ["dog", "cat"]:
+				var P0 = Game.s.pets[pid]
+				var h = int(P0.h)
+				_row(Color("#b07a3a") if pid == "dog" else Color("#e0883a"), "%s the %s" % [P0.n, pid], "Fullness %d%% · %s" % [h, "happy, +3 vibe" if h >= 60 else "starving, -3 vibe" if h < 20 else "getting hungry" if h < 40 else "content"],
+					[btn("Feed " + Game.money(6 * k), func(): if Game.feed(pid): shop.go_bowl(pid), h > 90), btn("Pet", func(): Game.pat(pid))])
+			_note("Happy pets add vibe. They get hungry about every month and a half. Tap them in the shop too." + (" Your auto-feeder keeps them fed." if Game.rd("feeder") else " Research the Pet Auto-Feeder to feed them automatically."))
+		"party":
+			_note("Throw one party a month. The shop goes dark, the lights come up and about three times the shoppers pour in.")
+			if Game.party != null:
+				_note("Party in full swing! %ds left · %d guests · %d records · %s" % [int(Game.party.t), Game.party.guests, Game.party.sold, Game.money(Game.party.rev)], Color("#ff4fd8"))
+			var used = Game.s.done.has("p" + str(Game.s.m))
+			var busy = Game.party != null or used
+			_row(Color("#ff4fd8"), "Record store party", "DJ, lasers, cheap synth-caf. +5 rep.", [btn("Throw it " + Game.money(400 * k), Game.throw_party.bind("store"), busy or Game.s.cash < 400 * k)])
+			var held = Game.s.slots.filter(func(x): return x != null)
+			for gid in held:
+				_row(Color(Game.genre(gid).c), "Album release party: new %s album" % Game.genre(gid).n, "Its fans turn up in force and the genre stays hot all month. +8 rep.", [btn("Throw it " + Game.money(700 * k), Game.throw_party.bind("release", gid), busy or Game.s.cash < 700 * k)])
+		"chain":
+			if Game.s.loan > 0:
+				_note("Owed to Don Vinnie: %s (zero interest). Repay him at his booth in the Lucky 7." % Game.money(Game.s.loan), Color("#ff5a6a"))
+			var nv = Game.s.vends.size()
+			_note("Street vending machines: you own %d of 6, earning about %s a month. Buy them on the canal street in Walk mode." % [nv, Game.money(Game.vend_income())])
+			var need = mini(80, 40 + Game.s.br.size() * 5)
+			_note("Branches send profit every month based on your rep and each city's favourite genres. Managers add 25%%. %s" % ("You need rep %d to open your next branch." % need if Game.s.rep < need else ""))
+			for c in Game.CITIES:
+				var lv = int(Game.s.br.get(c.id, 0))
+				var cost = c.c * k * (0.8 * lv if lv > 0 else 1.0)
+				var bs = []
+				if lv > 0 and not Game.s.mgr.has(c.id):
+					bs.append(btn("Manager %s/mo" % Game.money(300 * k), Game.hire_mgr.bind(c.id)))
+				if lv < 3:
+					bs.append(btn(("Expand " if lv else "Open ") + Game.money(cost), Game.open_branch.bind(c.id), Game.s.cash < cost or (lv == 0 and Game.s.rep < need)))
+				var genres = ", ".join(c.g.map(func(x): return Game.genre(x).n))
+				_row(Color("#2f8a5a") if lv else Color("#1e2742"), c.n + (" · " + ["", "Shop", "Megastore", "Flagship"][lv] if lv else ""), "Loves %s · city fit %d%% · %s" % [genres, int(Game.fit(c, y) * 100), ("last month " + Game.money(Game.s.br_last.get(c.id, 0))) if lv else ("est. %s/mo" % Game.money(Game.br_est(c, 1, y)))], bs)
+		"goals":
+			content.add_child(label("%d goals" % (2070 + Game.s.m / 12), 16, Color("#c6ff4f")))
+			for g in Game.s.goals:
+				_row(Color("#2f8a5a") if g.done else Color("#1e2742"), g.t, "Complete" if g.done else "%d / %d" % [int(minf(g.n, Game.goal_prog(g))), int(g.n)], [])
+			_note("Career rank: %s · %d goals done. Goals reset every January and pay cash and reputation." % [Game.rank(), Game.s.goals_done])
+			var ps = []
+			for p in Game.PERKS:
+				if Game.s.perks.has(p.id):
+					ps.append(p.n + " (" + p.d + ")")
+			_note("Perks: " + (", ".join(ps) if ps.size() > 0 else "you pick a new perk every January."))
+			var rs = []
+			for c in Game.dialogue.get("characters", []):
+				var r = Game.s.rom.get(c.id, {})
+				rs.append("%s: %s" % [c.name, "partner" if r.get("partner", false) else "dating" if r.get("dating", false) else "%d/100" % int(r.get("a", 0))])
+			_note("Romance · " + " · ".join(rs))
+		"research":
+			if Game.s.res.cur != "":
+				_note("Researching: %s · %d month(s) left" % [Game.s.res.cur, Game.s.res.left], Color("#4ff3ff"))
+			for r in Game.RESEARCH:
+				var done = Game.rd(r.id)
+				var locked = r.has("req") and not Game.rd(r.req)
+				var c = r.c * k
+				_row(Color("#2f8a5a") if done else Color("#1e2742"), r.n, r.d + (" · needs %s" % r.req if locked else ""),
+					[label("Done", 16, Color("#5dff9a"))] if done else [btn("Research %s · %d mo" % [Game.money(c), r.mo], Game.start_research.bind(r.id), locked or Game.s.res.cur != "" or Game.s.cash < c)])
 		"charts":
-			content.add_child(_label("What people want, " + Game.date_str(Game.s.m), 16, Color("#c6ff4f")))
+			content.add_child(label("What people want, " + Game.date_str(Game.s.m), 16, Color("#c6ff4f")))
 			for g in hs:
 				var h = HBoxContainer.new()
-				var name = _label(g.n, 15)
+				var name = label(g.n, 15)
 				name.custom_minimum_size = Vector2(170, 0)
 				h.add_child(name)
 				var bar = ProgressBar.new()
@@ -368,13 +778,13 @@ func _rebuild() -> void:
 				fillsb.bg_color = Color(g.c)
 				bar.add_theme_stylebox_override("fill", fillsb)
 				h.add_child(bar)
-				h.add_child(_label("  %d%%%s" % [int(Game.pop(g, y) / tot * 100), " · in stock" if Game.s.slots.has(g.id) else ""], 14, Color("#93a8cc")))
+				h.add_child(label("  %d%%%s" % [int(Game.pop(g, y) / tot * 100), " · in stock" if Game.s.slots.has(g.id) else ""], 14, Color("#93a8cc")))
 				content.add_child(h)
 			var L: Dictionary = Game.s.last
 			if not L.is_empty():
-				content.add_child(_label("Last month (%s): sold %d records for %s · rent %s · wages %s · net %s · walked out %d" % [L.label, int(L.sold), Game.money(L.rev), Game.money(L.rent), Game.money(L.wages), Game.money(L.net), int(L.angry)], 14, Color("#93a8cc")))
+				_note("Last month (%s): sold %d records for %s · branches %s · vending %s · rent %s · wages %s · net %s · walked out %d" % [L.label, int(L.sold), Game.money(L.rev), Game.money(L.get("br", 0)), Game.money(L.get("vend", 0)), Game.money(L.rent), Game.money(L.wages), Game.money(L.net), int(L.angry)])
 			for line in Game.s.log:
-				content.add_child(_label(line, 13, Color("#93a8cc")))
+				_note(line)
 
 
 func _on_toast(msg: String) -> void:
@@ -386,8 +796,8 @@ func _on_toast(msg: String) -> void:
 	sb.content_margin_left = 12; sb.content_margin_right = 12; sb.content_margin_top = 4; sb.content_margin_bottom = 4
 	p.add_theme_stylebox_override("panel", sb)
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var l = _label(msg, 18)
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var l = label(msg, 18)
+	l.custom_minimum_size = Vector2(1200, 0)
 	p.add_child(l)
 	toasts.add_child(p)
 	while toasts.get_child_count() > 3:
@@ -397,51 +807,66 @@ func _on_toast(msg: String) -> void:
 	get_tree().create_timer(4.5).timeout.connect(p.queue_free)
 
 
-# ---------- title screen ----------
+# ---------- title screen and intro story ----------
+const STORY := [
+	["Amsterdam, 2069.", "The sea is higher now, but the canals still glow at night, and it still rains most days."],
+	["A message from Mom's lawyer bot", "Attached: one hologram. \"Hey, kiddo. It's me. If you're watching this, the shop is yours now.\""],
+	["Back when everyone swore vinyl was dead", "Mom opened a record shop in a narrow canal house anyway. You grew up behind that counter, sorting crates and arguing about B-sides."],
+	["The last few years were hard", "The shop is dusty, dark, and down to two crates of records."],
+	["Mom", "\"Everybody streams music straight into their heads now. But people still want something they can hold. Dust off the crates, find out what people love, and keep the music playing. I love you, kiddo.\""],
+	["January 2070", "You flip the sign, and the neon flickers on. \"Okay, Mom. Let's do this.\""],
+]
+
+
 func _intro(force_new := false) -> void:
 	paused = true
-	if overlay:
-		overlay.queue_free()
-	overlay = PanelContainer.new()
-	var sb = StyleBoxFlat.new()
-	sb.bg_color = Color("#141a2e")
-	sb.border_color = Color("#4ff3ff")
-	sb.set_border_width_all(3)
-	sb.set_content_margin_all(24)
-	overlay.add_theme_stylebox_override("panel", sb)
-	overlay.position = Vector2(290, 200)
-	overlay.custom_minimum_size = Vector2(700, 0)
-	ui.add_child(overlay)
-	var v = VBoxContainer.new()
-	v.add_theme_constant_override("separation", 12)
-	overlay.add_child(v)
-	v.add_child(_label("Groove Tycoon", 34, Color("#4ff3ff")))
-	var blurb = _label("It's January 2070. Most music gets beamed straight into people's implants, but you've opened a record shop anyway: a narrow old canal house in Amsterdam and two crates of records.", 18)
-	blurb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	blurb.custom_minimum_size = Vector2(650, 0)
-	v.add_child(blurb)
-	var name_row = HBoxContainer.new()
-	name_row.add_child(_label("Shop name  ", 18))
-	var le = LineEdit.new()
-	le.text = "Groove Records"
-	le.max_length = 14
-	le.custom_minimum_size = Vector2(300, 40)
-	name_row.add_child(le)
-	v.add_child(name_row)
-	var btns = HBoxContainer.new()
-	btns.add_theme_constant_override("separation", 12)
-	v.add_child(btns)
-	btns.add_child(_btn("Open the shop", func(): Game.new_game(le.text); _start()))
-	if Game.has_save() and not force_new:
-		btns.add_child(_btn("Continue saved game", func(): Game.load_game(); _start()))
+	popup("Groove Tycoon", func(v):
+		v.add_child(label("It's January 2070. Most music gets beamed straight into people's implants, but you've opened a record shop anyway: a narrow old canal house in Amsterdam and two crates of records. In twenty years, will you still be a corner kiosk, or a chain from Neo Tokyo to Mars?", 18))
+		var name_row = HBoxContainer.new()
+		name_row.add_child(label("Shop name  ", 18))
+		var le = LineEdit.new()
+		le.text = "Groove Records"
+		le.max_length = 14
+		le.custom_minimum_size = Vector2(300, 40)
+		name_row.add_child(le)
+		v.add_child(name_row)
+		var story = CheckBox.new()
+		story.text = "Play the intro story"
+		story.button_pressed = true
+		v.add_child(story)
+		var btns = HBoxContainer.new()
+		btns.add_theme_constant_override("separation", 12)
+		v.add_child(btns)
+		btns.add_child(btn("Open the shop", func():
+			Game.new_game(le.text)
+			if story.button_pressed:
+				_story(0)
+			else:
+				_start()))
+		if Game.has_save() and not force_new:
+			btns.add_child(btn("Continue saved game", func(): Game.load_game(); _start())))
+
+
+func _story(i: int) -> void:
+	if i >= STORY.size():
+		_start()
+		return
+	popup(STORY[i][0], func(v):
+		v.add_child(label(STORY[i][1], 20))
+		var h = HBoxContainer.new()
+		h.add_child(btn("Continue ▸" if i < STORY.size() - 1 else "Open the doors", _story.bind(i + 1)))
+		h.add_child(btn("Skip intro", _start))
+		v.add_child(h))
 
 
 func _start() -> void:
-	overlay.queue_free()
-	overlay = null
-	shop.cust.clear(); shop.queue.clear()
-	pl.walk_on = false; pl.scene = "in"; pl.pos = Vector2(26, 96)
+	if overlay:
+		overlay.queue_free()
+		overlay = null
+	shop.cust.clear(); shop.queue.clear(); shop.robber = null
+	pl.walk_on = false; pl.scene = "in"; pl.pos = Vector2(26, 96); pl.ride = ""; pl.drive = false
 	walk_btn.text = "Walk"
 	_set_speed(1.0)
 	Game.say("Doors open! Welcome to %s." % Game.s.name, false)
 	_rebuild()
+	_next_event()

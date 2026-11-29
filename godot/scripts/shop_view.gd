@@ -11,6 +11,11 @@ var queue: Array = []
 var floats: Array = []
 var serve_t = 0.0
 var restock_t = 0.0
+var pets = [{"k": "dog", "x": 44.0, "y": 132.0, "tx": 44.0, "ty": 132.0, "s": "sit", "t": 2.0, "dir": 1, "walk": 0.0, "heart": 0.0},
+	{"k": "cat", "x": 30.0, "y": 120.0, "tx": 30.0, "ty": 120.0, "s": "sleep", "t": 5.0, "dir": -1, "walk": 0.0, "heart": 0.0}]
+var robber = null
+var puffs = []
+const BOWL = {"dog": Vector2(6, 136), "cat": Vector2(17, 138)}
 
 const SKIN := ["#ffdbac", "#f1c27d", "#e0ac69", "#c68642", "#8d5524"]
 const SHIRT := ["#2a2a5a", "#3a5a7a", "#ff4fd8", "#4ff3ff", "#b48cff", "#c6ff4f", "#ff8a3d"]
@@ -64,6 +69,8 @@ func spawn() -> void:
 	var sp = crate_spot(i)
 	c.tx = sp.x + randf_range(-3, 3)
 	c.ty = sp.y + randf_range(0, 2)
+	if Game.party != null:
+		Game.party.guests += 1
 	cust.append(c)
 
 
@@ -74,7 +81,7 @@ func browse(c: Dictionary) -> String:
 		Game.s.mon.miss += 1
 		Game.s.rep -= 0.2 if Game.s.slots.has(g.id) else 0.1
 		return "miss"
-	var chance = 0.6 * Game.PRICES[Game.s.price].buy * (1.07 if Game.up("booth") > 0 else 1.0)
+	var chance = 0.6 * Game.buy_mult() * (1.3 if Game.party != null else 1.0)
 	if randf() > chance:
 		return "browse"
 	var q = mini(u, randi_range(4, 9))
@@ -91,7 +98,11 @@ func pay(c: Dictionary) -> void:
 	Game.s.mon.rev += c.amt
 	Game.s.mon.sold += c.qty
 	Game.s.total_sold += c.qty
-	Game.s.rep = minf(100.0, Game.s.rep + 0.08)
+	Game.s.yr.sold += c.qty
+	Game.s.rep = minf(100.0, Game.s.rep + 0.08 * (1.5 if Game.perk("talk") else 1.0))
+	if Game.party != null:
+		Game.party.rev += c.amt
+		Game.party.sold += c.qty
 	floats.append({"x": c.x, "y": c.y - 20, "t": "+" + str(int(round(c.amt))), "life": 1.6})
 
 
@@ -124,7 +135,7 @@ func step(c: Dictionary, dt: float) -> bool:
 
 func sim(dt: float) -> void:
 	var df = 1.0 - 0.6 * cos(TAU * Game.s.mt / Game.MONTH)
-	if randf() < dt * Game.visits() / Game.MONTH * df and cust.size() < 12:
+	if randf() < dt * Game.visits() / Game.MONTH * df * (3.2 if Game.party != null else 1.0) and cust.size() < (16 if Game.party != null else 12):
 		spawn()
 	for i in queue.size():
 		queue[i].tx = 66 + i * 8
@@ -147,7 +158,9 @@ func sim(dt: float) -> void:
 						c.st = "sad"; c.t = 1.6; c.bub = "?"; c.bt = 1.6
 					else:
 						var ch = free_chair()
-						if ch >= 0 and randf() < 0.6:
+						if (Game.party != null and randf() < 0.65) or (Game.staff("dj") > 0 and randf() < 0.22):
+							c.st = "to_dance"; c.tx = 70 + randf() * 110; c.ty = 120 + randf() * 20
+						elif ch >= 0 and randf() < 0.6:
 							c.seat = ch; c.st = "to_seat"; c.tx = LOUNGE[ch].x + 6; c.ty = LOUNGE[ch].y + 5
 						else:
 							leave(c)
@@ -157,12 +170,18 @@ func sim(dt: float) -> void:
 			"to_seat":
 				if at:
 					c.st = "seat"; c.t = 7.0 + randf() * 8.0
+			"to_dance":
+				if at:
+					c.st = "dance"; c.t = 3.0 + randf() * 3.0
+			"dance":
+				if c.t <= 0:
+					leave(c, "h")
 			"seat":
 				if c.t <= 0:
 					leave(c)
 			"q":
 				c.wait += dt
-				if queue[0] != c and c.wait > 14.0:
+				if queue[0] != c and c.wait > 14.0 * (1.5 if Game.perk("patient") else 1.0):
 					queue.erase(c)
 					Game.s.stock[c.g.id] = int(Game.s.stock.get(c.g.id, 0)) + c.qty
 					Game.s.rep -= 0.4; Game.s.mon.angry += 1; c.carry = 0
@@ -186,7 +205,9 @@ func sim(dt: float) -> void:
 				serve_t = 0.0
 	cust = cust.filter(func(c): return not c.get("dead", false))
 	Game.s.rep = clampf(Game.s.rep, 0.0, 100.0)
-	if Game.staff("buyer") > 0:
+	_pets(dt)
+	_robber(dt)
+	if Game.staff("buyer") > 0 or Game.rd("drones"):
 		restock_t += dt
 		if restock_t > 1.0:
 			restock_t = 0.0
@@ -200,6 +221,12 @@ func _process(dt: float) -> void:
 	for f in floats:
 		f.y -= 7 * dt; f.life -= dt
 	floats = floats.filter(func(f): return f.life > 0)
+	for c in cust:
+		if c.st == "seat" and int(c.x * 7 + c.y * 3) % 10 < 7 and randf() < dt * 2.2:
+			puffs.append({"x": LOUNGE[c.seat].x + 11, "y": LOUNGE[c.seat].y - 3, "vx": randf_range(-2, 2), "life": 3.0, "r": 0.8})
+	for q in puffs:
+		q.life -= dt; q.y -= 5 * dt; q.x += q.vx * dt; q.r += dt * 1.7
+	puffs = puffs.filter(func(q): return q.life > 0)
 	queue_redraw()
 
 
@@ -228,13 +255,18 @@ func _draw() -> void:
 	var e = 0 if y < 2075 else 1 if y < 2080 else 2 if y < 2085 else 3
 	var wall: Color = [C("#1c2a3a"), C("#2a1038"), C("#101830"), C("#07070f")][e]
 	var neon: Color = [C("#4ff3ff"), C("#ff4fd8"), C("#5a8cff"), C("#c6ff4f")][e]
+	var fl: Array = [C("#2a3446"), C("#222a3a")]
+	if Game.up("decor") > 0:
+		for d in Game.DECOR:
+			if d.id == Game.s.decor and d.has("w"):
+				wall = C(d.w); neon = C(d.neon); fl = [C(d.f[0]), C(d.f[1])]
 	R(0, 0, 256, 70, wall)
 	for x in range(0, 256, 16):
 		R(x, 0, 1, 70, wall.lightened(0.12))
 	R(0, 70, 256, 18, C("#141824")); R(0, 70, 256, 1, neon); R(0, 87, 256, 1, C("#2a3446"))
 	for x in range(0, 256, 8):
 		for yy in range(88, 144, 8):
-			R(x, yy, 8, 8, C("#2a3446") if ((x + yy) / 8) % 2 else C("#222a3a"))
+			R(x, yy, 8, 8, fl[0] if ((x + yy) / 8) % 2 else fl[1])
 	# sign
 	R(68, 3, 124, 15, C("#05060c")); R(68, 3, 124, 1, neon); R(68, 17, 124, 1, neon)
 	text(130, 14, String(Game.s.name).to_upper(), 9, C("#c8f8ff"))
@@ -276,6 +308,11 @@ func _draw() -> void:
 		items.append([120, _fox_dj.bind(44, 121)])
 		items.append([128, _dj_booth])
 	items.append([107, _counter])
+	items.append([139, _bowls])
+	for p in pets:
+		items.append([p.y, _pet.bind(p)])
+	if robber != null:
+		items.append([robber.y, _draw_robber])
 	for c in cust:
 		items.append([c.y if c.st != "seat" else LOUNGE[c.seat].y + 4, _cust.bind(c)])
 	if pl.walk_on and pl.scene == "in":
@@ -285,8 +322,20 @@ func _draw() -> void:
 		it[1].call()
 	for c in cust:
 		_bubble(c)
+	for q in puffs:
+		draw_circle(Vector2(q.x, q.y), q.r, Color(0.85, 0.88, 0.85, q.life / 3.0 * 0.35))
 	for f in floats:
 		text(f.x, f.y, f.t, 6, Color(0.5, 1.0, 0.4, clampf(f.life, 0, 1)))
+	if Game.party != null:
+		draw_rect(Rect2(0, 0, 256, 144), Color(0.04, 0.02, 0.16, 0.35))
+		for i in 4:
+			glow(128 + sin(tp * (0.9 + i * 0.37) + i * 2) * 100, 116 + cos(tp * (1.1 + i * 0.23) + i) * 22, 30, [C("#ff4fd8"), C("#4ff3ff"), C("#c6ff4f"), C("#ffb24f")][i], 0.22)
+		R(203, 0, 1, 5, C("#888"))
+		for yy in 6:
+			for xx in 6:
+				R(200 + xx, 5 + yy, 1, 1, C("#ffffff") if (xx + yy + int(tp * 6)) % 3 == 0 else C("#c8d0dc"))
+		for i in 30:
+			Rf(fmod(i * 37 + tp * (10 + i % 5 * 4), 256), fmod(i * 53 + tp * (18 + i % 7 * 3), 144), T * 2, T * 2, [C("#ff4fd8"), C("#4ff3ff"), C("#c6ff4f"), C("#ffb24f")][i % 4])
 	# soft vignette
 	draw_rect(Rect2(0, 0, 256, 144), Color(0, 0, 0.05, 0.12))
 
@@ -374,7 +423,7 @@ func _cust(c: Dictionary) -> void:
 		var h = roundf(sin(tp * 2.0 + c.seat) * 0.6)
 		_clip_person(c, b.x + 6, b.y + 8 + h, b.y + 2 + h)
 		return
-	person(c, c.x, c.y)
+	person(c, c.x, c.y - (absf(sin(tp * 9 + c.x)) * 2 if c.st == "dance" else 0.0))
 	if c.carry == 1:
 		disc(c.x + 4, c.y - 6, C(c.g.c))
 	elif c.carry == 2:
@@ -481,3 +530,173 @@ func _dj_booth() -> void:
 		draw_set_transform(Vector2(d[0], yv), 0, Vector2(1, 0.33))
 		draw_circle(Vector2.ZERO, 4.2, C("#0c0c10")); draw_circle(Vector2.ZERO, 1.2, C(d[1]))
 		draw_set_transform(Vector2.ZERO)
+
+
+# ---------- pets ----------
+func _pets(dt: float) -> void:
+	for p in pets:
+		var P0 = Game.s.pets[p.k]
+		if p.heart > 0:
+			p.heart -= dt
+		if p.s == "walk" or p.s == "to_bowl":
+			var d = Vector2(p.tx - p.x, p.ty - p.y)
+			var sp = (13.0 if p.k == "cat" else 16.0) * (0.6 if P0.h < 20 else 1.0) * dt
+			if absf(d.x) > 0.3:
+				p.dir = 1 if d.x > 0 else -1
+			if d.length() <= sp:
+				p.x = p.tx; p.y = p.ty
+				if p.s == "to_bowl":
+					p.s = "eat"; p.t = 3.0; p.dir = 1
+				else:
+					p.s = ["sit", "sit", "idle"].pick_random(); p.t = 1 + randf() * 3
+			else:
+				var n = d.normalized()
+				p.x += n.x * sp; p.y += n.y * sp; p.walk += dt
+			continue
+		p.t -= dt
+		if p.t > 0:
+			continue
+		if p.s == "eat":
+			p.s = "sit"; p.t = 2.0; p.heart = 1.5
+			continue
+		var r = randf()
+		if Game.party != null and r < 0.55:
+			p.s = "dance"; p.t = 2 + randf() * 2
+		elif p.k == "cat" and r < 0.4:
+			p.s = "sleep"; p.t = 4 + randf() * 6
+		elif p.k == "dog" and r < 0.3:
+			p.s = "sleep"; p.t = 3 + randf() * 4
+		else:
+			p.tx = 6 + randf() * (120 if p.k == "cat" else 205)
+			p.ty = 112 + randf() * 30 if p.tx < 64 else 100 + randf() * 42
+			p.s = "walk"
+
+
+func go_bowl(k: String) -> void:
+	for p in pets:
+		if p.k == k:
+			var b = BOWL[k]
+			p.tx = b.x - (4 if k == "dog" else 2); p.ty = b.y + 2; p.s = "to_bowl"
+
+
+func pet_at(p: Vector2):
+	for q in pets:
+		if absf(q.x - p.x) < 7 and p.y > q.y - 12 and p.y < q.y + 3:
+			return q.k
+	return null
+
+
+func _bowls() -> void:
+	for k in ["dog", "cat"]:
+		var b = BOWL[k]
+		R(b.x, b.y, 6, 2, C("#ff4fd8") if k == "dog" else C("#4ff3ff"))
+		Rf(b.x, b.y, 6, T, Color(1, 1, 1, 0.4))
+	if Game.rd("feeder"):
+		var x = 26.0
+		var yy = 139.0
+		R(x - 3, yy - 6, 7, 5, C("#9aa6b8")); R(x - 2, yy - 5, 5, 2, C("#141824")); Rf(x - 1, yy - 4.67, 1, 1, C("#5dff9a")); Rf(x + 1, yy - 4.67, 1, 1, C("#5dff9a"))
+		R(x - 2, yy - 1, 2, 1, C("#333")); R(x + 1, yy - 1, 2, 1, C("#333")); R(x, yy - 8, 1, 2, C("#9aa6b8")); R(x, yy - 9, 1, 1, C("#4ff3ff"))
+
+
+func _pet(p: Dictionary) -> void:
+	var P0 = Game.s.pets[p.k]
+	var f = p.dir
+	var hop = roundf(absf(sin(tp * 8)) * 2) if p.s == "dance" else 0.0
+	var x = roundf(p.x)
+	var y = roundf(p.y) - hop
+	var Q = func(dx, dy, w, h, c): R(x + dx if f > 0 else x - dx - w + 1, y + dy, w, h, c)
+	var mv = p.s == "walk" or p.s == "to_bowl"
+	var st2 = mv and int(p.walk * 8) % 2 == 1
+	var a = 1 if mv and st2 else 2
+	var b2 = 1 if mv and not st2 else 2
+	var wag = int(tp * (10 if p.s == "dance" or P0.h > 60 else 4)) % 2
+	var hd = 3 if p.s == "eat" else 0
+	Rf(x - 5, p.y - T, 10, 1 + T, Color(0, 0, 0, 0.3))
+	if p.k == "dog":
+		var B = C("#b07a3a"); var D = C("#7a4a22"); var L = C("#ecd2a4")
+		if p.s == "sleep":
+			Q.call(-5, -3, 10, 3, B); Q.call(4, -4, 4, 3, B); Q.call(4, -5, 2, 2, D); Q.call(8, -1, 2, 1, L)
+		elif p.s == "sit" or p.s == "idle":
+			Q.call(-3, -4, 5, 4, B); Q.call(0, -7, 4, 5, B); Q.call(1, -5, 2, 3, L); Q.call(2, -10, 4, 4, B); Q.call(6, -8, 2, 2, L); Q.call(7, -8, 1, 1, C("#111")); Q.call(4, -9, 1, 1, C("#111")); Q.call(2, -11, 2, 2, D); Q.call(-5, -2 + wag, 2, 1, B); Q.call(2, -6, 4, 1, C("#ff4fd8"))
+		else:
+			Q.call(-4, -2, 1, a, D); Q.call(-2, -2, 1, b2, D); Q.call(2, -2, 1, b2, D); Q.call(4, -2, 1, a, D); Q.call(-5, -5, 10, 3, B); Q.call(-3, -3, 6, 1, L)
+			Q.call(4, -8 + hd, 4, 4, B); Q.call(8, -6 + hd, 2, 2, L); Q.call(9, -6 + hd, 1, 1, C("#111")); Q.call(6, -7 + hd, 1, 1, C("#111")); Q.call(4, -9 + hd, 2, 2, D); Q.call(4, -5, 1, 2, C("#ff4fd8")); Q.call(-7, -7 + wag, 2, 1, B)
+	else:
+		var Cc = C("#e0883a"); var S2 = C("#a8561e"); var W = C("#f4e6d0"); var E2 = C("#5dff9a")
+		if p.s == "sleep":
+			Q.call(-4, -3, 8, 3, Cc); Q.call(-2, -3, 1, 1, S2); Q.call(0, -3, 1, 1, S2); Q.call(2, -4, 3, 3, Cc); Q.call(2, -5, 1, 1, Cc); Q.call(4, -5, 1, 1, Cc); Q.call(-4, -1, 7, 1, S2)
+		elif p.s == "sit" or p.s == "idle":
+			Q.call(-2, -5, 4, 5, Cc); Q.call(0, -4, 2, 3, W); Q.call(-1, -8, 4, 3, Cc); Q.call(-1, -9, 1, 1, Cc); Q.call(2, -9, 1, 1, Cc); Q.call(1, -7, 1, 1, E2); Q.call(-4, -1, 3, 1, S2); Q.call(-5, -2 + wag, 1, 1, S2)
+		else:
+			Q.call(-3, -2, 1, a, Cc); Q.call(-1, -2, 1, b2, Cc); Q.call(2, -2, 1, b2, Cc); Q.call(3, -2, 1, a, Cc); Q.call(-4, -4, 8, 2, Cc); Q.call(3, -3, 1, 1, W)
+			Q.call(3, -7 + hd, 4, 3, Cc); Q.call(3, -8 + hd, 1, 1, Cc); Q.call(6, -8 + hd, 1, 1, Cc); Q.call(5, -6 + hd, 1, 1, E2); Q.call(-5, -7, 1, 3, Cc); Q.call(-6, -8 + wag, 1, 1, Cc)
+	if p.s == "sleep":
+		text(x + 2 * f, y - 7 - fmod(tp * 4, 6), "z", 5, Color(0.9, 0.95, 1, 0.8))
+	if P0.h < 25 and p.s != "to_bowl" and p.s != "eat" and int(tp * 2) % 2 == 0:
+		R(x - 3, y - 19, 8, 6, C("#e8f4ff")); R(x - 2, y - 16, 6, 2, C("#ff4fd8"))
+	if p.heart > 0:
+		text(x, y - 14 - (1.5 - p.heart) * 4, "♥", 7, C("#ff4f6a"))
+
+
+# ---------- robbery ----------
+func start_robbery() -> void:
+	robber = {"x": DOOR.x, "y": 96.0, "st": "in", "t": 0.0, "cop": null, "lift": false, "flash": 0.0}
+
+
+func _robber(dt: float) -> void:
+	if robber == null:
+		return
+	var r = robber
+	r.t += dt
+	if r.st == "in":
+		var d = Vector2(72 - r.x, 104 - r.y)
+		if d.length() <= 26 * dt:
+			r.st = "wait"
+			get_parent().get_parent().rob_event()
+		else:
+			var n = d.normalized()
+			r.x += n.x * 26 * dt; r.y += n.y * 26 * dt
+	elif r.st == "down" and r.t > 2.2 and r.cop == null:
+		r.cop = Vector2(250, 70)
+	elif r.st == "flee":
+		r.x += 60 * dt
+		if r.x > 250:
+			robber = null
+			return
+	if r.cop != null:
+		var c: Vector2 = r.cop
+		var d2 = Vector2(r.x, r.y - 14) - c
+		if not r.lift:
+			if d2.length() < 1.5:
+				r.lift = true
+			else:
+				r.cop = c + d2.normalized() * 40 * dt
+		else:
+			r.cop = c + Vector2(50, -14) * dt
+			r.x = r.cop.x; r.y = r.cop.y + 14
+			if r.cop.x > 262:
+				robber = null
+				return
+	if r.flash > 0:
+		r.flash -= dt
+
+
+func _draw_robber() -> void:
+	var r = robber
+	var x = roundf(r.x)
+	var y = roundf(r.y)
+	if r.st == "down" and not r.lift:
+		R(x - 8, y - 3, 12, 3, C("#1c1c24")); R(x + 4, y - 4, 4, 4, C("#141418"))
+	else:
+		person({"kind": "cyborg", "shirt": "#1c1c24", "skin": "#141418", "hair": "#141418", "moving": r.st == "in" or r.st == "flee", "walk": r.t, "face": 2}, x, y)
+		Rf(x - 1, y - 12, 1, 1, Color.WHITE)
+		if r.st != "flee":
+			R(x - 6, y - 9, 3, 1, C("#555"))
+	if r.cop != null:
+		var c: Vector2 = r.cop
+		R(c.x - 5, c.y, 10, 3, C("#2a3a6a")); R(c.x - 3, c.y + 1, 6, 1, C("#ff3a3a") if int(tp * 8) % 2 else C("#3a6aff"))
+		if r.lift:
+			R(c.x, c.y + 3, 1, 10, C("#9aa6b8"))
+	if r.flash > 0:
+		draw_line(Vector2(34, 87), Vector2(x, y - 8), Color(1, 0.95, 0.7, 0.9), T)
+		R(33, 85, 3, 3, C("#ffe24f"))

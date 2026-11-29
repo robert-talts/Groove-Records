@@ -1,118 +1,320 @@
 extends Pix
-## The canal street outside the shop: houses, the shop front, bike lane and canal.
+## The canal street: the robot park, houses, the shop front, the coffeeshop,
+## De Wallen, the Lucky 7, vending machines, rides, the houseboat, fishing,
+## romance characters, pedestrians and the bike lane.
 
 const SW := 1200.0
+const PX0 := -300.0
 const DOORX := 325.0
+const CASDOOR := 1010.0
 const HOUSE := ["#5a2a24", "#3a2a22", "#6a3a2a", "#2a3446", "#e8dcc0", "#7a4a3a", "#24343a", "#8a5a3a"]
+const BLOCKS := [[252, 346], [960, 1068]]
+const CHESS_X := [-262, -205, -150, -95]
+const VEND_SPR := ["#e0c060", "#ff4fd8", "#4ff3ff", "#5dff9a", "#ff4fd8", "#e0c060"]
+const LAMPS := [-250, -150, -40, 95, 236, 452, 580, 680, 860, 1150]
 
 var pl: Dictionary
-var cam_x = 0.0
+var cam_x := 0.0
 var houses: Array = []
 var bikes: Array = []
 var walkers: Array = []
-var bike_t = 0.0
-var walk_t = 0.0
+var bike_t := 0.0
+var walk_t := 0.0
+var crash_t := 8.0
+var park := {"bike": 292.0, "moto": 268.0}
+var fishing = null  # {st, t, bx}
+var fish_anim = null
+var floats: Array = []
+var coffee_x := 0.0
 
 
 func _ready() -> void:
 	var x = -4.0
 	var i = 0
 	while x < SW:
-		if x >= 252 and x < 346:
-			x = 346
+		var inb = false
+		for b in BLOCKS:
+			if x >= b[0] and x < b[1]:
+				x = b[1]
+				inb = true
+		if inb:
 			continue
 		var w = 30.0 + (i * 7) % 14
-		if x < 252 and x + w > 252:
-			w = 252 - x
-		if x < 252 and 252 - (x + w) > 0 and 252 - (x + w) < 20:
-			w = 252 - x
-		houses.append({"x": x, "w": w, "top": 10.0 + (i * 13) % 18, "c": HOUSE[(i * 5) % HOUSE.size()], "g": i % 3, "i": i})
+		for b in BLOCKS:
+			if x < b[0] and x + w > b[0]:
+				w = b[0] - x
+			if x < b[0] and b[0] - (x + w) > 0 and b[0] - (x + w) < 20:
+				w = b[0] - x
+		var h = {"x": x, "w": w, "top": 10.0 + (i * 13) % 18, "c": HOUSE[(i * 5) % HOUSE.size()], "g": i % 3, "i": i}
+		if x <= 720 and x + w > 720:
+			h.cs = true
+			coffee_x = x + w / 2.0
+		elif x >= 520 and x + w <= 700:
+			h.rld = true
+		houses.append(h)
 		x += w
 		i += 1
 
 
+# ---------- simulation ----------
 func sim(dt: float) -> void:
 	bike_t -= dt
 	if bike_t <= 0:
 		bike_t = 0.8 + randf() * 2.0
 		var d = 1.0 if randf() < 0.5 else -1.0
-		bikes.append({"x": -10.0 if d > 0 else SW + 10, "d": d, "v": 45.0 + randf() * 25.0, "c": ["#ff4fd8", "#4ff3ff", "#ffb24f", "#e8e4dc", "#c6ff4f"].pick_random(), "spr": randi_range(1, 4)})
+		bikes.append({"x": PX0 - 10 if d > 0 else SW + 10, "d": d, "v": 45.0 + randf() * 25.0, "c": ["#ff4fd8", "#4ff3ff", "#ffb24f", "#e8e4dc", "#c6ff4f"].pick_random(),
+			"spr": randi_range(1, 4), "skate": randf() < 0.35, "crash": false, "ct": 0.0})
+	if not Game.s.done.has("crash" + str(Game.s.m)):
+		crash_t -= dt
+		if crash_t <= 0:
+			crash_t = 4 + randf() * 12
+			var vis = bikes.filter(func(b): return not b.crash and absf(b.x - (cam_x + 128)) < 115)
+			if vis.size() > 0:
+				var b = vis.pick_random()
+				b.crash = true; b.rx = b.x; b.ry = 127.0; b.vx = b.d * 22; b.vy = -34.0
+				Game.s.done["crash" + str(Game.s.m)] = 1
 	for b in bikes:
-		b.x += b.d * b.v * dt
-	bikes = bikes.filter(func(b): return b.x > -14 and b.x < SW + 14)
+		if b.crash:
+			b.ct += dt
+			if b.ry < 121 or b.vy < 0:
+				b.rx += b.vx * dt; b.vy += 95 * dt; b.ry += b.vy * dt
+				if b.ry >= 121 and b.vy > 0:
+					b.ry = 121.0; b.vy = 0.0
+		else:
+			b.x += b.d * b.v * dt
+	bikes = bikes.filter(func(b): return b.x > PX0 - 14 and b.x < SW + 14 and not (b.crash and b.ct > 3.6))
 	walk_t -= dt
 	if walk_t <= 0:
 		walk_t = 1.2 + randf() * 2.4
 		var d2 = 1.0 if randf() < 0.5 else -1.0
-		walkers.append({"x": -8.0 if d2 > 0 else SW + 8, "y": 103.0 + randf() * 18.0, "d": d2, "v": 12.0 + randf() * 8.0, "spr": randi_range(1, 4), "walk": 0.0,
-			"kind": "alien" if randf() < 0.05 else ["human", "human", "human", "robot"].pick_random(), "shell": "#c8d0dc", "glow": "#ff4fd8"})
+		walkers.append({"x": PX0 - 8 if d2 > 0 else SW + 8, "y": 103.0 + randf() * 18.0, "d": d2, "v": 12.0 + randf() * 8.0, "spr": randi_range(1, 4), "walk": 0.0,
+			"kind": "alien" if randf() < 0.05 else ["human", "human", "human", "robot", "cyborg"].pick_random(), "shell": "#c8d0dc", "glow": "#ff4fd8", "skin": "#f1c27d", "shirt": "#3a5a7a"})
 	for w in walkers:
 		w.x += w.d * w.v * dt
 		w.walk += dt
-	walkers = walkers.filter(func(w): return w.x > -12 and w.x < SW + 12)
-
-
-func click(p: Vector2) -> Dictionary:
-	var wx = p.x + cam_x
-	if absf(wx - DOORX) < 12 and p.y >= 64 and p.y <= 106:
-		return {"to": Vector2(DOORX, 103), "act": "door"}
-	return {"to": Vector2(clampf(wx, 6, SW - 6), clampf(p.y, 102, 122)), "act": ""}
+	walkers = walkers.filter(func(w): return w.x > PX0 - 12 and w.x < SW + 12)
+	if fishing != null:
+		fishing.t -= dt
+		if fishing.st == "wait" and fishing.t <= 0:
+			fishing.st = "bite"; fishing.t = 1.3
+		elif fishing.st == "bite" and fishing.t <= 0:
+			fishing.st = "wait"; fishing.t = 3 + randf() * 5
+			Game.say("It got away...", false)
 
 
 func _process(dt: float) -> void:
 	tp += dt
+	for f in floats:
+		f.y -= 7 * dt; f.life -= dt
+	floats = floats.filter(func(f): return f.life > 0)
 	queue_redraw()
 
 
+# ---------- clicks ----------
+func spots() -> Array:
+	var a = [{"id": "door", "x": DOORX, "y0": 64, "y1": 106}, {"id": "cart", "x": 130.0, "y0": 84, "y1": 116}, {"id": "bench", "x": 420.0, "y0": 100, "y1": 122},
+		{"id": "board", "x": 505.0, "y0": 80, "y1": 112}, {"id": "coffee", "x": coffee_x, "y0": 70, "y1": 106}, {"id": "casino", "x": CASDOOR, "y0": 60, "y1": 106}]
+	for i in Game.VENDS.size():
+		a.append({"id": "vend" + str(i), "x": Game.VENDS[i][0] + 7.0, "y0": 78, "y1": 106})
+	for i in CHESS_X.size():
+		a.append({"id": "chess" + str(i), "x": CHESS_X[i] - 9.0, "y0": 96, "y1": 124})
+	for c in Game.dialogue.get("characters", []):
+		a.append({"id": "rom:" + c.id, "x": float(c.x), "y0": c.y - 18, "y1": c.y + 3})
+	return a
+
+
+func click(p: Vector2) -> Dictionary:
+	var wx = p.x + cam_x
+	if fishing != null:
+		if fishing.st == "bite":
+			return {"act": "catch"}
+		if p.y >= 133:
+			return {"act": "wait"}
+		fishing = null
+	if pl.drive:
+		var hx = Game.s.hbx
+		if absf(wx - hx) < 36 and p.y >= 120:
+			return {"act": "moor"}
+		return {"to": Vector2(clampf(wx + 21, PX0 + 61, SW - 19), 137), "act": ""}
+	if pl.ride != "":
+		if absf(wx - pl.pos.x) < 9 and p.y > pl.pos.y - 16:
+			return {"act": "dismount"}
+		for s in spots():
+			if absf(s.x - wx) < 10 and p.y >= s.y0 and p.y <= s.y1:
+				return {"to": Vector2(s.x, 129), "act": "ride_to", "spot": s.id}
+		return {"to": Vector2(clampf(wx, PX0 + 6, SW - 6), 129), "act": ""}
+	for k in ["bike", "moto"]:
+		if Game.up(k) > 0 and absf(wx - park[k]) < 9 and p.y >= 110 and p.y <= 126:
+			return {"to": Vector2(park[k], 121), "act": "mount", "v": k}
+	for s in spots():
+		if absf(s.x - wx) < (8 if s.id.begins_with("vend") else 12) and p.y >= s.y0 and p.y <= s.y1:
+			return {"to": Vector2(s.x, 114 if s.id.begins_with("chess") else 103), "act": "spot", "spot": s.id}
+	if Game.up("hboat") > 0 and absf(wx - Game.s.hbx) < 34 and p.y >= 125:
+		return {"to": Vector2(clampf(pl.pos.x, Game.s.hbx - 30, Game.s.hbx + 30), 122), "act": "hb"}
+	if p.y >= 133:
+		if Game.up("rod") == 0:
+			return {"act": "norod"}
+		return {"to": Vector2(clampf(wx, PX0 + 6, SW - 6), 133), "act": "fish"}
+	return {"to": Vector2(clampf(wx, PX0 + 6, SW - 6), clampf(p.y, 102, 122)), "act": ""}
+
+
+func start_fish() -> void:
+	fishing = {"st": "wait", "t": 2 + randf() * 5, "bx": clampf(pl.pos.x + (-8 if pl.face == 2 else 8), PX0 + 8, SW - 8)}
+	Game.say("You cast your line into the canal.", false)
+
+
+const FISH := [["an old boot", 0, 10, "#6a4424"], ["a canal herring", 8, 30, "#c8d0dc"], ["a neon eel", 20, 22, "#4ff3ff"], ["a mutant carp", 35, 18, "#ff8a3d"],
+	["a robo-pike", 60, 12, "#9aa6b8"], ["a lost VR headset", 40, 5, "#2a2a34"], ["a GOLDEN KOI", 250, 3, "#ffd24f"]]
+
+
+func catch_fish() -> void:
+	var tot = 0
+	for f in FISH:
+		tot += f[2]
+	var r = randf() * tot
+	var f = FISH[0]
+	for q in FISH:
+		r -= q[2]
+		if r <= 0:
+			f = q
+			break
+	var v = roundf(f[1] * Game.K())
+	Game.s.cash += v
+	Game.s.fish_n += 1
+	fish_anim = {"t0": tp, "x0": fishing.bx, "x1": pl.pos.x + (-3 if fishing.bx < pl.pos.x else 3), "y1": pl.pos.y - 10, "c": f[3], "v": v}
+	Game.say("You caught %s! Sold on the spot for %s." % [f[0], Game.money(v)] if v > 0 else "You caught %s. Nobody wants to buy it." % f[0], false)
+	fishing = {"st": "wait", "t": 3 + randf() * 5, "bx": fishing.bx}
+
+
+# ---------- drawing ----------
 func _draw() -> void:
-	var f: float = Game.s.mt / Game.MONTH
+	var f: float = 0.93 if Game.party != null else Game.s.mt / Game.MONTH
 	var night = f > 0.72
 	var dusk = f > 0.6
-	cam_x = clampf(roundf(pl.pos.x - 128), 0, SW - 256)
+	var focus = pl.pos.x - (21 if pl.drive else 0)
+	cam_x = clampf(roundf(focus - 128), PX0, SW - 256)
 	var sky = C("#78c8ff").lerp(C("#ff6eaa"), clampf((f - 0.55) * 4.0, 0, 1)).lerp(C("#14103c"), clampf((f - 0.8) * 5.0, 0, 1))
 	R(0, 0, 256, 100, sky)
 	if night:
 		for i in 14:
 			R((i * 37) % 256, (i * 11) % 22 + 2, 1, 1, Color.WHITE)
 	draw_set_transform(Vector2(-cam_x, 0))
+	_park(night)
 	for h in houses:
 		if h.x + h.w < cam_x - 20 or h.x > cam_x + 280:
 			continue
 		_house(h, night, dusk)
 	_shop_front(night)
-	# sidewalk, bike lane, canal
-	R(0, 100, SW, 24, C("#5c5c64"))
-	for x in range(0, int(SW), 12):
+	_casino_front(night)
+	R(PX0, 100, SW - PX0, 24, C("#5c5c64"))
+	for x in range(int(PX0), int(SW), 12):
 		R(x, 100, 1, 24, C("#4e4e56"))
-	R(0, 111, SW, 1, C("#4e4e56")); Rf(0, 100, SW, T, Color(1, 1, 1, 0.2))
-	R(0, 124, SW, 2, C("#8a8a92")); R(0, 126, SW, 7, C("#8a3a36"))
-	for x in range(0, int(SW), 10):
+	R(PX0, 111, SW - PX0, 1, C("#4e4e56")); Rf(PX0, 100, SW - PX0, T, Color(1, 1, 1, 0.2))
+	R(PX0, 100, 296, 24, C("#6a6a62"))
+	R(PX0, 124, SW - PX0, 2, C("#8a8a92")); R(PX0, 126, SW - PX0, 7, C("#8a3a36"))
+	for x in range(int(PX0), int(SW), 10):
 		R(x, 129, 5, T * 2, Color(1, 1, 1, 0.35))
-	R(0, 133, SW, 2, C("#4a4a52"))
-	R(0, 135, SW, 9, C("#0e1630") if night else C("#3a2a50") if dusk else C("#2a4a5a"))
-	for i in 40:
-		R(fmod(i * 31 + tp * 6.0, SW), 136 + (i * 5) % 8, 4, T, Color(1, 1, 1, 0.18))
-	# trees and lamps
+	R(PX0, 133, SW - PX0, 2, C("#4a4a52"))
+	R(PX0, 135, SW - PX0, 9, C("#0e1630") if night else C("#3a2a50") if dusk else C("#2a4a5a"))
+	for i in 60:
+		R(PX0 + fmod(i * 31 + tp * 6.0, SW - PX0), 136 + (i * 5) % 8, 4, T, Color(1, 1, 1, 0.18))
 	for x in [20, 200, 372, 560, 790, 905, 1110]:
 		R(x, 98, 2, 26, C("#3a2a20")); R(x - 8, 76, 18, 14, C("#2f5a3a")); R(x - 5, 72, 12, 6, C("#3a6a44"))
-	for x in [95, 236, 452, 580, 680, 860, 1150]:
+	for x in LAMPS:
 		R(x, 78, 1, 46, C("#2a2a32")); R(x - 2, 76, 5, 2, C("#2a2a32")); R(x - 1, 78, 3, 1, C("#ffe9a8") if night else C("#9a9aa2"))
-	# people, sorted by depth
+		if night:
+			glow(x, 80, 26, C("#ffe9a8"), 0.25)
+	# De Wallen sign, cart, bench, board
+	R(606, 78, 1, 22, C("#2a2a32")); R(596, 74, 22, 5, C("#2a4a9a")); text(607, 78.4, "DE WALLEN", 3, C("#e8f4ff"))
 	var items: Array = []
+	items.append([112, _cart])
+	items.append([118, _bench])
+	items.append([112, _board])
+	for i in Game.VENDS.size():
+		items.append([101, _vend.bind(i)])
+	for i in CHESS_X.size():
+		items.append([118, _chess_table.bind(i)])
+	for k in ["bike", "moto"]:
+		if Game.up(k) > 0 and pl.ride != k:
+			items.append([123, _vehicle.bind(k, park[k], 123.0, 1, false)])
+	items.append([104, _mob.bind(984.0, 104.0)])
+	for c in Game.dialogue.get("characters", []):
+		items.append([float(c.y), _rom_npc.bind(c)])
 	for w in walkers:
-		items.append([w.y, func(): person(w.merged({"moving": true, "face": 3 if w.d > 0 else 2}), w.x, w.y)])
-	if pl.walk_on and pl.scene == "out":
-		items.append([pl.pos.y, func(): shopkeeper(pl.pos.x, pl.pos.y, pl.face if pl.moving else 0, pl.moving, pl.walk)])
+		items.append([w.y, _walker.bind(w)])
+	var front = not pl.drive and pl.ride == "" and pl.pos.y >= 125
+	if pl.walk_on and pl.scene == "out" and not pl.drive and not front:
+		items.append([pl.pos.y, _player])
 	items.sort_custom(func(a, b): return a[0] < b[0])
 	for it in items:
 		it[1].call()
 	for b in bikes:
-		var x = roundf(b.x)
-		R(x - 4, 130, 3, 3, C("#1a1a1a")); R(x + 2, 130, 3, 3, C("#1a1a1a")); R(x - 3, 128, 7, 1, C("#555")); R(x - 1, 125, 3, 3, C(b.c))
-		person({"kind": "human", "spr": b.spr, "face": 3 if b.d > 0 else 2}, x, 127)
+		_lane(b)
+	if pl.walk_on and pl.scene == "out" and front:
+		_player()
+	if Game.up("hboat") > 0:
+		_houseboat(Game.s.hbx, night)
+	if fishing != null:
+		_fishing()
+	if fish_anim != null:
+		_fish_anim()
+	for fl in floats:
+		text(fl.x, fl.y, fl.t, 6, Color(0.5, 1.0, 0.4, clampf(fl.life, 0, 1)))
 	draw_set_transform(Vector2.ZERO)
 	if f > 0.6:
 		draw_rect(Rect2(0, 0, 256, 144), Color(0.04, 0.02, 0.16, minf(1, (f - 0.6) / 0.3) * 0.3))
+
+
+func _player() -> void:
+	if pl.ride != "":
+		var fdir = -1 if pl.face == 2 else 1
+		_vehicle(pl.ride, pl.pos.x, pl.pos.y, fdir, pl.moving)
+		shopkeeper(pl.pos.x, pl.pos.y - 5, 2 if fdir < 0 else 3, false, 0)
+		return
+	var row = pl.face if pl.moving else (2 if fishing != null and fishing.bx < pl.pos.x else (3 if fishing != null else 0))
+	shopkeeper(pl.pos.x, pl.pos.y, row, pl.moving, pl.walk)
+
+
+func _walker(w: Dictionary) -> void:
+	person(w.merged({"moving": true, "face": 3 if w.d > 0 else 2}), w.x, w.y)
+
+
+func _park(night: bool) -> void:
+	var x0 = PX0
+	var w = -4 - PX0
+	for i in 14:
+		var bh = 18.0 + ((i * 37) % 26)
+		R(x0 + i * 22, 62 - bh, 20, bh + 20, C("#161c34") if night else C("#7a8aa8"))
+	R(x0, 72, w, 28, C("#3a7a3a"))
+	for i in 60:
+		Rf(x0 + (i * 29) % int(w), 74 + (i * 13) % 24, T * 2, 1, C("#4a9a4a"))
+	for t in [[-292, 1.0], [-232, 1.2], [-176, 0.9], [-120, 1.15], [-60, 1.0], [-20, 0.8]]:
+		R(t[0], 66, 3, 32, C("#3a2a20"))
+		draw_set_transform(Vector2(t[0] + 1 - cam_x, 56), 0, Vector2(15 * t[1], 13 * t[1]))
+		draw_circle(Vector2.ZERO, 1.0, C("#1e4a2a") if night else C("#2f6a3a"))
+		draw_set_transform(Vector2(-cam_x, 0))
+	for i in 10:
+		R(x0 + 8 + i * 29, 94, 3, 2, [C("#ff4f6a"), C("#ffe24f"), C("#ff4fd8"), C("#ffffff")][i % 4])
+	R(x0, 97, w, 1, C("#1a1a1a"))
+	for x in range(int(x0), -4, 5):
+		R(x, 94, 1, 6, C("#1a1a1a"))
+	R(-34, 64, 2, 36, C("#2a2a2a")); R(-8, 64, 2, 36, C("#2a2a2a")); R(-38, 60, 34, 7, C("#1a3a1a")); text(-21, 65.2, "ROBOT PARK", 4, C("#ffd27a"))
+
+
+func _chess_table(i: int) -> void:
+	var x = float(CHESS_X[i])
+	var y = 110.0
+	var shells = ["#c8a040", "#e0c060", "#c86a6a", "#9a8ac8"]
+	var glows = ["#ff4f6a", "#c6ff4f", "#ffb24f", "#ff4fd8"]
+	R(x - 11, y + 5, 5, 1, C("#5a4028")); R(x + 7, y + 5, 5, 1, C("#5a4028"))
+	if i == 0:
+		person({"kind": "robot", "shell": "#7fa8c9", "glow": "#4ff3ff"}, x - 9, y + 9)
+	person({"kind": "robot", "shell": shells[i], "glow": glows[i]}, x + 9, y + 9)
+	R(x - 6, y, 12, 2, C("#7a5a3a")); R(x - 1, y + 2, 2, 6, C("#5a4028"))
+	for a in 6:
+		Rf(x - 5 + a * 1.67, y - T, 1.67, T * 2, C("#3a2a1a") if a % 2 else C("#e8dcc0"))
+	if i > 0 and fmod(tp * 0.8 + i, 3.0) < 0.5:
+		text(x - 10, y - 12, "?", 7, C("#ffe24f"))
 
 
 func _house(h: Dictionary, night: bool, dusk: bool) -> void:
@@ -136,6 +338,19 @@ func _house(h: Dictionary, night: bool, dusk: bool) -> void:
 			var lit = night and ((wx * 3 + wy + h.i) % 3) != 0
 			R(wx - 1, wy - 1, 8, 11, tr); R(wx, wy, 6, 9, C("#ffd27a") if lit else C("#c88aa0") if dusk else C("#7fa8c0"))
 			R(wx + 3, wy, 1, 9, tr); R(wx, wy + 4, 6, 1, tr)
+	if h.get("cs", false):
+		R(x + 2, 73, w - 4, 8, C("#0a1a0a")); text(x + w / 2, 79, "COFFEESHOP", 4, C("#c6ff9a"))
+		for k in range(0, int(w - 6), 4):
+			R(x + 3 + k, 82, 2, 3, C("#2f8a3a")); R(x + 5 + k, 82, 2, 3, C("#e0c040"))
+		R(x + 3, 86, w - 16, 13, Color(0.6, 1, 0.5, 0.55) if night else Color(0.47, 0.78, 0.43, 0.45))
+		glow(x + w / 2, 77, 14, C("#5dff9a"), 0.3)
+	elif h.get("rld", false):
+		var n = 2 if w >= 36 else 1
+		var ww = (w - 10) / 2 if n == 2 else w - 8
+		for k in n:
+			var wx2 = roundf(x + 3 + k * (ww + 3))
+			R(wx2 - 1, 84, ww + 2, 15, C("#2a0a10")); R(wx2, 85, ww, 13, C("#c8102e")); R(wx2, 85, 2, 13, C("#6a0814")); R(wx2 + ww - 2, 85, 2, 13, C("#6a0814"))
+			glow(wx2 + ww / 2, 91, 14, C("#ff2846"), 0.35)
 	R(x + w - 11, 85, 7, 15, C("#2a1a14")); R(x + w - 12, 84, 9, 1, tr)
 
 
@@ -147,12 +362,182 @@ func _shop_front(night: bool) -> void:
 		for c in 5:
 			var wx = x + 7 + c * 17
 			var wy = 17 + r * 13
-			R(wx, wy, 9, 9, C("#2a3446")); R(wx + 1, wy + 1, 7, 7, C("#ffd27a") if night else C("#5a7fa0"))
+			R(wx, wy, 9, 9, C("#2a3446")); R(wx + 1, wy + 1, 7, 7, C("#ffd27a") if night or Game.party != null else C("#5a7fa0"))
 	R(x + 6, 44, w - 12, 12, C("#05060c")); R(x + 6, 44, w - 12, T, C("#4ff3ff"))
 	text(x + w / 2, 53, String(Game.s.name).to_upper(), 8, C("#c8f8ff"))
 	for k in range(0, int(w - 8), 6):
 		R(x + 4 + k, 58, 3, 4, C("#ff4fd8")); R(x + 7 + k, 58, 3, 4, C("#e8f4ff"))
-	R(x + 6, 62, 52, 36, C("#0a0e1c")); R(x + 7, 63, 50, 34, Color(1, 0.78, 0.47, 0.28))
+	R(x + 6, 62, 52, 36, C("#0a0e1c")); R(x + 7, 63, 50, 34, Color(1, 0.31, 0.85, 0.35) if Game.party != null else Color(1, 0.78, 0.47, 0.28))
 	for i in 4:
 		disc(x + 14 + i * 12, 78, C(Game.GENRES[i].c), 4)
 	R(DOORX - 8, 64, 16, 36, C("#2a3446")); R(DOORX - 6, 66, 12, 33, Color(0.47, 0.86, 1, 0.25)); R(DOORX + 3, 81, 1, 4, C("#c8d0dc"))
+
+
+func _casino_front(night: bool) -> void:
+	var x = 960.0
+	var w = 108.0
+	var D = CASDOOR
+	R(x, 6, w, 94, C("#1a0c12")); R(x, 6, w, 1, C("#c8a040")); R(x, 99, w, 1, C("#c8a040"))
+	for r in 2:
+		for c in 6:
+			var wx = x + 6 + c * 17
+			var wy = 12 + r * 14
+			R(wx, wy, 10, 10, C("#2a1a10")); R(wx + 1, wy + 1, 8, 8, Color(0.78, 0.16, 0.24, 0.6) if (c + r) % 3 else C("#3a0a14"))
+	R(x + 12, 42, w - 24, 16, C("#05060c")); R(x + 12, 42, w - 24, T, C("#ff3a3a")); R(x + 12, 58 - T, w - 24, T, C("#ff3a3a"))
+	text(x + w / 2, 54, "LUCKY 7", 10, C("#ffd27a") if int(tp * 1.5) % 6 else C("#ff6a6a"))
+	glow(x + w / 2, 50, 30, C("#ff3a3a"), 0.3)
+	for k in range(0, int(w - 20), 6):
+		R(x + 10 + k, 62, 3, 4, C("#7a0a14")); R(x + 13 + k, 62, 3, 4, C("#c8a040"))
+	R(D - 9, 66, 18, 34, C("#2a1a10")); R(D - 8, 68, 16, 32, C("#5a0a14")); R(D, 68, T, 32, C("#2a0a0a")); R(D - 10, 65, 20, 1, C("#c8a040"))
+	for px in [D - 17, D + 15]:
+		R(px, 93, 2, 8, C("#c8a040"))
+
+
+func _mob(x: float, y: float) -> void:
+	person({"kind": "cyborg", "shirt": "#1c1c24", "skin": "#e0ac69", "hair": "#141414"}, x, y)
+	R(x - 3, y - 14, 6, 1, C("#141414")); R(x - 2, y - 16, 4, 2, C("#141414")); R(x - 2, y - 12, 4, 1, C("#000"))
+
+
+func _cart() -> void:
+	var x = 118.0
+	R(x, 100, 24, 12, C("#c8d0dc")); R(x + 2, 103, 20, 5, C("#ffb24f")); R(x + 2, 112, 2, 1, C("#222")); R(x + 20, 112, 2, 1, C("#222"))
+	R(x + 11, 84, 1, 16, C("#888"))
+	for k in 11:
+		R(x + 1 + k * 2, 82, 2, 3, C("#ff4fd8") if k % 2 else C("#e8f4ff"))
+	person({"kind": "human", "spr": 2}, x + 30, 108)
+
+
+func _bench() -> void:
+	R(402, 111, 30, 3, C("#c84a1a")); R(402, 106, 30, 3, C("#e86a2a")); R(403, 114, 1, 5, C("#222")); R(430, 114, 1, 5, C("#222"))
+
+
+func _board() -> void:
+	var x = 496.0
+	R(x + 2, 96, 1, 16, C("#2a2a32")); R(x + 16, 96, 1, 16, C("#2a2a32")); R(x, 82, 19, 14, C("#3a4458")); R(x + 1, 83, 17, 12, C("#e8dcc0"))
+	for q in [["#ff4fd8", 2, 84], ["#4ff3ff", 9, 85], ["#c6ff4f", 3, 90], ["#ffb24f", 11, 90]]:
+		R(x + q[1], q[2], 5, 4, C(q[0]))
+
+
+func _vend(i: int) -> void:
+	var x = float(Game.VENDS[i][0])
+	var c = C(VEND_SPR[i])
+	R(x, 81, 14, 20, C("#1c2232")); R(x + 1, 82, 12, 3, c); R(x + 2, 86, 7, 10, Color(0.6, 0.9, 1, 0.35))
+	for r in 3:
+		for k in 3:
+			R(x + 3 + k * 2, 87 + r * 3, 1, 2, [C("#4ff3ff"), C("#ff4f6a"), C("#c6ff4f")][r])
+	R(x + 10, 87, 2, 6, C("#141824")); R(x + 2, 97, 10, 2, C("#111"))
+	if Game.s.vends.has(str(i)):
+		R(x + 3, 78, 8, 3, C("#05060c")); R(x + 4, 79, 6, 1, C("#ff4fd8"))
+
+
+func _rom_npc(c: Dictionary) -> void:
+	var dx = cos(tp * 0.25 + c.x) * 6
+	var x = c.x + sin(tp * 0.25 + c.x) * 6
+	var o = c.look.duplicate()
+	o.moving = absf(dx) > 3
+	o.walk = tp
+	o.face = 3 if dx > 0 else 2
+	if o.kind == "robot":
+		o.shell = o.get("shell", "#e8e4dc")
+	person(o, x, c.y)
+	var r = Game.s.rom.get(c.id, {})
+	var a = float(r.get("a", 0))
+	if a >= 55:
+		text(x, c.y - 21, "♥", 7, C("#ff4fd8"))
+	elif fmod(tp * 0.8 + c.x, 4.0) < 0.6:
+		text(x, c.y - 21, "?", 7, C("#ffe24f"))
+
+
+func _lane(b: Dictionary) -> void:
+	var x = roundf(b.x)
+	if b.crash:
+		R(x - 5, 131, 4, 2, C("#1a1a1a")); R(x + 2, 130, 3, 3, C("#1a1a1a")); R(x - 3, 129, 6, 1, C("#444"))
+		if b.ct < 3.2:
+			person({"kind": "human", "spr": b.spr}, b.rx, b.ry)
+			if b.ry >= 121:
+				for i in 3:
+					text(b.rx + cos(tp * 5 + i * 2.1) * 4, b.ry - 18 + sin(tp * 5 + i * 2.1) * 1.5, "*", 5, C("#ffe24f"))
+		return
+	if b.skate:
+		R(x - 4, 131, 9, 1, C("#c83a3a")); R(x - 3, 132, 1, 1, C("#ddd")); R(x + 3, 132, 1, 1, C("#ddd"))
+		person({"kind": "human", "spr": b.spr, "face": 3 if b.d > 0 else 2}, x, 131)
+	else:
+		R(x - 4, 130, 3, 3, C("#1a1a1a")); R(x + 2, 130, 3, 3, C("#1a1a1a")); R(x - 3, 128, 7, 1, C("#555")); R(x - 1, 125, 3, 3, C(b.c))
+		person({"kind": "human", "spr": b.spr, "face": 3 if b.d > 0 else 2}, x, 127)
+
+
+func _vehicle(k: String, x: float, y: float, f: int, mv: bool) -> void:
+	x = roundf(x); y = roundf(y)
+	Rf(x - 8, y - T, 16, 1 + T, Color(0, 0, 0, 0.35))
+	for dx in [-5, 5]:
+		draw_arc(Vector2(x + dx * f, y - 3), 2.6, 0, TAU, 12, C("#111"), 1.0)
+	if k == "bike":
+		var c = C("#c83a3a")
+		draw_line(Vector2(x - 5 * f, y - 3), Vector2(x - f, y - 8), c, 0.7)
+		draw_line(Vector2(x - f, y - 8), Vector2(x + 4 * f, y - 8), c, 0.7)
+		draw_line(Vector2(x + 4 * f, y - 8), Vector2(x + 5 * f, y - 3), c, 0.7)
+		draw_line(Vector2(x - f, y - 8), Vector2(x, y - 3), c, 0.7)
+		R(x - 3 * f - (2 if f < 0 else 0), y - 9, 3, 1, C("#111"))
+	else:
+		R(x - 5, y - 9, 11, 4, C("#22222e")); R(x - 1, y - 11, 5, 3, C("#ff4fd8")); R(x - 6, y - 10, 5, 1, C("#111"))
+		Rf(x - 6, y - 2, 12, T, Color(0.31, 0.95, 1, 0.9))
+		if mv:
+			for i in 3:
+				var t = fmod(tp * 3 + i / 3.0, 1.0)
+				draw_circle(Vector2(x - f * (9 + t * 8), y - 5 - t * 2), 1 + t * 2, Color(0.8, 0.8, 0.85, 0.4 * (1 - t)))
+
+
+func _houseboat(x: float, night: bool) -> void:
+	x = roundf(x)
+	R(x - 34, 137, 64, 7, C("#1c2a4a")); R(x + 30, 137, 3, 5, C("#1c2a4a")); R(x - 34, 137, 69, 1, C("#ff4fd8"))
+	R(x - 30, 127, 38, 10, C("#2a3446")); R(x - 32, 126, 42, 1, C("#9aa6b8"))
+	for k in 4:
+		R(x - 27 + k * 8, 130, 5, 4, C("#ffd27a") if night else C("#7fa8c0"))
+	R(x + 3, 129, 4, 8, C("#ff4fd8"))
+	text(x - 12, 142, "GROOVE II", 3, C("#ffd1f4"))
+	R(x + 9, 136, 24, 1, C("#5a4028")); R(x + 27, 131, 1, 6, C("#9aa6b8"))
+	if pl.drive:
+		shopkeeper(pl.pos.x, 137, 3, false, 0)
+	R(x + 8, 133, 26, 4, C("#1c2a4a")); Rf(x + 8, 133, 26, T * 3, C("#9aa6b8"))
+	var a = tp * 4 if pl.drive and pl.moving else 0.0
+	draw_arc(Vector2(x + 27, 129), 2.8, 0, TAU, 12, C("#c8a040"), 0.6)
+	for k in 6:
+		var q = a + k * PI / 3
+		draw_line(Vector2(x + 27, 129), Vector2(x + 27 + cos(q) * 3.4, 129 + sin(q) * 3.4), C("#c8a040"), 0.5)
+	if night:
+		glow(x - 12, 132, 22, C("#ffd27a"), 0.3)
+
+
+func _fishing() -> void:
+	var f = fishing
+	var dir = -1 if f.bx < pl.pos.x else 1
+	var hx = pl.pos.x + dir * 5
+	var hy = pl.pos.y - 12
+	var by = 140.0 + (roundf(absf(sin(tp * 20))) if f.st == "bite" else 0.0)
+	draw_line(Vector2(pl.pos.x + dir * 2, pl.pos.y - 6), Vector2(hx, hy), C("#7a4a22"), 0.6)
+	draw_line(Vector2(hx, hy), Vector2(f.bx, by), Color(0.9, 0.9, 0.94, 0.75), T)
+	if f.st == "bite":
+		draw_circle(Vector2(f.bx + cos(tp * 5) * 3, 141.5), 1.6, Color(0.04, 0.08, 0.12, 0.55))
+		text(f.bx, by - 4, "!", 8, C("#ffe24f"))
+	R(f.bx - 1, by - 1, 2, 1, C("#ff3a3a")); R(f.bx - 1, by, 2, 1, C("#ffffff"))
+
+
+func _fish_anim() -> void:
+	var a = fish_anim
+	var t = (tp - a.t0) / 1.1
+	if t >= 1:
+		floats.append({"x": a.x1, "y": a.y1 - 2, "t": ("+" + str(int(a.v))) if a.v > 0 else "0", "life": 1.6})
+		fish_anim = null
+		return
+	if t < 0.35:
+		for i in 8:
+			var q = t / 0.35
+			var ang = -PI * (i + 0.5) / 8
+			Rf(a.x0 + cos(ang) * q * 7, 140 + sin(ang) * q * 8 + q * q * 6, T * 2, T * 2, Color(0.8, 0.92, 1, 1 - q))
+	var x = a.x0 + (a.x1 - a.x0) * t
+	var y = 140 + (a.y1 - 140) * t - sin(PI * t) * 12
+	var d = 1 if a.x1 > a.x0 else -1
+	var c = C(a.c)
+	draw_colored_polygon(PackedVector2Array([Vector2(x - d * 2.4, y), Vector2(x - d * 4, y - 1.6), Vector2(x - d * 4, y + 1.6)]), c)
+	draw_circle(Vector2(x, y), 1.7, c)
+	Rf(x + d * 1.2, y - 0.6, T, T, Color.BLACK)

@@ -1,9 +1,11 @@
 extends Node
-## Groove Tycoon game state: data tables, economy, months and saving.
+## Groove Tycoon game state: data tables, economy, months, events and saving.
 ## Autoloaded as "Game".
 
 signal changed
 signal toast(msg: String)
+signal ask(e: Dictionary)  # {t, x, o: [[label, Callable(returns String)]]}
+signal robbery
 
 const MONTH := 60.0
 const END_M := 240
@@ -33,16 +35,56 @@ const UPGRADES := [
 	{"id": "bins", "n": "Extra crates", "d": "+2 crate slots for more genres. Rent goes up a bit.", "c": 600, "v": 0, "max": 3},
 	{"id": "posters", "n": "Holo posters", "d": "Glowing gig posters that loop little animations.", "c": 300, "v": 4},
 	{"id": "stereo", "n": "Bass resonators", "d": "Wall-mounted speakers that make the floor hum.", "c": 500, "v": 5},
-	{"id": "lava", "n": "Gravity lounge", "d": "Five floating chairs. Shoppers sit down and chill.", "c": 600, "v": 6},
+	{"id": "lava", "n": "Gravity lounge", "d": "Five floating chairs and a wall TV. Shoppers sit down, light up and chill.", "c": 600, "v": 6},
 	{"id": "fish", "n": "Neon aquarium", "d": "A wall tank of glowing fish. Very calming.", "c": 800, "v": 4},
 	{"id": "neon", "n": "Holo sign", "d": "A spinning holographic record in the window.", "c": 900, "v": 7},
 	{"id": "booth", "n": "Neural listening pod", "d": "Preview albums straight into your brain: +7% buy chance.", "c": 1200, "v": 8},
+	{"id": "decor", "n": "Interior designer", "d": "Unlocks the Decor picker at the top of this tab.", "c": 600, "v": 2},
+	{"id": "gun", "n": "Pistol", "d": "Kept under the counter, just in case. You will know when you need it.", "c": 800, "v": 0},
+	{"id": "rod", "n": "Fishing rod", "d": "Fish the canal in Walk mode. Your catch is sold on the spot.", "c": 120, "v": 0},
+	{"id": "bike", "n": "Bicycle", "d": "A classic Dutch bike. Ride the canal in Walk mode.", "c": 250, "v": 0},
+	{"id": "moto", "n": "Motorcycle", "d": "A neon street bike with a growl.", "c": 2500, "v": 2},
+	{"id": "hboat", "n": "Houseboat", "d": "Moored outside. Go aboard and live in it, or steer it along the canal.", "c": 9000, "v": 3},
 ]
 
 const STAFF := [
 	{"id": "clerk", "n": "Clerk bot", "d": "Covers the register and speeds up checkout.", "w": 220, "max": 3},
 	{"id": "buyer", "n": "Buyer AI", "d": "Auto-orders a crate whenever a bin drops below 20.", "w": 260, "max": 1},
-	{"id": "dj", "n": "DJ Fox", "d": "Fox-head DJ behind his own decks. +8 vibe.", "w": 180, "max": 1},
+	{"id": "guard", "n": "Security mech", "d": "Handles trouble at the counter.", "w": 200, "max": 1},
+	{"id": "dj", "n": "DJ Fox", "d": "Fox-head DJ behind his own decks. +8 vibe, and shoppers dance.", "w": 180, "max": 1},
+]
+
+const RESEARCH := [
+	{"id": "inv", "n": "Inventory AI", "d": "Crates cost 10% less.", "c": 800, "mo": 2},
+	{"id": "feeder", "n": "Pet Auto-Feeder", "d": "A little robot keeps Biscuit and Pixel fed, for free.", "c": 900, "mo": 2},
+	{"id": "mood", "n": "Mood Lighting", "d": "+5 vibe.", "c": 500, "mo": 1},
+	{"id": "sonic", "n": "Sonic Branding", "d": "A signature shop sound. +8 vibe.", "c": 1500, "mo": 2, "req": "mood"},
+	{"id": "express", "n": "Express Checkout", "d": "Checkout is 25% faster.", "c": 900, "mo": 2},
+	{"id": "drones", "n": "Drone Fleet", "d": "Drones restock low crates on their own.", "c": 2500, "mo": 3, "req": "inv"},
+	{"id": "smart", "n": "Smart Pricing", "d": "Premium pricing barely scares anyone off.", "c": 1600, "mo": 2},
+	{"id": "fos", "n": "Franchise OS", "d": "Branches earn 15% more.", "c": 3000, "mo": 3, "req": "smart"},
+]
+
+const PERKS := [
+	{"id": "dig", "n": "Crate Digger", "d": "+8% buy chance."}, {"id": "haggle", "n": "Haggler", "d": "Crates cost 15% less."},
+	{"id": "hands", "n": "Overclocked", "d": "Checkout is 30% faster."}, {"id": "talk", "n": "Smooth Talker", "d": "+50% reputation from every sale."},
+	{"id": "window", "n": "Window Dresser", "d": "+6 vibe."}, {"id": "union", "n": "Bot Whisperer", "d": "Wages cost 20% less."},
+	{"id": "patient", "n": "Mixtape Line", "d": "Customers wait 50% longer in line."}, {"id": "lease", "n": "Rent Control", "d": "Rent is 20% lower."},
+	{"id": "franchise", "n": "Franchise Protocol", "d": "Branches earn 20% more."}, {"id": "fame", "n": "Net Celebrity", "d": "15% more shoppers."},
+]
+
+const CITIES := [
+	{"id": "det", "n": "Neo Detroit", "g": ["soul", "metal", "hiphop"], "c": 7000}, {"id": "mars", "n": "Mars Colony One", "g": ["country", "rock"], "c": 6000},
+	{"id": "luna", "n": "Lunar City", "g": ["reggae", "jazz", "synth"], "c": 8000}, {"id": "mia", "n": "Neo Miami", "g": ["disco", "rock", "newwave"], "c": 8000},
+	{"id": "tok", "n": "Neo Tokyo", "g": ["newwave", "disco", "synth"], "c": 11000}, {"id": "kep", "n": "Kepler Station", "g": ["synth", "jazz", "newwave", "country"], "c": 15000},
+]
+
+const DECOR := [
+	{"id": "era", "n": "Follow the era"}, {"id": "wood", "n": "Retro Wood", "w": "#3a2414", "f": ["#4a2e18", "#3e2614"], "neon": "#ffb24f"},
+	{"id": "jungle", "n": "Jungle", "w": "#0e2a1a", "f": ["#16301e", "#122818"], "neon": "#5dff9a"},
+	{"id": "gold", "n": "Gold Lounge", "w": "#1a1408", "f": ["#2a2010", "#221a0c"], "neon": "#ffd27a"},
+	{"id": "ice", "n": "Ice Palace", "w": "#1a2a3a", "f": ["#2a3a4a", "#22303e"], "neon": "#e8f4ff"},
+	{"id": "synth", "n": "Pink Synth", "w": "#2a1038", "f": ["#2a1838", "#22122e"], "neon": "#ff4fd8"},
 ]
 
 const PRICES := [
@@ -51,14 +93,24 @@ const PRICES := [
 	{"n": "Premium", "mult": 1.2, "buy": 0.82, "vis": 0.9},
 ]
 
+const VENDS := [[62, "Corner by the hotel", 45], [214, "Outside the Mart", 55], [352, "Next to your shop", 65], [470, "By the bench", 50], [880, "Coffeeshop corner", 80], [1120, "Outside the Lucky 7", 95]]
 const MON := ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+const RANKS := [[0, "Garage Hopeful"], [3, "Underground Upstart"], [7, "Scene Staple"], [12, "Cult Favourite"],
+	[18, "Regional Sensation"], [25, "National Headliner"], [33, "Galactic Superstar"], [42, "Hall of Famer"]]
 
 var s: Dictionary = {}
-var _color_cache = {}
+var dialogue: Dictionary = {}
+var party = null  # {kind, t, dur, g, rev, sold, guests, alb}
+var high := 0.0
+var volt := 0.0
+var _color_cache := {}
 
 
 func _ready() -> void:
 	s = fresh()
+	var f = FileAccess.open("res://data/dialogue.json", FileAccess.READ)
+	if f:
+		dialogue = JSON.parse_string(f.get_as_text())
 
 
 # ---------- helpers ----------
@@ -100,6 +152,10 @@ func year() -> float:
 	return 2070.0 + (s.m + s.mt / MONTH) / 12.0
 
 
+func K() -> float:
+	return cpi(year())
+
+
 func lerpk(k: Array, y: float) -> float:
 	if y <= k[0][0]:
 		return k[0][1]
@@ -114,7 +170,7 @@ func lerpk(k: Array, y: float) -> float:
 func pop(g: Dictionary, y: float) -> float:
 	if g.has("from") and y < g.from:
 		return 0.0
-	return lerpk(g.k, y)
+	return lerpk(g.k, y) * fx("g_" + g.id)
 
 
 func hot(y: float) -> Array:
@@ -139,6 +195,37 @@ func staff(id: String) -> int:
 	return int(s.staff.get(id, 0))
 
 
+func rd(id: String) -> bool:
+	return s.res.done.has(id)
+
+
+func perk(id: String) -> bool:
+	return s.perks.has(id)
+
+
+func fx(k: String) -> float:
+	var v = 1.0
+	for f in s.fx:
+		if f.k == k and f.until > s.m:
+			v *= f.v
+	return v
+
+
+func pet_vibe() -> int:
+	var v = 0
+	for k in s.pets:
+		var h = s.pets[k].h
+		v += 3 if h >= 60 else (-3 if h < 20 else 0)
+	return v
+
+
+func rom_vibe() -> int:
+	var v = 0
+	for k in s.rom:
+		v += 4 if s.rom[k].get("partner", false) else (2 if s.rom[k].get("dating", false) else 0)
+	return v
+
+
 func vibe() -> int:
 	var v = 0
 	for u in UPGRADES:
@@ -146,46 +233,91 @@ func vibe() -> int:
 			v += int(u.v)
 	if staff("dj") > 0:
 		v += 8
-	return v
+	if perk("window"):
+		v += 6
+	if rd("mood"):
+		v += 5
+	if rd("sonic"):
+		v += 8
+	return v + pet_vibe() + rom_vibe()
+
+
+func branches() -> int:
+	var n = 0
+	for k in s.br:
+		n += int(s.br[k])
+	return n
 
 
 func visits() -> float:
-	return (24.0 + s.rep * 0.5 + vibe() * 1.2) * PRICES[s.price].vis
+	return (24.0 + s.rep * 0.5 + vibe() * 1.2 + branches() * 4) * PRICES[s.price].vis * fx("visits") * (1.15 if perk("fame") else 1.0)
 
 
 func crate_cost() -> float:
-	return 50.0 * lp(year()) * 0.45
+	return 50.0 * lp(year()) * 0.45 * fx("cost") * (0.85 if perk("haggle") else 1.0) * (0.9 if rd("inv") else 1.0)
 
 
 func serve_dur() -> float:
-	return 2.6 / (1.0 + staff("clerk") * 0.9)
+	return 2.6 / (1.0 + staff("clerk") * 0.9) * (0.7 if perk("hands") else 1.0) * (0.75 if rd("express") else 1.0)
+
+
+func buy_mult() -> float:
+	var pb = PRICES[s.price].buy
+	if s.price == 2 and rd("smart"):
+		pb = 0.95
+	return pb * (1.07 if up("booth") > 0 else 1.0) * (1.08 if perk("dig") else 1.0)
 
 
 func up_cost(u: Dictionary) -> float:
-	return u.c * cpi(year()) * (1.0 + up(u.id) * 0.5 if u.id == "bins" else 1.0)
+	return u.c * K() * ((1.0 + up(u.id) * 0.5) if u.id == "bins" else 1.0)
 
 
 func rank() -> String:
-	var r = [[0, "Garage Hopeful"], [3, "Underground Upstart"], [7, "Scene Staple"], [12, "Cult Favourite"],
-		[18, "Regional Sensation"], [25, "National Headliner"], [33, "Galactic Superstar"], [42, "Hall of Famer"]]
-	var out = r[0][1]
-	for x in r:
+	var out = RANKS[0][1]
+	for x in RANKS:
 		if s.goals_done >= x[0]:
 			out = x[1]
 	return out
 
 
+func fit(c: Dictionary, y: float) -> float:
+	var t = 0.0
+	for gid in c.g:
+		t += pop(genre(gid), y)
+	return 0.55 + t / c.g.size()
+
+
+func br_est(c: Dictionary, lv: int, y: float) -> float:
+	return lv * (650 * cpi(y) * (0.5 + s.rep / 100.0) * fit(c, y) * (1.2 if perk("franchise") else 1.0) * (1.25 if s.mgr.has(c.id) else 1.0) * (1.15 if rd("fos") else 1.0)) - lv * 260 * cpi(y)
+
+
+func vend_price(i: int) -> float:
+	return roundf(VENDS[i][2] * 20 * K() / 10.0) * 10.0
+
+
+func vend_income() -> float:
+	var t = 0.0
+	for i in VENDS.size():
+		if s.vends.has(str(i)):
+			t += VENDS[i][2]
+	return t * K()
+
+
 # ---------- state ----------
 func new_mon() -> Dictionary:
-	return {"rev": 0.0, "sold": 0, "miss": 0, "angry": 0}
+	return {"rev": 0.0, "sold": 0, "miss": 0, "angry": 0, "snack": 0.0}
 
 
 func fresh(name := "Groove Records") -> Dictionary:
 	return {
-		"v": 1, "name": name, "m": 0, "mt": 0.0, "cash": 2500.0, "rep": 25.0, "price": 1,
+		"v": 2, "name": name, "m": 0, "mt": 0.0, "cash": 2500.0, "rep": 25.0, "price": 1,
 		"slots": ["rock", "soul", null, null], "stock": {"rock": 150, "soul": 150},
-		"up": {}, "staff": {"clerk": 0, "buyer": 0, "dj": 0}, "mon": new_mon(), "last": {},
+		"up": {}, "staff": {"clerk": 0, "buyer": 0, "guard": 0, "dj": 0}, "mon": new_mon(), "last": {},
 		"log": [], "debt": 0, "total_sold": 0, "goals_done": 0, "over": false,
+		"pets": {"dog": {"h": 80.0, "n": "Biscuit"}, "cat": {"h": 80.0, "n": "Pixel"}},
+		"res": {"done": [], "cur": "", "left": 0}, "perks": [], "goals": [], "yr": {"sold": 0, "rev": 0.0, "streak": 0, "best": 0},
+		"br": {}, "mgr": {}, "br_last": {}, "fx": [], "done": {}, "flags": {}, "decor": "era",
+		"joints": 0, "cigs": 0, "loan": 0.0, "vends": {}, "rom": {}, "hbx": 300.0, "fish_n": 0, "dj_name": "DJ Fox",
 	}
 
 
@@ -195,6 +327,10 @@ func say(msg: String, log_it := true) -> void:
 		s.log.push_front(date_str(s.m) + ": " + msg)
 		if s.log.size() > 12:
 			s.log.resize(12)
+
+
+func event(t: String, x: String, o: Array) -> void:
+	ask.emit({"t": t, "x": x, "o": o})
 
 
 # ---------- actions ----------
@@ -232,6 +368,7 @@ func buy_upgrade(id: String) -> void:
 		s.slots.append(null)
 		s.slots.append(null)
 	say(u.n + " installed.")
+	check_goals()
 	changed.emit()
 
 
@@ -253,11 +390,106 @@ func set_price(i: int) -> void:
 	changed.emit()
 
 
+func start_research(id: String) -> void:
+	for r in RESEARCH:
+		if r.id == id and s.res.cur == "" and not rd(id) and s.cash >= r.c * K() and (not r.has("req") or rd(r.req)):
+			s.cash -= r.c * K()
+			s.res.cur = id
+			s.res.left = r.mo
+			say("Research started: %s. Ready in %d month(s)." % [r.n, r.mo])
+	changed.emit()
+
+
+func open_branch(id: String) -> void:
+	for c in CITIES:
+		if c.id != id:
+			continue
+		var lv = int(s.br.get(id, 0))
+		var cost = c.c * K() * (0.8 * lv if lv > 0 else 1.0)
+		var need = mini(80, 40 + s.br.size() * 5)
+		if s.cash >= cost and lv < 3 and (lv > 0 or s.rep >= need):
+			s.cash -= cost
+			s.br[id] = lv + 1
+			say(("%s branch expanded." if lv else "Your %s branch is open!") % c.n)
+			check_goals()
+	changed.emit()
+
+
+func hire_mgr(id: String) -> void:
+	s.mgr[id] = 1
+	changed.emit()
+
+
+func feed(k: String) -> bool:
+	var p = s.pets[k]
+	var c = 6 * K()
+	if p.h > 90:
+		say("%s isn't hungry right now." % p.n, false)
+		return false
+	if s.cash < c:
+		say("Not enough cash for pet food.", false)
+		return false
+	s.cash -= c
+	p.h = 100.0
+	say("You fill %s's bowl." % p.n, false)
+	changed.emit()
+	return true
+
+
+func pat(k: String) -> void:
+	var p = s.pets[k]
+	var key = "pat" + k + str(s.m)
+	if not s.done.has(key):
+		s.done[key] = 1
+		s.rep = minf(100, s.rep + 1)
+		say("%s loves that. Customers think it's adorable. +1 rep." % p.n, false)
+	else:
+		say("%s %s." % [p.n, "wags happily" if k == "dog" else "purrs"], false)
+
+
+func throw_party(kind: String, gid := "") -> void:
+	var cost = (400 if kind == "store" else 700) * K()
+	if party != null:
+		return say("A party is already going!", false)
+	if s.done.has("p" + str(s.m)):
+		return say("One party a month. Your neighbours need sleep.", false)
+	if s.cash < cost:
+		return say("Not enough cash for that party.", false)
+	s.cash -= cost
+	s.done["p" + str(s.m)] = 1
+	party = {"kind": kind, "t": 28.0 if kind == "store" else 32.0, "g": gid, "rev": 0.0, "sold": 0, "guests": 0}
+	party.dur = party.t
+	if gid != "":
+		s.fx.append({"k": "g_" + gid, "v": 1.6, "until": s.m + 1})
+	say("Party night! The lights go down and the doors fly open." if kind == "store" else "Release party for the new %s album! The lights go down..." % genre(gid).n)
+	changed.emit()
+
+
 # ---------- months ----------
 func tick(dt: float) -> void:
 	if s.over:
 		return
+	for k in s.pets:
+		var p = s.pets[k]
+		p.h = maxf(0.0, p.h - dt * 100.0 / (MONTH * 1.5))
+		if rd("feeder") and p.h < 35:
+			p.h = 100.0
+	if party != null:
+		party.t -= dt
+		if party.t <= 0:
+			var rep = 5 if party.kind == "store" else 8
+			s.rep = minf(100, s.rep + rep)
+			say("The party wraps up: %d guests, %d records, %s. +%d rep." % [party.guests, party.sold, money(party.rev), rep])
+			party = null
+	if high > 0:
+		high = maxf(0, high - dt)
+	if volt > 0:
+		volt = maxf(0, volt - dt)
 	s.mt += dt
+	if s.mt >= MONTH / 2 and not s.done.has("r" + str(s.m)):
+		s.done["r" + str(s.m)] = 1
+		if not s.done.has("s" + str(s.m)) and randf() < 0.32:
+			random_event()
 	if s.mt >= MONTH:
 		s.mt -= MONTH
 		month_end()
@@ -267,40 +499,188 @@ func month_end() -> void:
 	var y = year()
 	var k = cpi(y)
 	var M: Dictionary = s.mon
-	var rent = (120.0 + up("bins") * 40.0) * k
+	var rent = (120.0 + up("bins") * 40.0) * k * (0.8 if perk("lease") else 1.0)
 	var wages = 0.0
 	for st in STAFF:
 		wages += staff(st.id) * st.w
-	wages *= k
-	s.cash -= rent + wages
+	wages = (wages + s.mgr.size() * 300) * k * (0.8 if perk("union") else 1.0)
+	var vinc = vend_income() * randf_range(0.8, 1.2)
+	var br_net = 0.0
+	for c in CITIES:
+		var lv = int(s.br.get(c.id, 0))
+		if lv == 0:
+			continue
+		var p = br_est(c, lv, y) * randf_range(0.85, 1.15)
+		if randf() < (0.02 if s.mgr.has(c.id) else 0.07):
+			var loss = absf(br_est(c, lv, y)) * 0.8 + 200 * k
+			p -= loss
+			say("Break-in at the %s branch cost %s." % [c.n, money(loss)])
+		s.br_last[c.id] = p
+		br_net += p
+	s.cash += vinc + br_net - rent - wages
 	s.rep += (minf(100.0, 15.0 + vibe() * 1.4) - s.rep) * 0.03
 	s.rep = clampf(s.rep, 0.0, 100.0)
-	var net: float = M.rev - rent - wages
-	s.last = {"label": date_str(s.m), "rev": M.rev, "sold": M.sold, "rent": rent, "wages": wages, "net": net, "miss": M.miss, "angry": M.angry}
-	if net > 0:
-		s.goals_done += 1 if int(s.m) % 3 == 2 else 0
-	say("%s: records %s, rent & wages %s, net %s" % [date_str(s.m), money(M.rev), money(rent + wages), money(net)])
+	var net = M.rev + M.snack + vinc + br_net - rent - wages
+	s.yr.streak = s.yr.streak + 1 if net > 0 else 0
+	s.yr.best = maxi(s.yr.best, s.yr.streak)
+	s.last = {"label": date_str(s.m), "rev": M.rev, "sold": M.sold, "rent": rent, "wages": wages, "net": net, "miss": M.miss, "angry": M.angry, "vend": vinc, "br": br_net}
+	say("%s: records %s, branches %s, vending %s, rent & wages %s" % [date_str(s.m), money(M.rev), money(br_net), money(vinc), money(rent + wages)])
+	if s.res.cur != "":
+		s.res.left -= 1
+		if s.res.left <= 0:
+			for r in RESEARCH:
+				if r.id == s.res.cur:
+					say("Research complete: %s! %s" % [r.n, r.d])
+			s.res.done.append(s.res.cur)
+			s.res.cur = ""
+	check_goals()
 	if s.cash < 0:
 		s.debt += 1
 		if s.debt >= 3:
-			s.over = true
-			say("Three months in the red. The bank changed the locks. Game over.")
-			changed.emit()
-			return
-		say("You're in the red. %d month(s) before the bank takes the keys." % (3 - s.debt))
+			don_rescue()
+		else:
+			say("You're in the red. %d month(s) before the bank takes the keys. Don Vinnie at the Lucky 7 is always \"happy to help\"." % (3 - s.debt))
 	else:
 		s.debt = 0
 	s.m += 1
 	s.mon = new_mon()
+	if s.m >= END_M:
+		s.over = true
+		say("It's January 2090. %s made it through two decades of future music!" % s.name)
+		save_game()
+		changed.emit()
+		return
+	month_start()
+	save_game()
+	changed.emit()
+
+
+func month_start() -> void:
 	var y2 = 2070.0 + s.m / 12.0
 	for g in GENRES:
 		if g.has("from") and g.from > y2 - 1.0 / 12.0 and g.from <= y2:
 			say("New genre: " + g.news)
-	if s.m >= END_M:
-		s.over = true
-		say("It's January 2090. You made it through two decades of future music!")
-	save_game()
-	changed.emit()
+	if s.m % 12 == 0:
+		new_year()
+	if s.m % 12 == 3:
+		s.done["s" + str(s.m)] = 1
+		var c = 150 * K()
+		event("King's Day", "The whole city turns orange, and every street along the canals becomes a flea market. Want to set up a record stall out front?", [
+			["Run a street stall (%s)" % money(c), func():
+				s.cash -= c
+				var g = roundf(randf_range(500, 1200) * K())
+				s.cash += g
+				s.rep += 4
+				return "You sold old stock from the canal bank all day. +%s, and half the city saw your shop." % money(g)],
+			["Stay inside", func():
+				s.fx.append({"k": "visits", "v": 1.1, "until": s.m + 1})
+				return "The orange crowds wander in anyway. A busy month."]])
+	if s.m % 12 == 9:
+		s.fx.append({"k": "visits", "v": 1.15, "until": s.m + 1})
+		say("Amsterdam Dance Event week! More shoppers this month.")
+	if not s.flags.has("robbed") and s.m >= 10 and (randf() < 0.22 or s.m >= 30):
+		s.flags.robbed = 1
+		robbery.emit()
+
+
+func new_year() -> void:
+	var done = s.goals.filter(func(g): return g.done).size()
+	if s.m > 0:
+		say("%d! Last year you finished %d of 3 goals." % [2070 + s.m / 12, done])
+	s.yr = {"sold": 0, "rev": 0.0, "streak": 0, "best": 0}
+	var v = visits() * 12
+	var g = hot(year())[0]
+	s.goals = [
+		{"t": "Sell %d records this year" % int(roundf(v * 2 / 50) * 50), "k": "sold", "n": roundf(v * 2 / 50) * 50, "done": false},
+		{"t": "Reach %d reputation" % mini(95, int(s.rep / 5) * 5 + 15), "k": "rep", "n": mini(95, int(s.rep / 5) * 5 + 15), "done": false},
+		{"t": "Finish 3 months in a row in profit", "k": "streak", "n": 3, "done": false},
+	]
+	var av = PERKS.filter(func(p): return not s.perks.has(p.id))
+	av.shuffle()
+	if av.size() > 0:
+		var o = []
+		for p in av.slice(0, 3):
+			o.append(["%s: %s" % [p.n, p.d], func():
+				s.perks.append(p.id)
+				return "Perk unlocked: %s." % p.n])
+		event("%d: pick a perk" % (2070 + s.m / 12), "A new year, a new trick up your sleeve. Perks last the rest of the game.", o)
+
+
+func goal_prog(g: Dictionary) -> float:
+	match g.k:
+		"sold": return s.yr.sold
+		"rep": return s.rep
+		"streak": return s.yr.best
+	return 0
+
+
+func check_goals() -> void:
+	for g in s.goals:
+		if not g.done and goal_prog(g) >= g.n:
+			g.done = true
+			s.goals_done += 1
+			var r = roundf(400 * K() * (1 + s.m / 80.0))
+			s.cash += r
+			s.rep = minf(100, s.rep + 3)
+			say("Goal complete: %s! +%s" % [g.t, money(r)])
+
+
+func random_event() -> void:
+	var k = K()
+	var ids = s.slots.filter(func(x): return x != null)
+	var pick_id = ids.pick_random() if ids.size() > 0 else "rock"
+	var evs = [
+		func(): event("Canal leak!", "Canal water is seeping into the basement, right over your %s stock." % genre(pick_id).n, [
+			["Call a repair bot (%s)" % money(400 * k), func(): s.cash -= 400 * k; return "Patched in seconds. Not a sleeve got wet."],
+			["Grab a mop", func():
+				var l = int(int(s.stock.get(pick_id, 0)) * 0.4)
+				s.stock[pick_id] = int(s.stock.get(pick_id, 0)) - l
+				return "You saved most of it, but %d records are soaked." % l]]),
+		func(): event("Estate sale haul", "A family is selling great-grandpa's huge record collection for %s." % money(350 * k), [
+			["Buy it all", func():
+				s.cash -= 350 * k
+				for id in ids: s.stock[id] = int(s.stock.get(id, 0)) + 40
+				return "Added 40 records to each of your crates."],
+			["Pass", func(): return "Somebody else got a great deal."]]),
+		func(): event("AI stream host", "The most popular AI host on the music feeds offers to plug your shop.", [
+			["Pay for the plug (%s)" % money(250 * k), func(): s.cash -= 250 * k; s.rep += 8; return "Your shop trended for a week. Rep up."],
+			["No thanks", func(): return "The AI moves on to a sneaker store."]]),
+		func(): event("MegaCorp auto-store", "A fully automated MegaCorp music store just opened down the block. No staff, no soul, very cheap.", [
+			["Throw a block party (%s)" % money(600 * k), func(): s.cash -= 600 * k; s.rep += 6; return "Humans, cyborgs and robots all showed up for you."],
+			["Ignore them", func(): s.fx.append({"k": "visits", "v": 0.85, "until": s.m + 3}); return "Foot traffic will be down for a few months."]]),
+		func(): event("Solar flare warning", "A solar flare is coming. It could fry your electronics.", [
+			["Install shielding (%s)" % money(300 * k), func(): s.cash -= 300 * k; return "Shielded. The flare passed without a flicker."],
+			["Risk it", func():
+				if randf() < 0.5:
+					s.cash -= 900 * k
+					return "The flare fried your register. Repairs: %s." % money(900 * k)
+				return "The flare missed you. Lucky."]]),
+		func(): event("Robot rights rally", "A robot rights march is passing your shop. The marchers would love a rest stop.", [
+			["Hand out free coolant (%s)" % money(200 * k), func(): s.cash -= 200 * k; s.rep += 5; return "The robots chanted your shop name for three blocks."],
+			["Keep the doors shut", func(): s.rep -= 2; return "A few marchers posted angry reviews."]]),
+		func(): event("In-store gig", "A local band wants to play a set in your shop on Saturday.", [
+			["Host the gig", func():
+				s.rep += 5
+				if randf() < 0.25:
+					s.cash -= 300 * k
+					return "Packed house! Also one shattered holo-panel (%s)." % money(300 * k)
+				return "Packed house and a great night."],
+			["Decline", func(): return "Maybe next time."]]),
+	]
+	evs.pick_random().call()
+
+
+func don_rescue() -> void:
+	var need = ceilf((-s.cash + 1500 * K()) / 100.0) * 100.0
+	event("A visit from Don Vinnie", "The bank is about to change your locks. A long black hover-car pulls up outside, and Don Vinnie steps out. \"I like your shop, kid. Let me help. %s, zero interest. For now.\"" % money(need), [
+		["Take the Don's money (%s)" % money(need), func():
+			s.cash += need
+			s.loan += need
+			s.debt = 0
+			return "You're back in the black. You owe Don Vinnie %s. Repay him at the Lucky 7." % money(s.loan)],
+		["Refuse, and let the bank take the shop", func():
+			s.over = true
+			return "\"Your funeral,\" says the Don. The bank changes the locks. Game over."]])
 
 
 # ---------- saving ----------
@@ -328,10 +708,14 @@ func load_game() -> bool:
 	d.m = int(d.m)
 	d.price = int(d.price)
 	s = d
+	party = null
 	changed.emit()
 	return true
 
 
 func new_game(name: String) -> void:
 	s = fresh(name if name.strip_edges() != "" else "Groove Records")
+	party = null
+	high = 0
+	new_year()
 	changed.emit()

@@ -11,7 +11,7 @@ An 8-bit record shop sim. Run a record shop in an old canal house in Amsterdam f
 ## Two versions
 
 - **Web version** (this folder: `index.html`, `game.js`, `style.css`, `dialogue.js`, `sprites.png`): the full game, playable in a browser and on GitHub Pages.
-- **Godot 4 version** (the `godot/` folder): a separate port for desktop and mobile apps. See `godot/README.md` for what's ported so far.
+- **Godot 4 version** (the `godot/` folder): a separate port with the same features, for desktop and mobile apps. See `godot/README.md`.
 
 ## Play
 

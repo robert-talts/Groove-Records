@@ -1,0 +1,80 @@
+extends Pix
+## Inside the Lucky 7: poker table, blackjack table, slot machines and the Don's booth.
+
+var pl: Dictionary
+
+
+func click(p: Vector2) -> Dictionary:
+	if p.x < 26 and p.y > 44 and p.y < 112:
+		return {"to": Vector2(10, 116), "act": "cexit"}
+	if p.x >= 124 and p.x <= 196 and p.y >= 96 and p.y <= 126:
+		return {"to": Vector2(160, 130), "act": "bj"}
+	if p.x >= 26 and p.x <= 104 and p.y >= 96 and p.y <= 128:
+		return {"to": Vector2(64, 134), "act": "poker"}
+	if p.x >= 196 and p.y >= 62 and p.y <= 108:
+		return {"to": Vector2(214, 112), "act": "boss"}
+	if p.x >= 106 and p.x <= 128 and p.y >= 74 and p.y <= 102:
+		return {"to": Vector2(117, 106), "act": "slots"}
+	return {"to": Vector2(clampf(p.x, 8, 248), clampf(p.y, 104, 142)), "act": ""}
+
+
+func _process(dt: float) -> void:
+	tp += dt
+	queue_redraw()
+
+
+func _mob(x: float, y: float, skin: String, white := false) -> void:
+	person({"kind": "cyborg", "shirt": "#e8e4dc" if white else "#1c1c24", "skin": skin, "hair": "#141414"}, x, y)
+	var hc = C("#e8e4dc") if white else C("#141414")
+	R(x - 3, y - 14, 6, 1, hc); R(x - 2, y - 16, 4, 2, hc); Rf(x - 2, y - 14 - T, 4, T, C("#111") if white else C("#8a1a1a"))
+
+
+func _draw() -> void:
+	R(0, 0, 256, 80, C("#2a0a12"))
+	for x in range(0, 256, 12):
+		for yy in range(4, 78, 12):
+			R(x + 5, yy, 2, 1, C("#4a1420")); R(x + 4, yy + 1, 4, 1, C("#4a1420"))
+	R(0, 80, 256, 20, C("#3a1e10"))
+	for x in range(0, 256, 16):
+		R(x + 1, 82, 14, 16, C("#4a2814"))
+	R(0, 80, 256, 1, C("#c8a040"))
+	for x in range(0, 256, 8):
+		for yy in range(100, 144, 8):
+			R(x, yy, 8, 8, C("#0e3a24") if ((x + yy) / 8) % 2 else C("#0a2e1c"))
+	text(64, 44, "POKER", 9, C("#c6ffd8"))
+	text(160, 44, "BLACKJACK", 9, C("#ffd27a"))
+	glow(64, 40, 26, C("#5dff9a"), 0.25)
+	glow(160, 40, 34, C("#ff3a3a"), 0.25)
+	for ch in [64, 160]:
+		R(ch, 0, 1, 6, C("#c8a040")); R(ch - 6, 6, 13, 2, C("#c8a040"))
+		for k in 5:
+			R(ch - 6 + k * 3, 8, 1, 2, C("#ffe9a8"))
+		glow(ch, 8, 30, C("#ffdc96"), 0.3)
+	R(2, 50, 22, 50, C("#1a0c06")); R(4, 52, 18, 48, C("#3a1e10")); R(6, 44, 14, 5, C("#05060c")); text(13, 48.5, "EXIT", 4, C("#ff4a4a"))
+	R(194, 60, 60, 40, C("#5a0a14")); R(194, 60, 60, 1, C("#c8a040"))
+	for sx in [108, 118]:
+		R(sx, 78, 9, 22, C("#c8a040")); R(sx + 1, 79, 7, 20, C("#7a1a1a")); R(sx + 2, 82, 5, 5, C("#111"))
+		for k in 3:
+			Rf(sx + 2 + k * 1.67, 83.5, 1.33, 2, [C("#ff4a4a"), C("#ffd27a"), C("#5dff9a"), C("#4ff3ff")][int(tp * (6 + k) + sx) % 4])
+		R(sx + 9, 82, 1, 6, C("#888")); R(sx + 9, 81, 1, 1, C("#ff3a3a"))
+	var items = []
+	items.append([118, func():
+		draw_set_transform(Vector2(64, 116), 0, Vector2(36, 11)); draw_circle(Vector2.ZERO, 1, C("#3a1e10")); draw_set_transform(Vector2(64, 115), 0, Vector2(33, 9)); draw_circle(Vector2.ZERO, 1, C("#0e6a3a")); draw_set_transform(Vector2.ZERO)
+		for k in 5:
+			R(56 + k * 3, 113, 2, 3, C("#f4f1e8"))])
+	items.append([121, func():
+		R(124, 108, 72, 3, C("#3a1e10")); R(126, 111, 68, 10, C("#0e6a3a")); R(124, 121, 72, 2, C("#3a1e10")); text(160, 119, "PAYS 3 TO 2", 3, C("#e0c060"))])
+	for m in [[38, 113, "#e0ac69"], [90, 113, "#f1c27d"], [52, 108, "#c68642"], [76, 108, "#ffdbac"]]:
+		items.append([m[1], _mob.bind(m[0], m[1], m[2])])
+	items.append([106, func(): person({"kind": "robot", "shell": "#c8a040", "glow": "#ff3a3a"}, 160, 106)])
+	items.append([101, func():
+		_mob(224, 98, "#f1c27d", true)
+		R(206, 96, 36, 5, C("#2a1a10")); R(206, 96, 36, 1, C("#c8a040"))])
+	items.append([116, _mob.bind(198, 116, "#5c3a1e")])
+	items.append([116, _mob.bind(250, 116, "#8d5524")])
+	if pl.walk_on:
+		items.append([pl.pos.y, func(): shopkeeper(pl.pos.x, pl.pos.y, pl.face if pl.moving else 0, pl.moving, pl.walk)])
+	items.sort_custom(func(a, b): return a[0] < b[0])
+	for it in items:
+		it[1].call()
+	draw_rect(Rect2(0, 0, 256, 144), Color(0.35, 0.15, 0.24, 0.1))
