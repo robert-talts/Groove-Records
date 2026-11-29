@@ -63,7 +63,7 @@ func sim(dt: float) -> void:
 		bike_t = 0.8 + randf() * 2.0
 		var d = 1.0 if randf() < 0.5 else -1.0
 		bikes.append({"x": PX0 - 10 if d > 0 else SW + 10, "d": d, "v": 45.0 + randf() * 25.0, "c": ["#ff4fd8", "#4ff3ff", "#ffb24f", "#e8e4dc", "#c6ff4f"].pick_random(),
-			"spr": randi_range(1, 4), "skate": randf() < 0.35, "crash": false, "ct": 0.0})
+			"spr": randi_range(1, 4), "skate": randf() < 0.2, "crash": false, "ct": 0.0})
 	if not Game.s.done.has("crash" + str(Game.s.m)):
 		crash_t -= dt
 		if crash_t <= 0:
@@ -102,8 +102,25 @@ func sim(dt: float) -> void:
 			Game.say("It got away...", false)
 
 
+var birds: Array = []
+var bird_t := 6.0
+
+
 func _process(dt: float) -> void:
 	tp += dt
+	bird_t -= dt
+	if bird_t <= 0:
+		bird_t = 10.0 + randf() * 18.0
+		var d = 1.0 if randf() < 0.5 else -1.0
+		var n = randi_range(3, 6)
+		var fl = []
+		for i in n:
+			fl.append(Vector2(-i * 5.0 * d + randf_range(-1, 1), (i % 2) * 3.0 + i * 1.2 + randf_range(-1, 1)))
+		birds.append({"x": -20.0 if d > 0 else 276.0, "y": 8.0 + randf() * 26.0, "d": d, "v": 20.0 + randf() * 12.0, "fl": fl, "ph": randf() * 6.0})
+	for b in birds:
+		b.x += b.d * b.v * dt
+		b.y += sin(tp * 0.8 + b.ph) * 2.0 * dt
+	birds = birds.filter(func(b): return b.x > -60 and b.x < 320)
 	for f in floats:
 		f.y -= 7 * dt; f.life -= dt
 	floats = floats.filter(func(f): return f.life > 0)
@@ -201,6 +218,7 @@ func _draw() -> void:
 		for i in 14:
 			R((i * 37) % 256, (i * 11) % 22 + 2, 1, 1, Color.WHITE)
 	_skyline(f, night)
+	_birds(night)
 	draw_set_transform(Vector2(-cam_x, 0))
 	set_meta("tx", Vector2(-cam_x, 0))
 	_park(night)
@@ -533,17 +551,24 @@ func _lane(b: Dictionary) -> void:
 		R(x - 4, 131, 9, 1, C("#c83a3a")); R(x - 3, 132, 1, 1, C("#ddd")); R(x + 3, 132, 1, 1, C("#ddd"))
 		person({"kind": "human", "spr": b.spr, "face": 3 if b.d > 0 else 2}, x, 131)
 	else:
-		R(x - 4, 130, 3, 3, C("#1a1a1a")); R(x + 2, 130, 3, 3, C("#1a1a1a")); R(x - 3, 128, 7, 1, C("#555")); R(x - 1, 125, 3, 3, C(b.c))
-		person({"kind": "human", "spr": b.spr, "face": 3 if b.d > 0 else 2}, x, 127)
+		var f = 1 if b.d > 0 else -1
+		_vehicle("bike", x, 132, f, true, b.c)
+		var bob = roundf(absf(sin(tp * 9 + b.x * 0.1)) * 0.6)
+		person({"kind": "human", "spr": b.spr, "face": 3 if f > 0 else 2}, x - f, 127 - bob)
+		R(x + 3 * f - (1 if f < 0 else 0), 120 - bob, 2, 1, C("#9aa6b8"))
 
 
-func _vehicle(k: String, x: float, y: float, f: int, mv: bool) -> void:
+func _vehicle(k: String, x: float, y: float, f: int, mv: bool, col := "") -> void:
 	x = roundf(x); y = roundf(y)
 	Rf(x - 8, y - T, 16, 1 + T, Color(0, 0, 0, 0.35))
 	for dx in [-5, 5]:
 		draw_arc(Vector2(x + dx * f, y - 3), 2.6, 0, TAU, 12, C("#111"), 1.0)
+		var a = tp * 10.0 * f if mv else 0.0
+		for sp in 2:
+			var q = a + sp * PI / 2
+			draw_line(Vector2(x + dx * f + cos(q) * 2.0, y - 3 + sin(q) * 2.0), Vector2(x + dx * f - cos(q) * 2.0, y - 3 - sin(q) * 2.0), C("#9aa6b8"), T)
 	if k == "bike":
-		var c = C("#c83a3a")
+		var c = C(col) if col != "" else C("#c83a3a")
 		draw_line(Vector2(x - 5 * f, y - 3), Vector2(x - f, y - 8), c, 0.7)
 		draw_line(Vector2(x - f, y - 8), Vector2(x + 4 * f, y - 8), c, 0.7)
 		draw_line(Vector2(x + 4 * f, y - 8), Vector2(x + 5 * f, y - 3), c, 0.7)
@@ -674,3 +699,19 @@ func ambient() -> Color:
 	var night = clampf((f - 0.6) / 0.35, 0, 1)
 	var c = Color(1, 1, 1).lerp(Color(0.62, 0.62, 0.84), night)
 	return c * (0.9 if rainy() else 1.0)
+
+
+
+func _birds(night: bool) -> void:
+	var c = C("#1a1a2a") if not night else C("#2a2a44")
+	for b in birds:
+		for i in b.fl.size():
+			var o: Vector2 = b.fl[i]
+			var x = roundf(b.x + o.x)
+			var y = roundf(b.y + o.y)
+			var up = int(tp * 7 + i * 1.7 + b.ph) % 2 == 0
+			R(x, y, 1, 1, c)
+			if up:
+				R(x - 2, y - 1, 2, 1, c); R(x + 1, y - 1, 2, 1, c)
+			else:
+				R(x - 2, y + 1, 2, 1, c); R(x + 1, y + 1, 2, 1, c); R(x - 1, y, 1, 1, c); R(x + 1, y, 1, 1, c)

@@ -40,12 +40,11 @@ void fragment() {
 	float ca = chroma * px.x * 1.3 * (0.3 + length(uv - 0.5) * 1.6);
 	vec3 col = vec3(texture(screen_texture, uv + vec2(ca, 0.0)).r, texture(screen_texture, uv).g, texture(screen_texture, uv - vec2(ca, 0.0)).b);
 	vec2 cp = floor(FRAGCOORD.xy / cell);
-	vec2 suv = (cp + 0.5) * cell * px;
 	vec3 b = vec3(0.0);
 	for (int i = 0; i < 12; i++) {
 		float a = float(i) * 0.5236;
 		vec2 o = vec2(cos(a), sin(a));
-		b += bright(suv + o * px * 5.0) + bright(suv + o * px * 12.0) * 0.7 + bright(suv + o * px * 24.0) * 0.4;
+		b += bright(uv + o * px * 5.0) + bright(uv + o * px * 12.0) * 0.7 + bright(uv + o * px * 24.0) * 0.4;
 	}
 	col += b / 25.0 * bloom;
 	if (pal_on) {

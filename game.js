@@ -4,7 +4,7 @@ const $=s=>document.querySelector(s);
 const cv=$('#scr'),cx=cv.getContext('2d'),SC=3;cx.setTransform(SC,0,0,SC,0,0);cx.imageSmoothingEnabled=false;
 /* Pixel art: pieces of BeeZeeBox's Cyberpunk City Exterior & Interiors tilesets (beezeebox.itch.io), combined into sprites.png */
 const SPR={"char0":[0,0,64,64],"char1":[65,0,64,64],"char2":[130,0,64,64],"char3":[0,65,64,64],"char4":[65,65,64,64],"sHotel":[130,65,7,32],"a_red0":[138,65,16,32],"a_red1":[155,65,16,32],"a_red2":[172,65,16,32],"a_cy0":[189,65,16,32],"a_cy1":[206,65,16,32],"a_cy2":[223,65,16,32],"a_gr0":[240,65,16,32],"a_gr1":[0,130,16,32],"a_gr2":[17,130,16,32],"a_bl0":[34,130,16,32],"a_bl1":[51,130,16,32],"a_bl2":[68,130,16,32],"a_pk0":[85,130,16,32],"a_pk1":[102,130,16,32],"a_pk2":[119,130,16,32],"a_or0":[136,130,16,32],"a_or1":[153,130,16,32],"a_or2":[170,130,16,32],"sClub":[187,130,9,31],"sFood":[197,130,9,31],"sEat247":[207,130,32,31],"sInn":[240,130,12,28],"sEat":[0,163,10,28],"sBar":[11,163,10,28],"arcade1":[22,163,14,27],"fish0":[37,163,30,25],"fish1":[68,163,30,25],"fish2":[99,163,30,25],"fish3":[130,163,30,25],"fish4":[161,163,30,25],"fish5":[192,163,30,25],"vendR":[223,163,14,21],"vend1":[238,163,14,20],"vend2":[0,192,14,20],"vend3":[15,192,14,20],"vend4":[30,192,14,20],"benchO":[45,192,42,19],"trash1":[88,192,10,15],"signOpen":[99,192,29,12],"sMarket":[129,192,39,11],"sShopping":[169,192,47,11],"sMart":[217,192,27,10],"plant2":[245,192,7,9],"plant1":[0,213,5,8]};
-const ATL=new Image();let atlOK=false;ATL.onload=()=>{atlOK=true};ATL.src='sprites.png?v=202611290655';
+const ATL=new Image();let atlOK=false;ATL.onload=()=>{atlOK=true};ATL.src='sprites.png?v=202611290854';
 function spr(n,x,y){const q=SPR[n];if(!atlOK||!q)return false;cx.drawImage(ATL,q[0],q[1],q[2],q[3],Math.round(x),Math.round(y),q[2],q[3]);return true}
 const sprW=n=>SPR[n]?SPR[n][2]:0;
 function chr(i,row,fr,x,y){const q=SPR['char'+i];cx.drawImage(ATL,q[0]+fr*16,q[1]+row*16,16,16,Math.round(x)-8,Math.round(y)-16,16,16)}
@@ -1003,8 +1003,8 @@ function updStreet(dt){
  if((strT-=dt)<=0){strT=1.2+Math.random()*2.4;const d=Math.random()<.5?1:-1;strl.push({...rndLook(),x:d>0?PX0-8:SW+8,y:103+Math.random()*18,d,v:12+Math.random()*8,shop:Math.random()<.3,walk:0,moving:true})}
  for(const s of strl){if(s.shop&&Math.abs(s.x-DOORX)<2){s.y-=s.v*dt;if(s.y<101)s.gone=1}else{s.x+=s.d*s.v*dt;if(s.shop&&Math.sign(DOORX-s.x)!=s.d)s.x=DOORX}s.walk+=dt}
  strl=strl.filter(s=>!s.gone&&s.x>PX0-12&&s.x<SW+12);
- if((bikeT-=dt)<=0){bikeT=.8+Math.random()*2;const d=Math.random()<.5?1:-1;bikes.push({x:d>0?PX0-10:SW+10,d,v:45+Math.random()*25,c:pick(['#ff4fd8','#4ff3ff','#ffb24f','#e8e4dc','#c6ff4f']),look:rndLook(),kind:Math.random()<.35?'skate':'bike'})}
- for(const b of bikes)if(!b.crash)b.x+=b.d*b.v*dt;bikes=bikes.filter(b=>b.x>PX0-14&&b.x<SW+14&&!(b.crash&&b.ct>3.6));laneSim(dt);fishSim(dt)}
+ if((bikeT-=dt)<=0){bikeT=.8+Math.random()*2;const d=Math.random()<.5?1:-1;bikes.push({x:d>0?PX0-10:SW+10,d,v:45+Math.random()*25,c:pick(['#ff4fd8','#4ff3ff','#ffb24f','#e8e4dc','#c6ff4f']),look:rndLook(),kind:Math.random()<.2?'skate':'bike'})}
+ for(const b of bikes)if(!b.crash)b.x+=b.d*b.v*dt;bikes=bikes.filter(b=>b.x>PX0-14&&b.x<SW+14&&!(b.crash&&b.ct>3.6));laneSim(dt);fishSim(dt);birdSim(dt)}
 const BLOCKS=[[252,346],[960,1068]];
 const HOUSES=(()=>{const a=[];let x=-4,i=0;while(x<SW){const b=BLOCKS.find(([s0,e])=>x>=s0&&x<e);if(b){x=b[1];continue}let w=30+(i*7)%14;const nb=BLOCKS.find(([s0])=>s0>x);if(nb&&x+w>nb[0])w=nb[0]-x;if(nb&&nb[0]-(x+w)>0&&nb[0]-(x+w)<20)w=nb[0]-x;a.push({x,w,top:10+(i*13)%18,c:HOUSE[(i*5)%HOUSE.length],g:i%3,i});x+=w;i++}return a})();
 const CSHOP=HOUSES.find(h=>h.x<=720&&h.x+h.w>720);CSHOP.cs=1;HOUSES.forEach(h=>{if(h.x>=520&&h.x+h.w<=700&&!h.cs)h.rld=1});
@@ -1039,6 +1039,7 @@ function shopFront(night){const x=252,w=94,E=ERA[yF()<2075?0:yF()<2080?1:yF()<20
 let SIGNS=[];
 function drawStreet(){SIGNS=[];const f=party?.93:st.mt/MONTH,night=f>.72,dusk=f>.6;camX=Math.max(PX0,Math.min(SW-256,Math.round(pl.x-128)));
  R(0,0,256,40,sky(f));if(night)for(let i=0;i<14;i++)R((i*37)%256,(i*11)%22+2,1,1,'#fff');
+ drawBirds(night);
  cx.save();cx.translate(-camX,0);
  parkBG(f,night);for(const h of HOUSES)house(h,night,dusk);shopFront(night);casinoFront(night);
  R(PX0,100,SW-PX0,24,'#5c5c64');for(let x=PX0;x<SW;x+=12)R(x,100,1,24,'#4e4e56');R(PX0,111,SW-PX0,1,'#4e4e56');Rf(PX0,100,SW-PX0,T,'rgba(255,255,255,.2)');R(PX0,100,296,24,'#6a6a62');for(let x=PX0;x<-4;x+=8)for(let yy=100;yy<124;yy+=8)Rf(x+((yy/8)%2)*4,yy,4,T,'rgba(0,0,0,.12)');
@@ -1276,7 +1277,13 @@ function drawLane(b){const x=Math.round(b.x);
  if(b.crash){R(x-5,131,4,2,'#1a1a1a');R(x+2,130,3,3,'#1a1a1a');R(x-3,129,6,1,'#444');
   if(!b.off){if(b.ry<121||b.vy<0){cx.save();cx.translate(b.rx,b.ry-6);cx.rotate(b.ct*9*b.d);person(0,6,{...b.look,spr:undefined});cx.restore()}else{person(b.rx,b.ry,{...b.look,spr:undefined});for(let i=0;i<3;i++)glyph('+',Math.round(b.rx-1+Math.cos(tP*5+i*2.1)*4),Math.round(b.ry-21+Math.sin(tP*5+i*2.1)*1.5),'#ffe24f')}}return}
  if(b.kind=='skate'){R(x-4,131,9,1,'#c83a3a');Rf(x-4,131,9,T,'rgba(255,255,255,.3)');R(x-3,132,1,1,'#ddd');R(x+3,132,1,1,'#ddd');person(x,131,{...b.look,moving:false})}
- else{R(x-4,130,3,3,'#1a1a1a');R(x+2,130,3,3,'#1a1a1a');R(x-3,128,7,1,'#555');R(x-1,125,3,3,b.c);person(x,127,{...b.look,spr:undefined,moving:false})}}
+ else{const f=b.d>0?1:-1,bob=Math.round(Math.abs(Math.sin(tP*9+b.x*.1))*.6);cycle(x,132,f,b.c);person(x-f,127-bob,{...b.look,spr:b.look.spr,moving:false,face:f>0?3:2});R(x+3*f-(f<0?1:0),120-bob,2,1,'#9aa6b8')}}
+function cycle(x,y,f,col){Rf(x-8,y-T,16,1+T,'rgba(0,0,0,.35)');for(const dx of [-5,5]){const wx=x+dx*f;cx.strokeStyle='#111';cx.lineWidth=1;cx.beginPath();cx.arc(wx,y-3,2.6,0,7);cx.stroke();cx.strokeStyle='#9aa6b8';cx.lineWidth=T;const a=tP*10*f;for(let k=0;k<2;k++){const q=a+k*Math.PI/2;cx.beginPath();cx.moveTo(wx+Math.cos(q)*2,y-3+Math.sin(q)*2);cx.lineTo(wx-Math.cos(q)*2,y-3-Math.sin(q)*2);cx.stroke()}}
+ cx.strokeStyle=col;cx.lineWidth=.7;cx.beginPath();cx.moveTo(x-5*f,y-3);cx.lineTo(x-f,y-8);cx.lineTo(x+4*f,y-8);cx.lineTo(x+5*f,y-3);cx.moveTo(x-f,y-8);cx.lineTo(x,y-3);cx.stroke();R(x-3*f-(f<0?2:0),y-9,3,1,'#111')}
+let birds=[],birdT=6;
+function birdSim(dt){if((birdT-=dt)<=0){birdT=10+Math.random()*18;const d=Math.random()<.5?1:-1,n=3+(Math.random()*4|0),fl=[];for(let i=0;i<n;i++)fl.push([-i*5*d+Math.random()*2-1,(i%2)*3+i*1.2+Math.random()*2-1]);birds.push({x:d>0?-20:276,y:8+Math.random()*26,d,v:20+Math.random()*12,fl,ph:Math.random()*6})}
+ for(const b of birds){b.x+=b.d*b.v*dt;b.y+=Math.sin(tP*.8+b.ph)*2*dt}birds=birds.filter(b=>b.x>-60&&b.x<320)}
+function drawBirds(night){const c=night?'#2a2a44':'#1a1a2a';for(const b of birds)b.fl.forEach(([ox,oy],i)=>{const x=Math.round(b.x+ox),y=Math.round(b.y+oy),up=((tP*7+i*1.7+b.ph)|0)%2==0;R(x,y,1,1,c);if(up){R(x-2,y-1,2,1,c);R(x+1,y-1,2,1,c)}else{R(x-2,y+1,2,1,c);R(x+1,y+1,2,1,c);R(x-1,y,1,1,c);R(x+1,y,1,1,c)}})}
 function drawFire(f){const t=f.t,x=f.x,I=Math.max(0,1-t/3.6);
  cx.save();cx.globalCompositeOperation='lighter';if(t<.5){glow(x,126,10+t*90,'rgba(255,220,100,A)',1-t/.5);glow(x,126,6+t*40,'rgba(255,255,220,A)',1-t/.5)}glow(x,124,30,'rgba(255,110,30,A)',.45*I);cx.restore();
  if(t<.6)for(let i=0;i<12;i++){const a=i*0.52,r=t*60;Rf(x+Math.cos(a)*r,126-Math.abs(Math.sin(a))*r*.8,1,1,['#ffd24f','#ff8a1a','#fff'][i%3])}
