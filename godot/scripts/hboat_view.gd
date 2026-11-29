@@ -25,6 +25,7 @@ func _process(dt: float) -> void:
 func _draw() -> void:
 	var b = roundf(sin(tp * 1.4) * 0.6)
 	draw_set_transform(Vector2(0, b))
+	set_meta("tx", Vector2(0, b))
 	R(0, -2, 256, 104, C("#4a2e1c"))
 	for yy in range(0, 102, 6):
 		R(0, yy, 256, 1, C("#3a2214"))
@@ -50,4 +51,5 @@ func _draw() -> void:
 	if pl.walk_on:
 		shopkeeper(pl.pos.x, pl.pos.y, pl.face if pl.moving else 0, pl.moving, pl.walk)
 	draw_set_transform(Vector2.ZERO)
+	set_meta("tx", Vector2.ZERO)
 	screen_fx(0.35)

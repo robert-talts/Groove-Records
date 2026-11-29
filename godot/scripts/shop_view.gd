@@ -322,7 +322,7 @@ func _draw() -> void:
 	R(68, 3, 124, 15, C("#05060c")); R(68, 3, 124, 1, neon); R(68, 17, 124, 1, neon); R(68, 3, 1, 15, neon); R(191, 3, 1, 15, neon)
 	var sc = C("#ff4fd8") if Game.up("neon") > 0 else neon
 	glow2(130, 11, 40, sc, 0.25)
-	text(130, 14, String(Game.s.name).to_upper(), 9, C("#ffd1f4") if Game.up("neon") > 0 else C("#c8f8ff"))
+	text(130, 14.5, String(Game.s.name).to_upper(), 8, C("#ffd1f4") if Game.up("neon") > 0 else C("#c8f8ff"), true, 118, sc)
 	# posters
 	var pc = ["#ff4fd8", "#4ff3ff", "#c6ff4f", "#ffb24f", "#b48cff"]
 	var np = 5 if Game.up("posters") > 0 else 1
@@ -388,6 +388,11 @@ func _draw() -> void:
 	for it in items:
 		it[1].call()
 	_lights(f, neon)
+	if rainy():
+		for i in 14:
+			var wx = 6 + (i * 17) % 52
+			var wy = 13 + fmod(i * 23 + tp * (6 + i % 4) * 3, 52)
+			Rf(wx, wy, T, 1 + (i % 3) * T, Color(0.86, 0.94, 1, 0.55)); Rf(wx, wy - 2, T, 2, Color(0.86, 0.94, 1, 0.15))
 	for c in cust:
 		_bubble(c)
 	for q in puffs:
@@ -598,7 +603,7 @@ func _dj_booth() -> void:
 	R(x + 1, yv + 3, 32, 16, C("#141824")); R(x, yv, 34, 3, C("#2a3446")); Rf(x, yv, 34, T, C("#9aa6b8"))
 	for k in 15:
 		Rf(x + 3 + k * 2, yv + 15, 1.33, 1, Color.from_hsv(fmod(k * 0.066 + tp * 0.5, 1.0), 1, 1))
-	text(x + 17, yv + 11, "DJ FOX", 5, C("#ffb24f"))
+	text(x + 17, yv + 11, str(Game.s.get("dj_name", "DJ Fox")).to_upper(), 3, C("#ffb24f"), true, 30, C("#ff8a3d"))
 	for d in [[x + 8, "#ff4fd8"], [x + 26, "#4ff3ff"]]:
 		draw_set_transform(Vector2(d[0], yv), 0, Vector2(1, 0.33))
 		draw_circle(Vector2.ZERO, 4.2, C("#0c0c10")); draw_circle(Vector2.ZERO, 1.2, C(d[1]))

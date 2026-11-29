@@ -10,18 +10,57 @@ const CasinoView := preload("res://scripts/casino_view.gd")
 const HboatView := preload("res://scripts/hboat_view.gd")
 const Activities := preload("res://scripts/activities.gd")
 
-const HIGH_SHADER := """
+const UI_FONT := preload("res://art/fonts/vt323.woff2")
+const PIX_FONT := preload("res://art/fonts/press_start_2p.woff2")
+
+## Post-processing for the game area: neon bloom, a slight colour fringe, and the high effect.
+const POST_SHADER := """
 shader_type canvas_item;
-uniform float amt = 0.0;
-uniform sampler2D screen_texture : hint_screen_texture, filter_nearest;
+uniform sampler2D screen_texture : hint_screen_texture, filter_linear;
+uniform float bloom = 0.65;
+uniform float chroma = 1.0;
+uniform float high = 0.0;
+vec3 bright(vec2 uv) {
+	vec3 c = texture(screen_texture, uv).rgb;
+	float m = max(c.r, max(c.g, c.b));
+	return c * smoothstep(0.5, 0.95, m);
+}
 void fragment() {
 	vec2 uv = SCREEN_UV;
-	uv.x += sin(uv.y * 28.0 + TIME * 2.2) * 0.006 * amt;
-	vec4 c = texture(screen_texture, uv);
+	uv.x += sin(uv.y * 28.0 + TIME * 2.2) * 0.006 * high;
+	vec2 px = SCREEN_PIXEL_SIZE;
+	float ca = chroma * px.x * 1.3 * (0.3 + length(uv - 0.5) * 1.6);
+	vec3 col = vec3(texture(screen_texture, uv + vec2(ca, 0.0)).r, texture(screen_texture, uv).g, texture(screen_texture, uv - vec2(ca, 0.0)).b);
+	vec3 b = vec3(0.0);
+	for (int i = 0; i < 12; i++) {
+		float a = float(i) * 0.5236;
+		vec2 o = vec2(cos(a), sin(a));
+		b += bright(uv + o * px * 5.0) + bright(uv + o * px * 12.0) * 0.7 + bright(uv + o * px * 24.0) * 0.4;
+	}
+	col += b / 25.0 * bloom;
 	vec3 tint = 0.5 + 0.5 * cos(6.2831 * (TIME * 0.15 + vec3(0.0, 0.33, 0.67)));
-	COLOR = vec4(mix(c.rgb, c.rgb * (0.6 + tint * 0.9), 0.35 * amt), 1.0);
+	col = mix(col, col * (0.6 + tint * 0.9), 0.35 * high);
+	COLOR = vec4(col, 1.0);
 }
 """
+
+## Canal water: reflects what is just above the water line, with moving ripples.
+const WATER_SHADER := """
+shader_type canvas_item;
+uniform sampler2D screen_texture : hint_screen_texture, filter_nearest;
+void fragment() {
+	float per = dFdy(SCREEN_UV.y) / max(dFdy(UV.y), 1e-6);
+	float line = SCREEN_UV.y - UV.y * per;
+	float d = SCREEN_UV.y - line;
+	float wob = sin(SCREEN_UV.y * 420.0 + TIME * 3.0) * 0.0025 + sin(SCREEN_UV.y * 130.0 - TIME * 1.7) * 0.0015;
+	vec3 base = texture(screen_texture, SCREEN_UV + vec2(wob * 0.5, 0.0)).rgb;
+	vec3 refl = texture(screen_texture, vec2(SCREEN_UV.x + wob, line - d * 1.1)).rgb;
+	float fade = clamp(1.0 - UV.y * 0.85, 0.0, 1.0);
+	float glint = step(0.996, fract(sin(dot(floor(SCREEN_UV * vec2(320.0, 90.0)) + floor(TIME * 2.0), vec2(12.9898, 78.233))) * 43758.5453));
+	COLOR = vec4(mix(base, refl * vec3(0.7, 0.85, 1.05), 0.42 * fade) + glint * 0.25, 1.0);
+}
+"""
+
 
 var world: Node2D
 var shop
@@ -49,7 +88,11 @@ var radio_lbl: Label
 var speed_btns := []
 var ui_t := 0.0
 var events := []
-var high_rect: ColorRect
+var post_rect: ColorRect
+var water_rect: ColorRect
+var fx_on := true
+var fx_btn: Button
+var theme: Theme
 var fx_layer: Node2D
 
 
@@ -69,16 +112,14 @@ func _ready() -> void:
 	var hl = CanvasLayer.new()
 	hl.layer = 1
 	add_child(hl)
-	high_rect = ColorRect.new()
-	high_rect.size = Vector2(1280, 720)
-	high_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var mat = ShaderMaterial.new()
-	var sh = Shader.new()
-	sh.code = HIGH_SHADER
-	mat.shader = sh
-	high_rect.material = mat
-	high_rect.visible = false
-	hl.add_child(high_rect)
+	water_rect = _shader_rect(WATER_SHADER, Rect2(0, 675, 1280, 45))
+	hl.add_child(water_rect)
+	var bb = BackBufferCopy.new()
+	bb.copy_mode = BackBufferCopy.COPY_MODE_VIEWPORT
+	hl.add_child(bb)
+	post_rect = _shader_rect(POST_SHADER, Rect2(0, 0, 1280, 720))
+	hl.add_child(post_rect)
+	theme = _make_theme()
 	_build_ui()
 	Game.toast.connect(_on_toast)
 	Game.changed.connect(_rebuild)
@@ -112,14 +153,73 @@ func _process(dt: float) -> void:
 	puffs = puffs.filter(func(q): return q.life > 0)
 	fx_layer.queue_redraw()
 	var I = clampf(minf(Game.high / 8.0, 1.0), 0, 1)
-	high_rect.visible = I > 0
-	high_rect.material.set_shader_parameter("amt", I)
+	post_rect.visible = fx_on or I > 0
+	post_rect.material.set_shader_parameter("high", I)
+	post_rect.material.set_shader_parameter("bloom", 0.65 if fx_on else 0.0)
+	post_rect.material.set_shader_parameter("chroma", 1.0 if fx_on else 0.0)
+	water_rect.visible = fx_on and pl.scene == "out"
 	_hud()
 	ui_t += dt
 	if ui_t > 1.5:
 		ui_t = 0.0
 		if not _menu_open():
 			_rebuild()
+
+
+func _shader_rect(code: String, r: Rect2) -> ColorRect:
+	var c = ColorRect.new()
+	c.position = r.position
+	c.size = r.size
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var mat = ShaderMaterial.new()
+	var sh = Shader.new()
+	sh.code = code
+	mat.shader = sh
+	c.material = mat
+	return c
+
+
+func _sb(bg: String, border := "#000000", bw := 2) -> StyleBoxFlat:
+	var b = StyleBoxFlat.new()
+	b.bg_color = Color(bg)
+	b.border_color = Color(border)
+	b.set_border_width_all(bw)
+	b.set_corner_radius_all(4)
+	b.content_margin_left = 8; b.content_margin_right = 8; b.content_margin_top = 2; b.content_margin_bottom = 2
+	return b
+
+
+## The interface theme: VT323 text, dark navy buttons with chunky borders, pink when selected.
+func _make_theme() -> Theme:
+	var th = Theme.new()
+	for fnt in [UI_FONT, PIX_FONT]:
+		var ff: FontFile = fnt
+		ff.antialiasing = TextServer.FONT_ANTIALIASING_NONE
+	th.default_font = UI_FONT
+	th.default_font_size = 22
+	th.set_stylebox("normal", "Button", _sb("#1e2742"))
+	th.set_stylebox("hover", "Button", _sb("#2a3556"))
+	th.set_stylebox("pressed", "Button", _sb("#ff4fd8"))
+	th.set_stylebox("hover_pressed", "Button", _sb("#ff6ae0"))
+	th.set_stylebox("disabled", "Button", _sb("#141a2e", "#1e2742"))
+	th.set_stylebox("focus", "Button", _sb("#00000000", "#c6ff4f", 3))
+	th.set_color("font_color", "Button", Color("#e8f4ff"))
+	th.set_color("font_hover_color", "Button", Color("#ffffff"))
+	th.set_color("font_pressed_color", "Button", Color("#070912"))
+	th.set_color("font_hover_pressed_color", "Button", Color("#070912"))
+	th.set_color("font_disabled_color", "Button", Color(0.58, 0.66, 0.8, 0.45))
+	th.set_stylebox("normal", "OptionButton", _sb("#070912", "#2a3556"))
+	th.set_stylebox("hover", "OptionButton", _sb("#141a2e", "#4ff3ff"))
+	th.set_stylebox("normal", "LineEdit", _sb("#070912", "#2a3556"))
+	th.set_stylebox("focus", "LineEdit", _sb("#070912", "#c6ff4f"))
+	th.set_stylebox("panel", "PopupMenu", _sb("#141a2e", "#4ff3ff"))
+	th.set_stylebox("background", "ProgressBar", _sb("#070912", "#070912", 0))
+	return th
+
+
+func _toggle_fx() -> void:
+	fx_on = not fx_on
+	fx_btn.text = "FX: on" if fx_on else "FX: off"
 
 
 func _owner_pos() -> Vector2:
@@ -420,7 +520,7 @@ func btn(t: String, cb: Callable, disabled := false) -> Button:
 func label(t: String, size := 18, color := Color("#e8f4ff")) -> Label:
 	var l = Label.new()
 	l.text = t
-	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_font_size_override("font_size", int(size * 1.3))
 	l.add_theme_color_override("font_color", color)
 	if t.length() > 50:
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -440,11 +540,14 @@ func popup(title: String, build: Callable) -> void:
 	sb.set_content_margin_all(20)
 	overlay.add_theme_stylebox_override("panel", sb)
 	overlay.custom_minimum_size = Vector2(760, 0)
+	overlay.theme = theme
 	ui.add_child(overlay)
 	var v = VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
 	overlay.add_child(v)
-	v.add_child(label(title, 26, Color("#4ff3ff")))
+	var tl = label(title, 13, Color("#4ff3ff"))
+	tl.add_theme_font_override("font", PIX_FONT)
+	v.add_child(tl)
 	build.call(v)
 	var me = overlay
 	me.modulate.a = 0.0
@@ -543,6 +646,7 @@ func _build_ui() -> void:
 	toasts.position = Vector2(20, 16)
 	toasts.custom_minimum_size = Vector2(1240, 0)
 	toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	toasts.theme = theme
 	ui.add_child(toasts)
 	var panel = PanelContainer.new()
 	panel.position = Vector2(0, 720)
@@ -553,16 +657,18 @@ func _build_ui() -> void:
 	sb.border_width_top = 3
 	sb.content_margin_left = 16; sb.content_margin_right = 16; sb.content_margin_top = 8; sb.content_margin_bottom = 8
 	panel.add_theme_stylebox_override("panel", sb)
+	panel.theme = theme
 	ui.add_child(panel)
 	var v = VBoxContainer.new()
 	panel.add_child(v)
 	var hud = HBoxContainer.new()
-	hud.add_theme_constant_override("separation", 16)
+	hud.add_theme_constant_override("separation", 8)
 	v.add_child(hud)
 	for k in ["Date", "Cash", "Rep", "Vibe", "Rank"]:
 		var box = VBoxContainer.new()
 		box.add_child(label(k, 13, Color("#93a8cc")))
-		var l = label("-", 20, Color("#4ff3ff"))
+		var l = label("-", 10, Color("#4ff3ff"))
+		l.add_theme_font_override("font", PIX_FONT)
 		box.add_child(l)
 		lbl[k] = l
 		hud.add_child(box)
@@ -581,6 +687,8 @@ func _build_ui() -> void:
 	hud.add_child(smoke_btn)
 	music_btn = btn("Music: off", func(): Music.set_on(not Music.on))
 	hud.add_child(music_btn)
+	fx_btn = btn("FX: on", _toggle_fx)
+	hud.add_child(fx_btn)
 	hud.add_child(btn("Save", func(): Game.save_game(); Game.say("Game saved.", false)))
 	hud.add_child(btn("New game", _intro.bind(true)))
 	radio_row = HBoxContainer.new()
@@ -597,7 +705,7 @@ func _build_ui() -> void:
 	for t in ["stock", "shop", "staff", "pets", "party", "chain", "goals", "research", "charts"]:
 		tabs.add_child(btn(t.capitalize(), func(): tab = t; _rebuild()))
 	var scroll = ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(1240, 180)
+	scroll.custom_minimum_size = Vector2(1180, 180)
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	v.add_child(scroll)

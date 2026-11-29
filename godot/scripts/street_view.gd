@@ -25,6 +25,7 @@ var fishing = null  # {st, t, bx}
 var fish_anim = null
 var floats: Array = []
 var coffee_x := 0.0
+var cam_f := 0.0
 
 
 func _ready() -> void:
@@ -191,12 +192,15 @@ func _draw() -> void:
 	var night = f > 0.72
 	var dusk = f > 0.6
 	var focus = pl.pos.x - (21 if pl.drive else 0)
-	cam_x = clampf(roundf(focus - 128), PX0, SW - 256)
+	var target = clampf(focus - 128, PX0, SW - 256)
+	cam_f = target if absf(cam_f - target) > 160 else lerpf(cam_f, target, 0.12)
+	cam_x = roundf(cam_f * 3.0) / 3.0
 	var sky = C("#78c8ff").lerp(C("#ff6eaa"), clampf((f - 0.55) * 4.0, 0, 1)).lerp(C("#14103c"), clampf((f - 0.8) * 5.0, 0, 1))
 	R(0, 0, 256, 100, sky)
 	if night:
 		for i in 14:
 			R((i * 37) % 256, (i * 11) % 22 + 2, 1, 1, Color.WHITE)
+	_skyline(f, night)
 	draw_set_transform(Vector2(-cam_x, 0))
 	set_meta("tx", Vector2(-cam_x, 0))
 	_park(night)
@@ -279,6 +283,15 @@ func _draw() -> void:
 		text(fl.x, fl.y, fl.t, 6, Color(0.5, 1.0, 0.4, clampf(fl.life, 0, 1)))
 	draw_set_transform(Vector2.ZERO)
 	set_meta("tx", Vector2.ZERO)
+	if rainy():
+		draw_rect(Rect2(0, 0, 256, 144), Color(0.1, 0.14, 0.24, 0.18))
+		for i in 60:
+			Rf(fmod(i * 53 + tp * 20, 256), fmod(i * 97 + tp * 120, 150) - 6, T, 3, Color(0.7, 0.82, 1, 0.45))
+		for i in 14:
+			var q = fmod(tp * 1.7 + i * 0.37, 1.0)
+			var sx = fmod(i * 41 + int(tp * 1.7 + i * 0.37) * 23, 256)
+			var sy = 103 + (i * 7) % 20 if i % 2 else 136 + (i * 5) % 7
+			draw_arc(Vector2(sx, sy), 0.5 + q * 2.5, PI, TAU, 8, Color(0.8, 0.9, 1, 0.5 * (1 - q)), T)
 	if f > 0.6:
 		draw_rect(Rect2(0, 0, 256, 144), Color(0.04, 0.02, 0.16, minf(1, (f - 0.6) / 0.3) * 0.3))
 	screen_fx(0.35)
@@ -375,7 +388,7 @@ func _house(h: Dictionary, night: bool, dusk: bool) -> void:
 	var NC = ["#ff4fd8", "#ffb24f", "#ff4f6a", "#5dff9a", "#ff4f6a", "#5dff9a"]
 	if h.get("cs", false):
 		R(x + 2, 73, w - 4, 8, C("#0a1a0a")); R(x + 2, 73, w - 4, T, C("#5dff9a")); R(x + 2, 81 - T, w - 4, T, C("#5dff9a"))
-		text(x + w / 2, 79, "COFFEESHOP", 4, C("#c6ff9a"))
+		text(x + w / 2, 79, "COFFEESHOP", 3, C("#c6ff9a"), true, w - 6, C("#5dff9a"))
 		for k in range(0, int(w - 6), 4):
 			R(x + 3 + k, 82, 2, 3, C("#2f8a3a")); R(x + 5 + k, 82, 2, 3, C("#e0c040"))
 		R(x + 3, 86, w - 16, 13, Color(0.6, 1, 0.47, 0.55) if night else Color(0.47, 0.78, 0.43, 0.45))
@@ -420,7 +433,7 @@ func _shop_front(night: bool) -> void:
 	R(x + 6, 44, w - 12, 12, C("#05060c")); R(x + 6, 44, w - 12, T, neon); R(x + 6, 56 - T, w - 12, T, neon)
 	var sc = C("#ff4fd8") if Game.up("neon") > 0 else neon
 	glow2(x + w / 2, 50, 36, sc, 0.18)
-	text(x + w / 2, 53, String(Game.s.name).to_upper().substr(0, 14), 8, C("#ffd1f4") if Game.up("neon") > 0 else C("#c8f8ff"))
+	text(x + w / 2, 53.5, String(Game.s.name).to_upper().substr(0, 14), 6, C("#ffd1f4") if Game.up("neon") > 0 else C("#c8f8ff"), true, 80, sc)
 	for k in range(0, int(w - 8), 6):
 		R(x + 4 + k, 58, 3, 4, C("#ff4fd8")); R(x + 7 + k, 58, 3, 4, C("#e8f4ff"))
 	R(x + 6, 62, 52, 36, C("#0a0e1c")); R(x + 7, 63, 50, 34, Color(1, 0.31, 0.85, 0.35) if Game.party != null else Color(1, 0.78, 0.47, 0.28))
@@ -446,7 +459,7 @@ func _casino_front(night: bool) -> void:
 			for k in range(0, 8, 2):
 				Rf(wx + 1, wy + 1 + k, 8, T, Color(0, 0, 0, 0.35))
 	R(x + 12, 42, w - 24, 16, C("#05060c")); R(x + 12, 42, w - 24, T, C("#ff3a3a")); R(x + 12, 58 - T, w - 24, T, C("#ff3a3a"))
-	text(x + w / 2, 54, "LUCKY 7", 10, C("#ffd27a") if int(tp * 1.5) % 6 else C("#ff6a6a"))
+	text(x + w / 2, 54, "LUCKY 7", 8, C("#ffd27a") if int(tp * 1.5) % 6 else C("#ff6a6a"), true, 0, C("#ff3a3a"))
 	for k in range(0, int(w - 20), 6):
 		R(x + 10 + k, 62, 3, 4, C("#7a0a14")); R(x + 13 + k, 62, 3, 4, C("#c8a040"))
 	R(D - 9, 66, 18, 34, C("#2a1a10")); R(D - 8, 68, 16, 32, C("#5a0a14")); R(D, 68, T, 32, C("#2a0a0a")); Rf(D - 3, 83, T * 2, 2, C("#c8a040")); Rf(D + 2, 83, T * 2, 2, C("#c8a040")); R(D - 10, 65, 20, 1, C("#c8a040"))
@@ -599,3 +612,38 @@ func _fish_anim() -> void:
 	draw_colored_polygon(PackedVector2Array([Vector2(x - d * 2.4, y), Vector2(x - d * 4, y - 1.6), Vector2(x - d * 4, y + 1.6)]), c)
 	draw_circle(Vector2(x, y), 1.7, c)
 	Rf(x + d * 1.2, y - 0.6, T, T, Color.BLACK)
+
+
+# ---------- distant 2070s skyline with hover-cars (parallax) ----------
+func _skyline(f: float, night: bool) -> void:
+	var dusk = f > 0.6
+	var base = C("#141a30") if night else (C("#5a5a8a") if dusk else C("#9aaccc"))
+	var far = base.lerp(sky(f), 0.45)
+	for layer in 2:
+		var k = 0.12 if layer == 0 else 0.3
+		var col = far if layer == 0 else base
+		for i in 16:
+			var w = 12.0 + (i * 13 + layer * 5) % 14
+			var x = fposmod(i * 37.0 + layer * 19 - cam_x * k, 600.0) - 80
+			var top = (14.0 if layer == 0 else 4.0) + (i * 17 + layer * 11) % 26
+			R(x, top, w, 100 - top, col)
+			if i % 3 == 0:
+				R(x + w / 2 - 1, top - 6, 2, 6, col); R(x + w / 2, top - 10, 1, 4, col)
+				if int(tp * 1.5 + i) % 2 == 0:
+					R(x + w / 2, top - 11, 1, 1, C("#ff3a3a"))
+			if night or dusk:
+				for wy in range(int(top) + 3, 60, 4):
+					for wx in range(int(x) + 2, int(x + w) - 2, 3):
+						if (wx * 7 + wy * 3 + i) % 5 == 0:
+							R(wx, wy, 1, 1, Color(1, 0.85, 0.5, 0.7) if (wx + wy) % 3 else Color(0.3, 0.95, 1, 0.7))
+			elif layer == 1 and i % 4 == 1:
+				R(x + 1, top + 4, w - 2, 1, Color(1, 1, 1, 0.25))
+	for i in 5:
+		var d = 1 if i % 2 == 0 else -1
+		var sp = 18.0 + i * 7
+		var x2 = fposmod(tp * sp * d + i * 131.0, 420.0) - 80
+		var y2 = 8.0 + i * 5 + sin(tp * 1.3 + i) * 1.5
+		var c2 = [C("#ff4fd8"), C("#4ff3ff"), C("#ffb24f"), C("#c6ff4f"), C("#e8f4ff")][i]
+		for t in 6:
+			Rf(x2 - d * (4 + t * 2), y2 + 1, 2, T, Color(c2.r, c2.g, c2.b, 0.3 * (1 - t / 6.0)))
+		R(x2 - 3, y2, 6, 2, C("#2a3446")); R(x2 - 2, y2 - 1, 4, 1, C("#3a4458")); R(x2 + (2 if d > 0 else -3), y2, 1, 1, C("#ffe9a8")); Rf(x2 - 3, y2 + 2, 6, T, c2)

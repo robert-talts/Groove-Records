@@ -25,10 +25,32 @@ func Rf(x: float, y: float, w: float, h: float, c) -> void:
 	draw_rect(Rect2(x, y, w, h), c if c is Color else C(c))
 
 
-func text(x: float, y: float, s: String, size: int, c, center := true) -> void:
-	var font = ThemeDB.fallback_font
-	var w = font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
-	draw_string(font, Vector2(x - (w / 2.0 if center else 0.0), y), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, c if c is Color else C(c))
+const PIXFONT := preload("res://art/fonts/press_start_2p.woff2")
+const TS := 5.0  # world text is drawn at 5x and scaled down, so it stays crisp
+
+
+## Pixel-font text at baseline y. maxw shrinks it to fit; glow adds a soft neon halo.
+func text(x: float, y: float, s: String, size: int, c, center := true, maxw := 0.0, glow_c = null) -> void:
+	var col = c if c is Color else C(c)
+	var fs = int(size * TS)
+	var w = PIXFONT.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x / TS
+	if maxw > 0 and w > maxw:
+		fs = int(fs * maxw / w)
+		w = maxw
+	var base: Vector2 = get_meta("tx", Vector2.ZERO)
+	var x0 = x - (w / 2.0 if center else 0.0)
+	if glow_c != null:
+		var gc: Color = glow_c
+		for o in [Vector2(-0.5, 0), Vector2(0.5, 0), Vector2(0, -0.5), Vector2(0, 0.5)]:
+			draw_set_transform(base + Vector2(x0, y) + o, 0, Vector2(1.0 / TS, 1.0 / TS))
+			draw_string(PIXFONT, Vector2.ZERO, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(gc.r, gc.g, gc.b, 0.35))
+	draw_set_transform(base + Vector2(x0, y), 0, Vector2(1.0 / TS, 1.0 / TS))
+	draw_string(PIXFONT, Vector2.ZERO, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+	draw_set_transform(base)
+
+
+func rainy() -> bool:
+	return (int(Game.s.m) * 7 + 3) % 4 == 0
 
 
 func disc(x: float, y: float, c: Color, r := 2.5) -> void:
@@ -311,6 +333,9 @@ func canal_view(x: float, y: float, w: float, h: float, f: float, walkers := [])
 			L.call((k * 17 + 3) % int(vw), 47 + (k % 3) * 3, 2, 1, Color(1, 0.82, 0.48, 0.6) if k % 3 else Color(1, 0.31, 0.85, 0.5))
 	for k in 12:
 		L.call(fmod(k * 19 + tp * 6, vw + 10) - 5, 46 + (k * 5) % 13, 4, 1, Color(1, 1, 1, 0.15))
+	if rainy():
+		for k in 24:
+			L.call(fmod(k * 13 + tp * 8, vw), fmod(k * 29 + tp * 90, 60), 1, 3, Color(0.7, 0.82, 1, 0.45))
 	for m in walkers:
 		var mx = roundf(m.p * (vw + 20) - 10)
 		if m.k == "bike":

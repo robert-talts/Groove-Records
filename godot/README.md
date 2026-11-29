@@ -31,6 +31,17 @@ Everything from the web version:
 - **Radio Walkman:** 7 stations of generated electronic music (a small software synth in `scripts/music.gd`). Turn music on with the Music button; with the Walkman, change stations with the radio bar.
 - **Romance** with Mira, Nova-9 and Zara (their lines are in `data/dialogue.json`), and the intro story.
 
+## Visuals
+
+The Godot version goes beyond the web version where the engine allows:
+
+- Pixel fonts (Press Start 2P for signs, titles and stats; VT323 for the interface), drawn crisp at full resolution.
+- Neon bloom and a slight colour fringe over the game area, and reflections with ripples on the canal.
+- A distant 2070s skyline that scrolls slower than the street, with blinking beacons and hover-cars.
+- Rain on rainy months: streaks, splashes on the sidewalk and rings on the canal, plus drops on the shop window.
+- A smoother camera, and a restyled interface.
+- **FX** button: turns the bloom and reflections off on slower computers.
+
 ## Files
 
 - `project.godot`, `main.tscn`: the project and its single scene.
@@ -41,4 +52,5 @@ Everything from the web version:
 - `scripts/chess.gd`, `scripts/chess_board.gd`, `scripts/card_view.gd`, `scripts/glyphs.gd`: the chess engine, board, cards and pixel icons.
 - `data/dialogue.json`: romance characters and their lines.
 - `scripts/pix.gd`: shared pixel-art drawing helpers and characters.
+- `art/fonts/`: Press Start 2P and VT323 (SIL Open Font License, licence files included).
 - `art/sprites.png`: the same BeeZeeBox sprite pieces the web version uses (see the root README for credits).
