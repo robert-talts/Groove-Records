@@ -21,6 +21,8 @@ var walkers: Array = []
 var bike_t := 0.0
 var walk_t := 0.0
 var crash_t := 8.0
+var boats := []
+var boat_t := 3.0
 var park := {"bike": 292.0, "moto": 268.0, "skate": 244.0}
 const NPC_SPR := [1, 3, 4]  # sprite 2 (the masked one) is no longer used for random people
 var fishing = null  # {st, t, bx}
@@ -85,6 +87,15 @@ func sim(dt: float) -> void:
 		else:
 			b.x += b.d * b.v * dt
 	bikes = bikes.filter(func(b): return b.x > PX0 - 14 and b.x < SW + 14 and not (b.crash and b.ct > 3.6))
+	boat_t -= dt
+	if boat_t <= 0:
+		boat_t = 7.0 + randf() * 12.0
+		var bd = 1.0 if randf() < 0.5 else -1.0
+		boats.append({"x": PX0 - 40 if bd > 0 else SW + 40, "d": bd, "v": 9.0 + randf() * 8.0, "k": "tour" if randf() < 0.45 else "taxi",
+			"c": ["#ffd24f", "#ff4fd8", "#4ff3ff", "#e8e4dc"].pick_random(), "spr": NPC_SPR.pick_random()})
+	for bt in boats:
+		bt.x += bt.d * bt.v * dt
+	boats = boats.filter(func(bt): return bt.x > PX0 - 60 and bt.x < SW + 60)
 	walk_t -= dt
 	if walk_t <= 0:
 		walk_t = 1.2 + randf() * 2.4
@@ -259,6 +270,9 @@ func _draw() -> void:
 	for i in 60:
 		R(PX0 + fmod(i * 31 + tp * 6.0, SW - PX0), 136 + (i * 5) % 8, 4, T, Color(1, 1, 1, 0.18))
 	_ground_fx(night)
+	for bt in boats:
+		if absf(bt.x - cam_x - 128) < 190:
+			_boat(bt, night)
 	for o in [0, 470]:
 		R(370 + o, 139, 72, 5, C("#2a3a2a")); R(372 + o, 138, 68, 1, C("#4a5a3a")); R(380 + o, 131, 48, 7, C("#c8a060")); R(378 + o, 130, 52, 1, C("#7a4a22"))
 		for k in 5:
@@ -341,6 +355,34 @@ func _draw() -> void:
 	if f > 0.6:
 		draw_rect(Rect2(0, 0, 256, 144), Color(0.04, 0.02, 0.16, minf(1, (f - 0.6) / 0.3) * 0.3))
 	screen_fx(0.35)
+
+
+## Tour boats and water taxis gliding along the canal.
+func _boat(bt: Dictionary, night: bool) -> void:
+	var x = roundf(bt.x)
+	var f = int(bt.d)
+	var y = 141.0
+	var bob = roundf(sin(tp * 1.6 + bt.x * 0.05) * 0.5)
+	# wake behind the boat
+	for k in 3:
+		var wq = fmod(tp * 0.8 + k * 0.33, 1.0)
+		Rf(x - f * (14 + wq * 14), y + 1 + k % 2, 4 + wq * 4, T, Color(1, 1, 1, 0.35 * (1 - wq)))
+	if bt.k == "tour":
+		R(x - 17, y - 2 + bob, 34, 4, C("#1c2a4a")); R(x - 17, y - 2 + bob, 34, 1, C(bt.c))
+		R(x - 13, y - 6 + bob, 26, 4, Color(0.55, 0.75, 0.9, 0.55)); R(x - 13, y - 7 + bob, 26, 1, C("#c8d0dc"))
+		for k in 5:
+			var hx = x - 11 + k * 5
+			R(hx, y - 5 + bob, 2, 2, Color(0.15, 0.12, 0.12, 0.7))
+		if night:
+			for k in 6:
+				R(x - 15 + k * 6, y - 1 + bob, 1, 1, C("#ffd27a"))
+			glow2(x, y - 3, 22, C(bt.c), 0.12)
+	else:
+		R(x - 8, y - 2 + bob, 16, 3, C(bt.c)); R(x - 8, y + 1 + bob, 16, 1, C("#1c2a4a"))
+		R(x - 4 * f - 3, y - 5 + bob, 7, 3, C("#e8e4dc")); R(x - 4 * f - 2, y - 4 + bob, 5, 1, Color(0.4, 0.6, 0.8))
+		person({"kind": "human", "spr": bt.spr, "face": 3 if f > 0 else 2}, x + 3 * f, y - 1 + bob)
+		if night:
+			R(x + 7 * f, y - 2 + bob, 1, 1, C("#ffffff")); glow2(x + 7 * f, y - 2, 10, C("#ffe9a8"), 0.2)
 
 
 func _winter() -> bool:
@@ -529,8 +571,19 @@ func _house(h: Dictionary, night: bool, dusk: bool) -> void:
 	for wy in range(int(top) + 5, 78, 14):
 		for ci in cols:
 			var wx = int(x + 3 + ci * ((w - 6) / cols) + ((w - 6) / cols - 6) / 2)
-			var lit = night and ((wx * 3 + wy + i) % 3) != 0
-			R(wx - 1, wy - 1, 8, 11, tr); R(wx, wy, 6, 9, C("#ffd27a") if lit else C("#c88aa0") if dusk else C("#7fa8c0"))
+			var hsh = wx * 3 + wy + i
+			# lights switch on and off over the evening; some flats have the TV on
+			var ph = int(tp / 25.0 + hsh * 0.37)
+			var lit = (night or (dusk and hsh % 4 == 0)) and ((hsh + ph) % 3) != 0
+			var wc = C("#c88aa0") if dusk else C("#7fa8c0")
+			if lit:
+				wc = C("#ffd27a") if hsh % 7 != 0 else Color(0.5, 0.65, 1.0).lerp(Color(0.8, 0.9, 1.0), absf(sin(tp * 7 + hsh)))
+			R(wx - 1, wy - 1, 8, 11, tr); R(wx, wy, 6, 9, wc)
+			if lit and hsh % 5 == 0:
+				# someone walking past inside
+				var sx = wx - 3 + fmod(tp * 1.2 + hsh, 16.0)
+				if sx >= wx and sx <= wx + 4:
+					R(sx, wy + 3, 2, 2, Color(0.12, 0.08, 0.1, 0.75)); R(sx - 1, wy + 5, 4, 4, Color(0.12, 0.08, 0.1, 0.75))
 			R(wx + 3, wy, 1, 9, tr); R(wx, wy + 4, 6, 1, tr)
 			if not lit:
 				Rf(wx, wy, 2, T, Color(1, 1, 1, 0.4))
