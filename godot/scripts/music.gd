@@ -5,7 +5,7 @@ extends Node
 
 signal track_changed
 
-const SR := 22050.0
+var SR := 22050.0  # live playback rate; offline renders use 44100
 const STATIONS := [
 	{"n": "Groove FM", "d": "synthwave", "bpm": [96, 108], "sc": [0, 2, 3, 5, 7, 8, 10], "kick": [0, 8], "snare": [4, 12], "hat": "8", "bass": "8", "bw": "saw", "lead": "arp", "lw": "square", "pad": true},
 	{"n": "Chrome 88.1", "d": "chrome funk", "bpm": [104, 114], "sc": [0, 2, 3, 5, 7, 9, 10], "kick": [0, 7, 10], "snare": [4, 12], "hat": "16", "bass": "funk", "bw": "square", "lead": "stab", "lw": "saw"},
@@ -29,6 +29,12 @@ var step := 0
 var bar := 0
 var to_next := 0.0  # samples until the next 16th-note step
 var nseed := 1
+# offline rendering (soundtrack export)
+var song_bars := 0       # >0: hold one track for this many bars, with an intro and outro
+var mute := {}           # parts to leave out: "drums", "bass", "lead", "pad"
+var part := ""           # which part on_step is currently adding
+var clock := 0.0         # seconds rendered so far
+var note_log = null      # Array of note events when exporting MIDI
 
 
 func _ready() -> void:
@@ -119,6 +125,11 @@ func midi(n: float) -> float:
 
 
 func add_voice(kind: String, f: float, dur: float, vol: float, wave := "sine", cut := 4000.0, delay := 0.0) -> void:
+	if mute.has(part):
+		return
+	if note_log != null and delay == 0.0:
+		var n = 36 if kind == "kick" else 38 if kind == "snare" else 42 if kind == "hat" else int(roundf(69.0 + 12.0 * log(f / 440.0) / log(2.0)))
+		note_log.append([clock, n, dur, part, vol])
 	if kind == "tone":
 		vol *= float(trk.S.get("vol", 1.0))
 	voices.append({"k": kind, "f": f, "dur": dur, "v": vol, "w": wave, "a": clampf(cut / SR * 6.28, 0.01, 1.0), "age": -delay, "ph": 0.0, "lp": 0.0, "lp2": 0.0})
@@ -132,14 +143,19 @@ func on_step() -> void:
 	var s = step % 16
 	if s == 0 and step > 0:
 		bar += 1
-		if bar >= 32:
+		if bar >= 32 and song_bars == 0:
 			new_track()
 			T = trk
 			S = T.S
+	# soundtrack export: a held track with a simple intro and outro
+	var intro = song_bars > 0 and bar < 4
+	var outro = song_bars > 0 and bar >= song_bars - 4
+	var sb = bar % 32 if song_bars > 0 else bar
 	var sp = 60.0 / T.bpm / 4.0
-	var ch = T.prog[(bar >> 1) % 4]
+	var ch = T.prog[(sb >> 1) % 4]
 	var root = T.root + deg(ch)
-	var drop = (bar >> 3) % 4 == 2 and S.kick.size() > 0
+	var drop = ((sb >> 3) % 4 == 2 and S.kick.size() > 0) or intro or (song_bars > 0 and bar >= song_bars - 2)
+	part = "drums"
 	if S.kick.has(s) and not drop:
 		add_voice("kick", 0, 0.3, 0.5 if S.bass == "808" else 0.42)
 	if S.snare.has(s) and not drop:
@@ -156,17 +172,22 @@ func on_step() -> void:
 		"open":
 			if s % 4 == 2: add_voice("hat", 0, 0.16, hv * 1.2)
 	var b = T.bass[s]
+	part = "bass"
+	if song_bars > 0 and bar >= song_bars:
+		b = -1
 	if b >= 0:
 		var d = sp * 6 if S.bass == "808" else sp * 16 if S.bass == "drone" else sp * 3 if S.bass == "dub" else sp * 1.6
 		add_voice("tone", midi(root + b), d, 0.22 if S.bass == "808" else 0.08 if S.bass == "drone" else 0.11, S.bw, 900.0 if S.bw == "saw" else 2000.0)
 	var L = T.lead[s]
-	if L != null and bar % 8 < 7:
+	part = "lead"
+	if L != null and sb % 8 < 7 and not intro and not outro:
 		if L is String:
 			for iv in [0, 2, 4]:
 				add_voice("tone", midi(T.root + 24 + deg(ch + iv)), sp * (0.7 if S.lead == "skank" else 1.2), 0.022, S.lw, 2600)
 		else:
 			add_voice("tone", midi(T.root + 24 + deg(ch + L)), sp * 8 if S.lead == "bells" else sp * 1.5, 0.04 if S.lead == "bells" else 0.025, S.lw, 3000)
-	if S.get("pad", false) and s == 0 and bar % 2 == 0:
+	part = "pad"
+	if S.get("pad", false) and s == 0 and sb % 2 == 0 and not (song_bars > 0 and bar >= song_bars):
 		for iv in [0, 2, 4]:
 			add_voice("tone", midi(T.root + 12 + deg(ch + iv)), sp * 30, 0.018, "triangle", 1500)
 	step += 1
@@ -176,11 +197,13 @@ func render(frames: int) -> PackedVector2Array:
 	var out = PackedVector2Array()
 	out.resize(frames)
 	var dt = 1.0 / SR
+	var rk = 22050.0 / SR  # keeps the drum filters sounding the same at any sample rate
 	for i in frames:
 		if to_next <= 0:
 			on_step()
 			to_next += SR * 60.0 / trk.bpm / 4.0
 		to_next -= 1
+		clock += dt
 		var sum = 0.0
 		for v in voices:
 			v.age += dt
@@ -195,11 +218,11 @@ func render(frames: int) -> PackedVector2Array:
 				"snare":
 					var n = randf() * 2.0 - 1.0
 					v.lp += (n - v.lp) * v.a
-					v.lp2 += (v.lp - v.lp2) * 0.25
+					v.lp2 += (v.lp - v.lp2) * 0.25 * rk
 					x = (v.lp - v.lp2) * 2.5 * exp(-v.age / (v.dur * 0.4))
 				"hat":
 					var n2 = randf() * 2.0 - 1.0
-					v.lp += (n2 - v.lp) * 0.6
+					v.lp += (n2 - v.lp) * 0.6 * rk
 					x = (n2 - v.lp) * exp(-v.age / (v.dur * 0.4))
 				_:
 					v.ph = fmod(v.ph + v.f * dt, 1.0)
@@ -227,6 +250,29 @@ func _process(_dt: float) -> void:
 	var n = pb.get_frames_available()
 	if n > 0:
 		pb.push_buffer(render(n))
+
+
+## Renders a full song: one held track of `bars` bars (with intro and outro) at 44.1 kHz.
+## mute_parts leaves parts out (for stems); log_notes records the notes for MIDI export.
+func render_song(si: int, seed: int, bars: int, path: String, mute_parts := [], log_notes := false) -> Dictionary:
+	var live_sr = SR
+	SR = 44100.0
+	song_bars = bars
+	mute = {}
+	for m in mute_parts:
+		mute[m] = true
+	note_log = [] if log_notes else null
+	clock = 0.0
+	var tr = make_track(si, seed)
+	var secs = bars * 240.0 / tr.bpm + 2.5
+	var r = render_wav(si, seed, secs, path)
+	r.notes = note_log
+	r.bpm = tr.bpm
+	SR = live_sr
+	song_bars = 0
+	mute = {}
+	note_log = null
+	return r
 
 
 ## Renders seconds of a station to a WAV file (used for testing).
