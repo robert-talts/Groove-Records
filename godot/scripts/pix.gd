@@ -13,6 +13,23 @@ const HEADT := [[0, 1, 0, 1], [1, 0, 1, 0], [1, 0, 1, 0], [1, 0, 1, 0]]
 var tp = 0.0  # animation clock
 
 
+static var _art := {}
+
+
+## Optional artist art: returns the texture if the file exists, else null (cached).
+func load_art(path: String):
+	if not _art.has(path):
+		_art[path] = load(path) if ResourceLoader.exists(path) else null
+	return _art[path]
+
+
+## Draw a texture scaled to width w with its bottom edge at y. Returns its drawn height.
+func art_at(tex: Texture2D, x: float, bottom: float, w: float) -> float:
+	var h = tex.get_height() * w / tex.get_width()
+	draw_texture_rect(tex, Rect2(x, bottom - h, w, h), false)
+	return h
+
+
 func C(hex: String) -> Color:
 	return Game.col(hex)
 

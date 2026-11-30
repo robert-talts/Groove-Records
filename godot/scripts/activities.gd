@@ -805,7 +805,7 @@ func open_races() -> void:
 		var view = RaceView.new(race.field)
 		view.clip_contents = true
 		if race.has("x"):
-			view.x = race.x.duplicate()
+			view.set_final(race.x)
 		v.add_child(view)
 		var msg = m.label(race.msg, 18, Color("#ffd27a"))
 		v.add_child(msg)

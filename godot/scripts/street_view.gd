@@ -372,7 +372,25 @@ func _chess_table(i: int) -> void:
 var signs = []
 
 
+## Artist facades in res://art/buildings/house_1.png, house_2.png ... replace the code-drawn houses.
+var _house_art = null
+
+
+func _house_imgs() -> Array:
+	if _house_art == null:
+		_house_art = []
+		for k in range(1, 25):
+			var t = load_art("res://art/buildings/house_%d.png" % k)
+			if t:
+				_house_art.append(t)
+	return _house_art
+
+
 func _house(h: Dictionary, night: bool, dusk: bool) -> void:
+	var imgs = _house_imgs()
+	if not imgs.is_empty() and not h.get("cs", false) and not h.get("rld", false):
+		art_at(imgs[int(h.i) % imgs.size()], h.x, 100, h.w)
+		return
 	var x: float = h.x
 	var w: float = h.w
 	var top: float = h.top
@@ -444,6 +462,15 @@ func _shop_front(night: bool) -> void:
 	var x = 252.0
 	var w = 94.0
 	var neon = C("#4ff3ff")
+	var a = load_art("res://art/buildings/shop_front.png")
+	if a:
+		# the artist leaves the sign blank; the player's shop name is written on it
+		art_at(a, x, 100, w)
+		var sc2 = C("#ff4fd8") if Game.up("neon") > 0 else neon
+		glow2(x + w / 2, 50, 36, sc2, 0.18)
+		text(x + w / 2, 53.5, String(Game.s.name).to_upper().substr(0, 14), 6, C("#ffd1f4") if Game.up("neon") > 0 else C("#c8f8ff"), true, 80, sc2)
+		signs.append([x + w / 2, 50, sc2])
+		return
 	R(x, 12, w, 88, C("#141a2e")); R(x + 4, 8, w - 8, 4, C("#141a2e")); R(x + 10, 4, w - 20, 4, C("#141a2e")); R(x, 12, w, 1, neon)
 	for r in 2:
 		for c in 5:
@@ -470,6 +497,11 @@ func _casino_front(night: bool) -> void:
 	var x = 960.0
 	var w = 108.0
 	var D = CASDOOR
+	var a = load_art("res://art/buildings/casino_front.png")
+	if a:
+		art_at(a, x, 100, w)
+		signs.append([x + w / 2, 50, C("#ff3a3a")])
+		return
 	R(x, 6, w, 94, C("#1a0c12")); R(x + 6, 2, w - 12, 4, C("#1a0c12")); R(x, 6, w, 1, C("#c8a040")); R(x, 99, w, 1, C("#c8a040"))
 	for r in 2:
 		for c in 6:
@@ -493,6 +525,11 @@ func _races_front(night: bool) -> void:
 	var x = 1084.0
 	var w = 116.0
 	var D = RACEDOOR
+	var a = load_art("res://art/buildings/races_front.png")
+	if a:
+		art_at(a, x, 100, w)
+		signs.append([x + w / 2, 46, C("#c6ff4f")])
+		return
 	# grandstand roof and floodlights peeking over the wall
 	R(x + 4, 22, w - 8, 10, C("#2a2a3a")); R(x + 2, 20, w - 4, 3, C("#3a3a4a"))
 	for k in range(0, int(w - 12), 5):
