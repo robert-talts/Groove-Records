@@ -212,6 +212,8 @@ func catch_fish() -> void:
 	var v = roundf(f[1] * Game.K())
 	Game.s.cash += v
 	Game.s.fish_n += 1
+	if f[1] >= 100:
+		get_tree().current_scene.punch(0.06)
 	fish_anim = {"t0": tp, "x0": fishing.bx, "x1": pl.pos.x + (-3 if fishing.bx < pl.pos.x else 3), "y1": pl.pos.y - 10, "c": f[3], "v": v}
 	Game.say("You caught %s! Sold on the spot for %s." % [f[0], Game.money(v)] if v > 0 else "You caught %s. Nobody wants to buy it." % f[0], false)
 	fishing = {"st": "wait", "t": 3 + randf() * 5, "bx": fishing.bx}

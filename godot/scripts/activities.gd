@@ -180,6 +180,8 @@ func spin(b: float) -> void:
 	var mult = PAY[fin[0]] if fin[0] == fin[1] and fin[1] == fin[2] else (2 if fin.count("cherry") >= 2 else 0)
 	var pay = mult * b
 	G.s.cash += pay
+	if mult >= 25:
+		m.punch(0.07); m.shake_screen(0.3)
 	slot.msg = ("JACKPOT! " if mult >= 25 else "") + ("You win %s!" % money(pay) if pay > 0 else "Nothing. The machine blinks smugly.")
 	open_slots()
 
@@ -806,6 +808,8 @@ func open_races() -> void:
 		view.clip_contents = true
 		if race.has("x"):
 			view.set_final(race.x)
+		if race.has("win"):
+			view.order = [race.win]
 		v.add_child(view)
 		var msg = m.label(race.msg, 18, Color("#ffd27a"))
 		v.add_child(msg)
@@ -852,10 +856,12 @@ func _race_end(w: int, view) -> void:
 		return
 	if is_instance_valid(view):
 		race.x = view.x.duplicate()
+	race.win = w
 	var h = race.field[w]
 	if w == race.pick:
 		var pay = race.bet * (h.odds + 1)
 		G.s.cash += pay
+		m.punch(0.05)
 		race.msg = "%s WINS! You collect %s at %d/1." % [h.n, money(pay), h.odds]
 		if h.odds >= 8:
 			G.s.rep = minf(100, G.s.rep + 1)

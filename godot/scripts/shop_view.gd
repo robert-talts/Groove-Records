@@ -15,6 +15,7 @@ var restock_t = 0.0
 var pets = [{"k": "dog", "x": 44.0, "y": 132.0, "tx": 44.0, "ty": 132.0, "s": "sit", "t": 2.0, "dir": 1, "walk": 0.0, "heart": 0.0},
 	{"k": "cat", "x": 30.0, "y": 120.0, "tx": 30.0, "ty": 120.0, "s": "sleep", "t": 5.0, "dir": -1, "walk": 0.0, "heart": 0.0}]
 var robber = null
+var door_o := 0.0  # how far the glass doors are open (0..1)
 var puffs = []
 const BOWL = {"dog": Vector2(6, 136), "cat": Vector2(17, 138)}
 
@@ -249,6 +250,8 @@ func sim(dt: float) -> void:
 
 func _process(dt: float) -> void:
 	tp += dt
+	var near = cust.any(func(o): return Vector2(o.x - DOOR.x, o.y - DOOR.y).length() < 14) or (pl.walk_on and pl.scene == "in" and Vector2(pl.pos.x - DOOR.x, pl.pos.y - DOOR.y).length() < 14)
+	door_o = move_toward(door_o, 1.0 if near else 0.0, dt * 4.0)
 	for f in floats:
 		f.y -= 7 * dt; f.life -= dt
 	floats = floats.filter(func(f): return f.life > 0)
@@ -399,6 +402,15 @@ func _draw() -> void:
 	R(222, 26, 32, 62, C("#2a3446"))
 	canal_view(225, 29, 26, 38, f)
 	R(228, 32, 2, 12, Color(1, 1, 1, 0.3)); R(231, 32, 1, 8, Color(1, 1, 1, 0.3)); R(225, 67, 26, 19, C("#1c2232")); R(237, 67, 1, 19, C("#4ff3ff")); R(225, 67, 26, 1, C("#4ff3ff"))
+	if door_o > 0.02:
+		# the glass doors slide apart and daylight (or neon) spills in
+		var gap = door_o * 11.0
+		var lc = Color(1, 0.95, 0.85, 0.35) if f < 0.7 else Color(1, 0.5, 0.85, 0.3)
+		Rf(238 - gap, 29, gap * 2, 57, lc)
+		R(225, 29, 13 - gap, 57, Color(0.11, 0.13, 0.2, 0.55)); R(238 + gap, 29, 13 - gap, 57, Color(0.11, 0.13, 0.2, 0.55))
+		R(237 - gap, 29, 1, 57, C("#4ff3ff")); R(238 + gap, 29, 1, 57, C("#4ff3ff"))
+		draw_polygon(PackedVector2Array([Vector2(238 - gap, 88), Vector2(238 + gap, 88), Vector2(238 + gap * 2.2, 104), Vector2(238 - gap * 2.2, 104)]),
+			PackedColorArray([lc, lc, Color(lc.r, lc.g, lc.b, 0), Color(lc.r, lc.g, lc.b, 0)]))
 	if Game.up("neon") > 0:
 		var rx = roundf(absf(cos(tp * 3)) * 6) + 1
 		R(238 - rx, 44, rx * 2, 10, Color(1, 0.31, 0.85, 0.55)); R(238 - maxf(1, floorf(rx / 3)), 47, maxf(2, floorf(rx / 3) * 2), 4, C("#4ff3ff"))

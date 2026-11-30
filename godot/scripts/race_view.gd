@@ -121,6 +121,8 @@ var tp := 0.0
 var leader := -1
 var order: Array = []
 var cam := 0.0
+var fin_t := 0.0
+const PIXF := preload("res://art/fonts/press_start_2p.woff2")
 var horse_tex: Texture2D
 var silk_tex: Texture2D
 var bg_tex: Texture2D
@@ -168,6 +170,7 @@ func _process(dt: float) -> void:
 			if x[i] >= FIN:
 				order.append(i)
 				if order.size() == 1:
+					fin_t = t
 					call_out.emit("%s wins it!" % h.n)
 					done.emit(i)
 		var lead = 0
@@ -208,6 +211,22 @@ func _draw() -> void:
 		Rr(1, LANE0 + i * LANE_H + 3, 3, 5, Color(horses[i].c))
 		var mv = running and (not order.has(i) or x[i] < TL + 20)
 		_horse(x[i], LANE0 + i * LANE_H + 9, Color(horses[i].c), mv, i)
+	if not order.is_empty():
+		# confetti and a winner banner once the first horse crosses the line
+		var w = order[0]
+		var since = t - fin_t
+		for k in 46:
+			var cx = fmod(k * 37.0 + sin(since * 2 + k) * 6, VW)
+			var cy = fmod(k * 13.0 + since * (18 + k % 5 * 6), VH + 10) - 6
+			Rr(cx, cy, 1, 1, Color(["#ff4fd8", "#4ff3ff", "#c6ff4f", "#ffd24f", "#ffffff"][k % 5]))
+		var font = PIXF
+		var txt = "%s WINS!" % horses[w].n.to_upper()
+		var fs = 20
+		var tw = font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var bx = (VW * K - tw) / 2.0
+		draw_rect(Rect2(bx - 16, 34 * K - 30, tw + 32, 44), Color(0.03, 0.03, 0.08, 0.8))
+		draw_rect(Rect2(bx - 16, 34 * K - 30, tw + 32, 3), Color(horses[w].c))
+		draw_string(font, Vector2(bx, 34 * K + 2), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(horses[w].c).lightened(0.4))
 	# progress bar: where each horse is on the whole track
 	Rr(60, 2, 80, 1, Color(1, 1, 1, 0.3))
 	for i in horses.size():
