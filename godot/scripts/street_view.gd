@@ -456,21 +456,22 @@ func _house(h: Dictionary, night: bool, dusk: bool) -> void:
 			var dark = clampf((fday - 0.6) / 0.15, 0.0, 1.0)
 			var lit = float(posmod(hsh * 7919, 100)) / 100.0 < dark * 0.8
 			R(wx - 1, wy - 1, 8, 11, tr); R(wx, wy, 6, 9, (C("#ffd27a") if hsh % 5 else C("#ffe8c0")) if lit else C("#c88aa0") if dusk else C("#7fa8c0"))
-			var who = posmod(hsh * 31, 100)
-			if who < 35:
+			# only some lit windows at night show someone at home
+			var who = posmod(hsh * 31, 100) if lit else 100
+			if who < 12:
 				# someone at home: a silhouette that sways slowly behind the glass
-				var sc2 = Color(0.16, 0.09, 0.12) if lit else Color(0.2, 0.28, 0.38, 0.55)
+				var sc2 = Color(0.16, 0.09, 0.12)
 				var off = roundf((sin(tp * 0.45 + hsh) + 1.0))
 				R(wx + 1 + off, wy + 1, 2, 3, sc2); R(wx + off, wy + 4, 4, 5, sc2); R(wx + off - (1 if off > 0 else 0), wy + 5, 1, 3, sc2)
-			elif who < 41:
+			elif who < 15:
 				# a cat on the windowsill
-				var cc2 = Color(0.16, 0.09, 0.12) if lit else Color(0.2, 0.28, 0.38, 0.55)
+				var cc2 = Color(0.16, 0.09, 0.12)
 				R(wx + 1, wy + 6, 4, 3, cc2); R(wx + 1, wy + 5, 1, 1, cc2); R(wx + 3, wy + 5, 1, 1, cc2)
 				if int(tp * 0.7 + hsh) % 5 == 0:
 					R(wx + 5, wy + 7, 1, 2, cc2)
-			if who >= 41:
+			if who >= 15:
 				R(wx + 3, wy, 1, 9, tr); R(wx, wy + 4, 6, 1, tr)
-			if not lit and who >= 35:
+			if not lit:
 				Rf(wx, wy, 2, T, Color(1, 1, 1, 0.4))
 	if not h.get("cs", false) and not h.get("rld", false) and i % 4 == 1:
 		var ac = C(["#c83a3a", "#3a5a9a", "#2f6a4a"][i % 3])
