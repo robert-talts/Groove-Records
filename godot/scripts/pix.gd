@@ -23,6 +23,19 @@ func load_art(path: String):
 	return _art[path]
 
 
+## Artist object art: res://art/objects/<name>.png replaces the built-in drawing
+## at the same spot and size. Returns true if it drew something.
+func obj(name: String, r: Rect2, flip := false, tint := Color.WHITE) -> bool:
+	var t = load_art("res://art/objects/%s.png" % name)
+	if t == null:
+		return false
+	if flip:
+		draw_texture_rect(t, Rect2(r.position.x + r.size.x, r.position.y, -r.size.x, r.size.y), false, tint)
+	else:
+		draw_texture_rect(t, r, false, tint)
+	return true
+
+
 ## Draw a texture scaled to width w with its bottom edge at y. Returns its drawn height.
 func art_at(tex: Texture2D, x: float, bottom: float, w: float) -> float:
 	var h = tex.get_height() * w / tex.get_width()
@@ -191,6 +204,8 @@ func spr(n: String, x: float, y: float) -> void:
 	if not SPR.has(n):
 		return
 	var q = SPR[n]
+	if obj(n, Rect2(roundf(x), roundf(y), q[2], q[3])):
+		return
 	draw_texture_rect_region(ATLAS, Rect2(roundf(x), roundf(y), q[2], q[3]), Rect2(q[0], q[1], q[2], q[3]))
 
 
@@ -249,6 +264,8 @@ func cover(x: float, y: float, s: float, gid, i: int, v: int) -> void:
 	var g = Game.genre(gid)
 	var c = C(g.c)
 	var d = posmod(i, 12)
+	if d == 10 and s < 10:
+		d = 11  # the text design is unreadable on tiny sleeves
 	var dk = C("#141824")
 	if v % 3 == 0:
 		draw_circle(Vector2(x + s, y + s / 2), s * 0.46, C(VCOL[(i + v) % VCOL.size()]))

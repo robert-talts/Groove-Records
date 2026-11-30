@@ -68,6 +68,8 @@ func spawn() -> void:
 	if i < 0:
 		i = randi() % Game.s.slots.size()
 	var sp = crate_spot(i)
+	c.crate = i
+	c.flip = randf() * 2.0
 	c.tx = sp.x + randf_range(-3, 3)
 	c.ty = sp.y + randf_range(0, 2)
 	if Game.party != null:
@@ -162,12 +164,15 @@ func sim(dt: float) -> void:
 		match c.st:
 			"in":
 				if at:
-					c.st = "dig"; c.t = 2.4 + randf() * 2.4
+					c.st = "dig"; c.t = 2.4 + randf() * 2.4; c.face = 1
 			"dig":
+				c.face = 1
+				c.flip = c.get("flip", 0.0) + dt
 				if c.t <= 0:
 					var o = browse(c)
 					if o == "buy":
-						c.carry = 1; c.st = "q"; queue.append(c)
+						# pull the records out of the crate, then carry them to the till
+						c.st = "pull"; c.t = 0.7
 					elif o == "miss":
 						c.st = "sad"; c.t = 1.6; c.bub = "?"; c.bt = 1.6
 					else:
@@ -180,6 +185,10 @@ func sim(dt: float) -> void:
 							c.seat = ch; c.st = "to_seat"; c.tx = LOUNGE[ch].x + 6; c.ty = LOUNGE[ch].y + 5
 						else:
 							leave(c)
+			"pull":
+				c.face = 1
+				if c.t <= 0:
+					c.carry = 1; c.st = "q"; queue.append(c)
 			"sad":
 				if c.t <= 0:
 					leave(c)
@@ -343,6 +352,11 @@ func _draw() -> void:
 		R(0, yy, 256, 1, Color(0.31, 0.95, 1, 0.08))
 	vgrad(0, 88, 256, 20, Color(1, 1, 1, 0.07), Color(1, 1, 1, 0)); vgrad(0, 108, 256, 36, Color(0, 0, 0, 0), Color(0, 0, 0, 0.25))
 	_dance_floor()
+	if f < 0.6 and not rainy():
+		# daylight falling through the front window onto the floor
+		var sun = Color(1, 0.93, 0.75, 0.11 * (1.0 - maxf(0, f - 0.45) / 0.15))
+		var clear = Color(sun.r, sun.g, sun.b, 0)
+		draw_polygon(PackedVector2Array([Vector2(5, 70), Vector2(59, 70), Vector2(118, 144), Vector2(42, 144)]), PackedColorArray([sun, sun, clear, clear]))
 	# shop sign
 	R(68, 3, 124, 15, C("#05060c")); R(68, 3, 124, 1, neon); R(68, 17, 124, 1, neon); R(68, 3, 1, 15, neon); R(191, 3, 1, 15, neon)
 	var sc = C("#ff4fd8") if Game.up("neon") > 0 else neon
@@ -485,24 +499,53 @@ func _record_wall() -> void:
 		draw_primitive(PackedVector2Array([Vector2(lx - 1, 21), Vector2(lx + 10, 60), Vector2(lx - 9, 60)]), PackedColorArray([Color(1, 0.91, 0.66, 0.16), Color(1, 0.91, 0.66, 0), Color(1, 0.91, 0.66, 0)]), PackedVector2Array())
 
 
+## A one-pixel nod on the beat when music is playing.
+func _nod() -> float:
+	if not Music.on or Music.trk.is_empty():
+		return 0.0
+	return 1.0 if fmod(tp * Music.trk.bpm / 60.0, 1.0) < 0.18 else 0.0
+
+
 func _counter() -> void:
 	if not (pl.walk_on and pl.scene == "in"):
-		shopkeeper(REG.x, REG.y, 0, false, 0.0)
+		shopkeeper(REG.x, REG.y - _nod(), 0, false, 0.0)
 	for i in Game.staff("clerk"):
 		person({"kind": "robot", "shell": SHELL[i], "glow": GLOW[i]}, 36 + i * 8, 96)
 	var neon = C(_era()[1].n)
-	R(4, 90, 58, 3, C("#c8d0dc")); R(4, 93, 58, 14, C("#1c2232")); spr("plant1", 3, 82); R(4, 104, 58, 1, neon)
-	for x in range(10, 62, 12):
-		R(x, 95, 6, 1, C("#2a3446"))
-	var paying = not queue.is_empty() and queue[0].st == "pay"
-	R(9, 81, 12, 9, Color(0.31, 0.95, 1, 0.25)); R(9, 81, 12, 1, C("#4ff3ff")); R(14, 88, 2, 2, C("#7a8aa0")); R(10, 83, 10, 1, C("#c6ff4f") if paying and int(tp * 6) % 2 else C("#4ff3ff")); R(10, 85, 6, 1, C("#4ff3ff"))
+	if not obj("counter", Rect2(3, 80, 59, 27)):
+		R(4, 90, 58, 3, C("#c8d0dc")); R(4, 93, 58, 14, C("#1c2232")); spr("plant1", 3, 82); R(4, 104, 58, 1, neon)
+		for x in range(10, 62, 12):
+			R(x, 95, 6, 1, C("#2a3446"))
+		var paying = not queue.is_empty() and queue[0].st == "pay"
+		R(9, 81, 12, 9, Color(0.31, 0.95, 1, 0.25)); R(9, 81, 12, 1, C("#4ff3ff")); R(14, 88, 2, 2, C("#7a8aa0")); R(10, 83, 10, 1, C("#c6ff4f") if paying and int(tp * 6) % 2 else C("#4ff3ff")); R(10, 85, 6, 1, C("#4ff3ff"))
 	if not queue.is_empty() and queue[0].st == "pay" and at_register():
 		var h: Dictionary = queue[0]
-		var pr = serve_t / Game.serve_dur()
-		var bx = 35.0 + (maxf(0, pr - 0.85) / 0.15 * 18.0)
-		R(bx, 83, 6, 7, C("#e8f4ff")); R(bx + 1, 85, 4, 3, C("#ff4fd8"))
-		if pr < 0.85:
-			disc(32, 87 - pr * 3, C(h.g.c), 2.2)
+		var pr = clampf(serve_t / Game.serve_dur(), 0.0, 1.0)
+		var skin = C("#f1c27d")
+		var bx = 36.0 + (maxf(0, pr - 0.85) / 0.15 * 22.0)
+		# the open bag waits on the counter
+		R(bx, 83, 7, 7, C("#ff4fd8")); R(bx, 83, 7, 1, C("#ffd1f4")); R(bx + 2, 86, 3, 2, C("#ffffff"))
+		if pr < 0.2:
+			# the customer slides their records across the counter
+			var q = pr / 0.2
+			var sx = lerpf(h.x - 6, 26, q)
+			var sy = lerpf(h.y - 10, 83, q)
+			R(sx + 1, sy - 1, 7, 7, C("#141824")); cover(sx, sy, 7, h.g.id, int(h.get("crate", 0)) * 7 + 3, 1)
+		elif pr < 0.82:
+			# the shopkeeper scans them, then slides them into the bag
+			var q2 = (pr - 0.2) / 0.62
+			var sx2 = 26.0 + maxf(0, q2 - 0.4) / 0.6 * 11.0
+			var sy2 = 83.0 + maxf(0, q2 - 0.4) / 0.6 * 4.0
+			var vis = 7.0 - maxf(0, q2 - 0.7) / 0.3 * 5.0
+			R(sx2 + 1, sy2 - 1, 7, vis, C("#141824")); cover(sx2, sy2, 7, h.g.id, int(h.get("crate", 0)) * 7 + 3, 1)
+			if q2 > 0.4:
+				# redraw the bag's front so the records slip inside it
+				R(bx, 85, 7, 5, C("#ff4fd8")); R(bx + 2, 86, 3, 2, C("#ffffff"))
+			if q2 < 0.4 and int(tp * 10) % 3 == 0:
+				R(sx2, sy2 + 3, 7, T, C("#ff3a3a"))
+			R(24, 88, minf(4, sx2 - 22), 1, skin)
+		else:
+			R(bx - 2, 86, 2, 1, skin)
 
 
 func _crate(i: int) -> void:
@@ -517,10 +560,39 @@ func _crate(i: int) -> void:
 	Rf(p.x + 1, p.y + 10, 20, 1, Color(0, 0, 0, 0.35))
 	for j in n:
 		Rf(p.x + 2 + j * 2.3, p.y - 6 + (j % 2), T, 7, Color(1, 1, 1, 0.22))
-	R(p.x, p.y, 20, 10, C("#2a3446")); R(p.x, p.y, 20, 1, C("#7a8aa0")); Rf(p.x + 1, p.y + 1, 18, T, Color(1, 1, 1, 0.18)); Rf(p.x + 1, p.y + 8 + T, 18, T * 2, Color(0, 0, 0, 0.3)); Rf(p.x, p.y + T * 2, T, 10 - T * 2, Color(1, 1, 1, 0.1))
-	R(p.x, p.y + 9, 20, 1, c); R(p.x, p.y, 1, 10, C("#3a4458")); R(p.x + 19, p.y, 1, 10, C("#3a4458")); R(p.x + 6, p.y + 3, 8, 3, c if g != null else C("#555")); R(p.x + 7, p.y + 4, 6, 1, Color(1, 1, 1, 0.4))
+	if obj("crate", Rect2(p.x, p.y, 20, 10)):
+		R(p.x + 6, p.y + 3, 8, 3, c if g != null else C("#555"))
+	else:
+		R(p.x, p.y, 20, 10, C("#2a3446")); R(p.x, p.y, 20, 1, C("#7a8aa0")); Rf(p.x + 1, p.y + 1, 18, T, Color(1, 1, 1, 0.18)); Rf(p.x + 1, p.y + 8 + T, 18, T * 2, Color(0, 0, 0, 0.3)); Rf(p.x, p.y + T * 2, T, 10 - T * 2, Color(1, 1, 1, 0.1))
+		R(p.x, p.y + 9, 20, 1, c); R(p.x, p.y, 1, 10, C("#3a4458")); R(p.x + 19, p.y, 1, 10, C("#3a4458")); R(p.x + 6, p.y + 3, 8, 3, c if g != null else C("#555")); R(p.x + 7, p.y + 4, 6, 1, Color(1, 1, 1, 0.4))
 	if id != null and u <= 0 and sin(tp * 8.0) > 0:
 		R(p.x + 1, p.y - 7, 18, 6, C("#e0302a")); R(p.x + 3, p.y - 5, 14, 2, C("#ffffff"))
+	if id == null or n == 0:
+		return
+	for cu in cust:
+		if cu.get("crate", -1) != i:
+			continue
+		var hand = C("#f1c27d") if cu.kind == "human" else C(cu.get("shell", "#c8d0dc"))
+		if cu.st == "dig" and absf(cu.x - (p.x + 10)) < 8:
+			# flip through the records one by one: each album lifts so you see its cover, then drops back
+			var k: float = cu.get("flip", 0.0)
+			var step = 0.55
+			var j = int(k / step) % n
+			var ph = fmod(k, step) / step
+			var lift = sin(ph * PI) * 5.0
+			var rx = p.x + 2 + j * 2.3
+			R(rx - 3, p.y - 6 - lift, 7, 7, C("#141824"))
+			cover(rx - 3, p.y - 6 - lift, 7, id, i * 7 + int(k / step), 1)
+			Rf(rx - 3, p.y - 6 - lift, 7, T, Color(1, 1, 1, 0.35))
+			R(rx - 4, p.y - 2 - lift * 0.6, 1, 2, hand); R(rx + 4, p.y - 2 - lift * 0.6, 1, 2, hand)
+		elif cu.st == "pull":
+			# pull the chosen records up and out toward their hands
+			var q = clampf(1.0 - cu.t / 0.7, 0.0, 1.0)
+			var rx2 = lerpf(p.x + 7, cu.x + 2, q)
+			var ry2 = p.y - 6 - sin(q * PI) * 8.0 + q * 2.0
+			R(rx2 + 1, ry2 - 1, 7, 7, C("#141824"))
+			cover(rx2, ry2, 7, id, i * 7 + 3, 1)
+			R(rx2 - 1, ry2 + 3, 1, 2, hand); R(rx2 + 7, ry2 + 3, 1, 2, hand)
 
 
 func _cust(c: Dictionary) -> void:
@@ -532,14 +604,44 @@ func _cust(c: Dictionary) -> void:
 	if c.st == "dance":
 		var d = dance_pose(tp, c.x * 0.37 + c.y)
 		person(c.merged({"face": d.row, "moving": d.moving, "walk": d.walk}), c.x + d.dx, c.y + d.dy)
+	elif c.st == "sad":
+		# shakes their head: not what they came for
+		person(c.merged({"face": 2 if int(tp * 6) % 2 else 3, "moving": false}), c.x, c.y)
+	elif c.st == "q" and not c.moving:
+		# waiting in line: glance around now and then, nod to the music
+		var g = fmod(tp * 0.4 + c.x * 0.13, 4.0)
+		person(c.merged({"face": 2 if g < 0.5 else 3 if g > 3.4 else 0}), c.x, c.y - _nod())
 	else:
 		person(c, c.x, c.y)
-	if c.carry == 1:
-		disc(c.x + 4, c.y - 6, C(c.g.c))
+	var handed = c.st == "pay" and at_register() and serve_t / Game.serve_dur() > 0.2
+	if c.carry == 1 and not handed:
+		_held_records(c)
 	elif c.carry == 2:
-		R(c.x + 3, c.y - 8, 6, 7, C("#e8f4ff")); R(c.x + 4, c.y - 6, 4, 3, C("#ff4fd8"))
-	if c.st == "dig" and fmod(tp * 2.5 + c.x * 0.37, 1.0) < 0.55:
-		disc(c.x - 3, c.y - 9, C(c.g.c))
+		_held_bag(c)
+
+
+## A small stack of records carried at the hip, on the side they're facing.
+func _held_records(c: Dictionary) -> void:
+	var f = int(c.get("face", 0))
+	var hx = c.x - 8 if f == 2 else c.x + 3
+	var hy = c.y - 9 + (roundf(absf(sin(c.walk * 8.0))) if c.moving else 0.0)
+	if f == 1:
+		hx = c.x + 2
+		hy -= 1
+	R(hx + 1, hy - 1, 6, 6, C("#141824"))
+	cover(hx, hy, 6, c.g.id, int(c.get("crate", 0)) * 7 + 3, 1)
+	Rf(hx, hy, 6, T, Color(1, 1, 1, 0.35))
+	R(hx + (5 if f != 2 else 0), hy + 2, 1, 2, C("#f1c27d"))
+
+
+## The shop's pink bag with a record poking out.
+func _held_bag(c: Dictionary) -> void:
+	var f = int(c.get("face", 0))
+	var bx = c.x - 9 if f == 2 else c.x + 3
+	var by = c.y - 8 + (roundf(absf(sin(c.walk * 8.0))) if c.moving else 0.0)
+	R(bx + 1, by - 2, 4, 2, C(c.g.c)); R(bx + 2, by - 2, 2, 1, C("#141824"))
+	R(bx, by, 6, 7, C("#ff4fd8")); R(bx, by, 6, 1, C("#ffd1f4")); R(bx + 2, by + 3, 2, 2, C("#ffffff"))
+	R(bx + 1, by - 1, 1, 1, C("#c83aa0")); R(bx + 4, by - 1, 1, 1, C("#c83aa0"))
 
 
 func _clip_person(c: Dictionary, x: float, yy: float, cut: float) -> void:
@@ -584,6 +686,8 @@ func _chair_back(i: int) -> void:
 	var b: Vector2 = LOUNGE[i]
 	var cc: Color = [C("#ff4fd8"), C("#4ff3ff"), C("#c6ff4f"), C("#ffb24f"), C("#b48cff")][i]
 	var h = roundf(sin(tp * 2.0 + i) * 0.6)
+	if obj("chair_back", Rect2(b.x + 1, b.y - 6 + h, 10, 7), false, cc.lerp(Color.WHITE, 0.6)):
+		return
 	R(b.x + 1, b.y - 6 + h, 10, 7, C("#2a2440")); R(b.x + 2, b.y - 5 + h, 8, 5, cc)
 
 
@@ -592,15 +696,17 @@ func _chair(i: int) -> void:
 	var cc: Color = [C("#ff4fd8"), C("#4ff3ff"), C("#c6ff4f"), C("#ffb24f"), C("#b48cff")][i]
 	var h = roundf(sin(tp * 2.0 + i) * 0.6)
 	Rf(b.x + 1, b.y + 7, 10, 1, Color(0, 0, 0, 0.35)); Rf(b.x + 3, b.y + 5 + h, 6, T, Color(0.31, 0.95, 1, 0.9))
-	R(b.x, b.y + 1 + h, 12, 4, C("#3a3458")); R(b.x + 1, b.y + 1 + h, 10, 1, cc)
-	R(b.x - 1, b.y - 1 + h, 2, 5, C("#3a3458")); R(b.x + 11, b.y - 1 + h, 2, 5, C("#3a3458"))
+	if not obj("chair", Rect2(b.x - 1, b.y - 1 + h, 14, 6), false, cc.lerp(Color.WHITE, 0.6)):
+		R(b.x, b.y + 1 + h, 12, 4, C("#3a3458")); R(b.x + 1, b.y + 1 + h, 10, 1, cc)
+		R(b.x - 1, b.y - 1 + h, 2, 5, C("#3a3458")); R(b.x + 11, b.y - 1 + h, 2, 5, C("#3a3458"))
 	if pl.walk_on and pl.scene == "in" and pl.get("seat", -1) == i:
 		shopkeeper(b.x + 6, b.y + 3 + h, 0, false, 0)
 		R(b.x, b.y + 1 + h, 12, 4, C("#3a3458")); R(b.x + 1, b.y + 1 + h, 10, 1, cc)
 
 
 func _tv(x: float, yv: float) -> void:
-	R(x + 10, yv - 3, 2, 3, C("#555")); R(x, yv, 24, 15, C("#111"))
+	if not obj("tv", Rect2(x, yv - 3, 24, 18)):
+		R(x + 10, yv - 3, 2, 3, C("#555")); R(x, yv, 24, 15, C("#111"))
 	R(x + 1, yv + 1, 22, 12, Color.from_hsv(fmod(tp * 0.07, 1.0), 0.7, 0.25))
 	for k in 6:
 		var hh = 2.0 + absf(sin(tp * 6.0 + k * 1.3)) * 6.0
@@ -627,11 +733,14 @@ func _tank(x: float, yv: float) -> void:
 		draw_colored_polygon(PackedVector2Array([Vector2(fx - dir * 2.4, fy), Vector2(fx - dir * 4, fy - 1.4), Vector2(fx - dir * 4, fy + 1.4)]), cc)
 		draw_circle(Vector2(fx, fy), 1.5, cc)
 		Rf(fx + dir * 1.2, fy - 0.6, T, T, Color.BLACK)
-	R(x, yv, 30, 2, C("#141824")); R(x, yv + 23, 30, 2, C("#141824"))
+	if not obj("fish_tank", Rect2(x, yv, 30, 25)):
+		R(x, yv, 30, 2, C("#141824")); R(x, yv + 23, 30, 2, C("#141824"))
 
 
 func _pod(x: float, yv: float) -> void:
 	var occ = false
+	if obj("pod", Rect2(x, yv, 14, 30)):
+		return
 	R(x, yv + 25, 14, 5, C("#2a3446")); R(x + 1, yv + 2, 12, 23, C("#1c2232")); R(x + 2, yv, 10, 2, C("#2a3446"))
 	Rf(x + 2.3, yv + 3, 9.4, 21, Color(0.47, 0.86, 1, 0.22)); R(x + 1, yv + 22, 12, 1, C("#4ff3ff"))
 
@@ -651,13 +760,17 @@ func _fox_dj(x: float, yv: float) -> void:
 func _dj_booth() -> void:
 	var x = 27.0
 	var yv = 109.0
-	R(x + 1, yv + 3, 32, 16, C("#141824")); R(x, yv, 34, 3, C("#2a3446")); Rf(x, yv, 34, T, C("#9aa6b8"))
-	for k in 15:
-		Rf(x + 3 + k * 2, yv + 15, 1.33, 1, Color.from_hsv(fmod(k * 0.066 + tp * 0.5, 1.0), 1, 1))
+	if not obj("dj_booth", Rect2(x, yv, 34, 19)):
+		R(x + 1, yv + 3, 32, 16, C("#141824")); R(x, yv, 34, 3, C("#2a3446")); Rf(x, yv, 34, T, C("#9aa6b8"))
+		for k in 15:
+			Rf(x + 3 + k * 2, yv + 15, 1.33, 1, Color.from_hsv(fmod(k * 0.066 + tp * 0.5, 1.0), 1, 1))
 	text(x + 17, yv + 11, str(Game.s.get("dj_name", "DJ Fox")).to_upper(), 3, C("#ffb24f"), true, 30, C("#ff8a3d"))
 	for d in [[x + 8, "#ff4fd8"], [x + 26, "#4ff3ff"]]:
 		draw_set_transform(Vector2(d[0], yv), 0, Vector2(1, 0.33))
 		draw_circle(Vector2.ZERO, 4.2, C("#0c0c10")); draw_circle(Vector2.ZERO, 1.2, C(d[1]))
+		# the records spin: a groove highlight sweeps round
+		var a = tp * 5.0 + d[0]
+		draw_line(Vector2(cos(a), sin(a)) * 1.6, Vector2(cos(a), sin(a)) * 3.8, Color(1, 1, 1, 0.35), 0.5)
 		draw_set_transform(Vector2.ZERO)
 
 

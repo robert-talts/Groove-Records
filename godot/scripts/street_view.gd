@@ -256,6 +256,7 @@ func _draw() -> void:
 	R(PX0, 135, SW - PX0, 9, C("#0e1630") if night else C("#3a2a50") if dusk else C("#2a4a5a"))
 	for i in 60:
 		R(PX0 + fmod(i * 31 + tp * 6.0, SW - PX0), 136 + (i * 5) % 8, 4, T, Color(1, 1, 1, 0.18))
+	_ground_fx(night)
 	for o in [0, 470]:
 		R(370 + o, 139, 72, 5, C("#2a3a2a")); R(372 + o, 138, 68, 1, C("#4a5a3a")); R(380 + o, 131, 48, 7, C("#c8a060")); R(378 + o, 130, 52, 1, C("#7a4a22"))
 		for k in 5:
@@ -263,9 +264,12 @@ func _draw() -> void:
 		for q in [[392, "#ff4f6a"], [404, "#ffe24f"], [416, "#c6ff4f"]]:
 			R(q[0] + o, 127, 3, 3, C("#3a8a4a")); R(q[0] + o, 126, 2, 1, C(q[1]))
 	for x in [20, 200, 372, 560, 790, 905, 1076]:
+		if obj("tree", Rect2(x - 10, 72, 22, 52)):
+			continue
 		R(x, 98, 2, 26, C("#3a2a20")); R(x - 8, 76, 18, 14, C("#2f5a3a")); R(x - 5, 72, 12, 6, C("#3a6a44")); R(x - 10, 82, 6, 8, C("#2a4a30")); R(x + 6, 80, 6, 9, C("#2a4a30")); Rf(x - 6, 76, 8, T, Color(1, 1, 1, 0.15))
 	for x in LAMPS:
-		R(x, 78, 1, 46, C("#2a2a32")); R(x - 2, 76, 5, 2, C("#2a2a32")); R(x - 1, 78, 3, 1, C("#ffe9a8") if night else C("#9a9aa2"))
+		if not obj("lamp", Rect2(x - 2, 76, 5, 48)):
+			R(x, 78, 1, 46, C("#2a2a32")); R(x - 2, 76, 5, 2, C("#2a2a32")); R(x - 1, 78, 3, 1, C("#ffe9a8") if night else C("#9a9aa2"))
 		if night:
 			glow2(x, 80, 30, C("#ffe9a8"), 0.18)
 	# De Wallen sign, cart, bench, board
@@ -316,7 +320,14 @@ func _draw() -> void:
 		text(fl.x, fl.y, fl.t, 6, Color(0.5, 1.0, 0.4, clampf(fl.life, 0, 1)))
 	draw_set_transform(Vector2.ZERO)
 	set_meta("tx", Vector2.ZERO)
-	if rainy():
+	_sky_fx(f)
+	if rainy() and _winter():
+		draw_rect(Rect2(0, 0, 256, 144), Color(0.75, 0.8, 0.95, 0.06))
+		for i in 70:
+			var sxx = fmod(i * 53 + sin(tp * 0.8 + i) * 6 + tp * 6, 256)
+			var fs = 2.0 if i % 4 == 0 else 1.0
+			Rf(sxx, fmod(i * 97 + tp * (14 + i % 5 * 3), 150) - 4, fs, fs, Color(1, 1, 1, 0.85))
+	elif rainy():
 		draw_rect(Rect2(0, 0, 256, 144), Color(0.1, 0.14, 0.24, 0.18))
 		for i in 60:
 			Rf(fmod(i * 53 + tp * 20, 256), fmod(i * 97 + tp * 120, 150) - 6, T, 3, Color(0.7, 0.82, 1, 0.45))
@@ -328,6 +339,90 @@ func _draw() -> void:
 	if f > 0.6:
 		draw_rect(Rect2(0, 0, 256, 144), Color(0.04, 0.02, 0.16, minf(1, (f - 0.6) / 0.3) * 0.3))
 	screen_fx(0.35)
+
+
+func _winter() -> bool:
+	return posmod(int(Game.s.m), 12) in [11, 0, 1]
+
+
+## Light pools, wet puddles and lamp reflections on the pavement (world space).
+func _ground_fx(night: bool) -> void:
+	var wet = rainy() and not _winter()
+	if rainy() and _winter():
+		# a dusting of snow on the pavement
+		Rf(PX0, 100, SW - PX0, 24, Color(1, 1, 1, 0.16))
+		for x in range(int(PX0), int(SW), 7):
+			R(x, 100 + (x * 13) % 23, 2, 1, Color(1, 1, 1, 0.35))
+	if night:
+		# warm light spilling from doors and shop windows onto the pavement
+		for h in houses:
+			if h.x + h.w < cam_x - 30 or h.x > cam_x + 290:
+				continue
+			if int(h.i) % 3 == 1:
+				continue
+			var cx = h.x + h.w / 2.0
+			var col = Color(1.0, 0.82, 0.5, 0.16)
+			var clear = Color(col.r, col.g, col.b, 0.0)
+			draw_polygon(PackedVector2Array([Vector2(cx - 6, 100), Vector2(cx + 6, 100), Vector2(cx + 13, 116), Vector2(cx - 13, 116)]), PackedColorArray([col, col, clear, clear]))
+		for spot in [[300.0, Color(1.0, 0.45, 0.85, 0.2)], [CASDOOR, Color(1.0, 0.25, 0.25, 0.18)], [RACEDOOR, Color(0.78, 1.0, 0.3, 0.16)]]:
+			var c2: Color = spot[1]
+			var cl = Color(c2.r, c2.g, c2.b, 0.0)
+			draw_polygon(PackedVector2Array([Vector2(spot[0] - 22, 100), Vector2(spot[0] + 22, 100), Vector2(spot[0] + 34, 120), Vector2(spot[0] - 34, 120)]), PackedColorArray([c2, c2, cl, cl]))
+		for x in LAMPS:
+			if absf(x - cam_x - 128) < 170:
+				draw_set_transform(Vector2(x, 112) + get_meta("tx"), 0, Vector2(14, 4))
+				draw_circle(Vector2.ZERO, 1, Color(1, 0.91, 0.66, 0.1))
+				draw_set_transform(get_meta("tx"))
+	if wet:
+		# shiny wet pavement with puddles that mirror the neon
+		Rf(PX0, 100, SW - PX0, 24, Color(0.4, 0.5, 0.75, 0.08))
+		var px = floorf((cam_x - 40) / 64.0) * 64.0
+		while px < cam_x + 300:
+			var k = int(px / 64.0)
+			var pxx = px + float(posmod(k * 37, 40))
+			var pyy = 104.0 + float(posmod(k * 13, 16))
+			var pw = 6.0 + float(posmod(k * 7, 6))
+			var refl = Color(0.55, 0.65, 0.85, 0.35)
+			for sg in signs:
+				if absf(sg[0] - pxx) < 26:
+					refl = sg[2]
+			draw_set_transform(Vector2(pxx, pyy) + get_meta("tx"), 0, Vector2(pw, 1.6))
+			draw_circle(Vector2.ZERO, 1, Color(0.08, 0.1, 0.18, 0.55))
+			draw_circle(Vector2.ZERO, 0.7, Color(refl.r, refl.g, refl.b, 0.28 + 0.08 * sin(tp * 3 + k)))
+			draw_set_transform(get_meta("tx"))
+			var q = fmod(tp * 1.3 + k * 0.41, 1.0)
+			draw_arc(Vector2(pxx + float(posmod(k * 5, 7)) - 3, pyy), 0.5 + q * 3.0, 0, TAU, 10, Color(0.85, 0.92, 1, 0.45 * (1 - q)), T)
+			px += 64.0
+		if night:
+			for x in LAMPS:
+				if absf(x - cam_x - 128) < 170:
+					var lc = Color(1, 0.91, 0.66, 0.16)
+					draw_polygon(PackedVector2Array([Vector2(x - 1, 101), Vector2(x + 2, 101), Vector2(x + 3, 123), Vector2(x - 2, 123)]), PackedColorArray([lc, lc, Color(lc.r, lc.g, lc.b, 0), Color(lc.r, lc.g, lc.b, 0)]))
+	# steam curling up from the stroopwafel cart
+	for i in 5:
+		var q2 = fmod(tp * 0.35 + i * 0.2, 1.0)
+		draw_circle(Vector2(129 + sin(tp * 1.5 + i * 1.7) * 2.0 + q2 * 3.0, 99 - q2 * 16), 0.8 + q2 * 2.2, Color(1, 1, 1, 0.22 * (1 - q2)))
+
+
+## Morning mist over the canal and autumn leaves (screen space).
+func _sky_fx(f: float) -> void:
+	if f < 0.2:
+		var a = (0.2 - f) / 0.2
+		for i in 6:
+			var y = 118 + i * 4
+			var x = fmod(i * 61 + tp * (3 + i), 320) - 60
+			draw_rect(Rect2(x, y, 140, 3), Color(0.85, 0.88, 0.95, 0.14 * a))
+			draw_rect(Rect2(x - 160, y + 1, 120, 2), Color(0.85, 0.88, 0.95, 0.1 * a))
+		draw_rect(Rect2(0, 120, 256, 24), Color(0.8, 0.85, 0.95, 0.2 * a))
+		draw_rect(Rect2(0, 0, 256, 144), Color(0.85, 0.88, 0.95, 0.06 * a))
+	var mo = posmod(int(Game.s.m), 12)
+	if mo >= 8 and mo <= 10 and not rainy():
+		for i in 7:
+			var q = fmod(tp * 0.06 + i * 0.143, 1.0)
+			var lx = q * 300 - 20
+			var ly = fmod(20 + i * 17 + sin(tp * 1.2 + i) * 6 + q * 70, 130)
+			var lc: Color = [C("#ff8a3d"), C("#e0a040"), C("#c8502a")][i % 3]
+			Rf(lx, ly, 1, T * 2, lc); Rf(lx + (T if int(tp * 4 + i) % 2 else 0), ly + T, 1, T, lc.darkened(0.3))
 
 
 func _player() -> void:
@@ -592,6 +687,9 @@ func _mob(x: float, y: float) -> void:
 
 func _cart() -> void:
 	var x = 118.0
+	if obj("cart", Rect2(x, 82, 24, 31)):
+		person({"kind": "human", "spr": 4}, x + 30, 108)
+		return
 	R(x, 100, 24, 12, C("#c8d0dc")); R(x + 2, 103, 20, 5, C("#ffb24f")); R(x + 2, 112, 2, 1, C("#222")); R(x + 20, 112, 2, 1, C("#222"))
 	R(x + 11, 84, 1, 16, C("#888"))
 	for k in 11:
@@ -604,6 +702,8 @@ func _bench() -> void:
 
 func _board() -> void:
 	var x = 496.0
+	if obj("notice_board", Rect2(x, 82, 19, 30)):
+		return
 	R(x + 2, 96, 1, 16, C("#2a2a32")); R(x + 16, 96, 1, 16, C("#2a2a32")); R(x, 82, 19, 14, C("#3a4458")); R(x + 1, 83, 17, 12, C("#e8dcc0"))
 	for q in [["#ff4fd8", 2, 84], ["#4ff3ff", 9, 85], ["#c6ff4f", 3, 90], ["#ffb24f", 11, 90]]:
 		R(x + q[1], q[2], 5, 4, C(q[0]))
@@ -663,6 +763,8 @@ func _lane(b: Dictionary) -> void:
 ## A skateboard: coloured deck, grip tape and glowing wheels.
 func _skateboard(x: float, y: float, col := "") -> void:
 	x = roundf(x); y = roundf(y)
+	if obj("skateboard", Rect2(x - 6, y - 2, 12, 3)):
+		return
 	var c = C(col) if col != "" else C("#ff4fd8")
 	Rf(x - 6, y + 1, 12, T, Color(0, 0, 0, 0.35))
 	R(x - 5, y - 1, 10, 1, c); R(x - 6, y - 2, 1, 1, c); R(x + 5, y - 2, 1, 1, c); Rf(x - 4, y - 1, 8, T, C("#222"))
@@ -674,6 +776,8 @@ func _vehicle(k: String, x: float, y: float, f: int, mv: bool, col := "") -> voi
 		_skateboard(x, y - 1)
 		return
 	x = roundf(x); y = roundf(y)
+	if obj(k, Rect2(x - 8, y - 11, 16, 11), f < 0):
+		return
 	Rf(x - 8, y - T, 16, 1 + T, Color(0, 0, 0, 0.35))
 	for dx in [-5, 5]:
 		draw_arc(Vector2(x + dx * f, y - 3), 2.6, 0, TAU, 12, C("#111"), 1.0)
