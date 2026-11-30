@@ -1356,7 +1356,7 @@ function laneCollide(dt){if(!walkOn||pl.drive||scene!='out')return;pl.grace=Math
  const b=bikes.find(b=>!b.crash&&Math.abs(b.x-pl.x)<6&&(dir==0||b.d!=dir));if(!b)return;Object.assign(b,{crash:1,ct:0,rx:b.x,ry:127,vx:-b.d*16,vy:-30});
  if(pl.ride)dismount();Object.assign(pl,{path:[],pend:null,dance:0,moving:false,y:120,stun:1.2,grace:3.5});shakeT=.25;beep(160,.08);beep(110,.1,.06);
  toast(pick(['Ouch! You collided with a cyclist.','WHAM. Watch the bike lane!','You and a rider go down in a heap. Sorry!','"Hey! Bike lane!" Somebody\'s having a bad day.']),1)}
-function laneSim(dt){laneCollide(dt);if(!st.done['crash'+st.m]&&(crashT-=dt)<=0){crashT=4+Math.random()*12;const vis=bikes.filter(b=>!b.crash&&Math.abs(b.x-(camX+128))<115);if(vis.length){const b=pick(vis);Object.assign(b,{crash:1,ct:0,rx:b.x,ry:127,vx:b.d*22,vy:-34});st.done['crash'+st.m]=1;beep(160,.08);beep(110,.1,.06)}}
+function laneSim(dt){if(!st.done['crash'+st.m]&&(crashT-=dt)<=0){crashT=4+Math.random()*12;const vis=bikes.filter(b=>!b.crash&&Math.abs(b.x-(camX+128))<115);if(vis.length){const b=pick(vis);Object.assign(b,{crash:1,ct:0,rx:b.x,ry:127,vx:b.d*22,vy:-34});st.done['crash'+st.m]=1;beep(160,.08);beep(110,.1,.06)}}
  for(const b of bikes)if(b.crash){b.ct+=dt;if(b.ry<121||b.vy<0){b.rx+=b.vx*dt;b.vy+=95*dt;b.ry+=b.vy*dt;if(b.ry>=121&&b.vy>0){b.ry=121;b.vy=0}}if(b.ct>3.2&&!b.off){b.off=1;strl.push({...b.look,x:b.rx,y:121,d:-b.d,v:9,shop:false,walk:0,moving:true})}}
  for(const f of fires)f.t+=dt;fires=fires.filter(f=>f.t<3.6)}
 function drawLane(b){const x=Math.round(b.x);

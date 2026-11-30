@@ -216,9 +216,6 @@ func _process(dt: float) -> void:
 			pl.stun -= dt
 		else:
 			_update_player(dt)
-		pl.grace = maxf(0.0, pl.get("grace", 0.0) - dt)
-		if pl.scene == "out" and not pl.drive and cine == null and pl.grace <= 0 and street.collide(pl.pos, 0 if pl.ride == "" else (-1 if pl.face == 2 else 1)):
-			_bump()
 	shop.visible = pl.scene == "in"
 	street.visible = pl.scene == "out"
 	casino.visible = pl.scene == "casino"
