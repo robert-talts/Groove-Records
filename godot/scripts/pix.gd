@@ -99,6 +99,21 @@ func sprite_char(i: int, row: int, fr: int, x: float, y: float) -> void:
 func shopkeeper(x: float, y: float, row: int, moving: bool, walk: float) -> void:
 	var fr = int(walk * 8.0) % 4 if moving else 0
 	Rf(x - 4, y - T, 8, 1 + T, Color(0, 0, 0, 0.32))
+	# the shopkeeper's own sprite sheet (4 walk frames x 4 directions, 16x16)
+	var sk = load_art("res://art/characters/shopkeeper.png")
+	if sk:
+		var ox = roundf(x) - 8
+		var oy = roundf(y) - 16
+		draw_texture_rect_region(sk, Rect2(ox, oy, 16, 16), Rect2(fr * 16, row * 16, 16, 16))
+		if Game.up("walkman") > 0 and Music.on:
+			var hp = C(str(Game.s.get("hp", "#ff4fd8")))
+			var b = 1 if fr % 2 == 1 else 0
+			if row < 2:
+				R(ox + 4, oy + b, 8, 1, C("#c8d0dc")); R(ox + 2, oy + 4 + b, 2, 3, hp); R(ox + 12, oy + 4 + b, 2, 3, hp)
+			else:
+				var cx = ox + 6 if row == 3 else ox + 8
+				R(ox + 6, oy + b, 4, 1, C("#c8d0dc")); R(cx, oy + 4 + b, 2, 3, hp)
+		return
 	sprite_char(0, row, fr, x, y)
 	var ox = roundf(x) - 8
 	var t = roundf(y) - 16 + HEADT[row][fr]
