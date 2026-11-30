@@ -5,6 +5,7 @@ extends Node
 const Chess := preload("res://scripts/chess.gd")
 const ChessBoard := preload("res://scripts/chess_board.gd")
 const CardView := preload("res://scripts/card_view.gd")
+const RaceView := preload("res://scripts/race_view.gd")
 
 var m  # Main
 var G
@@ -771,3 +772,95 @@ func rom_date(id: String) -> void:
 					G.say("%s takes your hand. You're officially dating!" % c.name), G.s.cash < cost))
 		col.add_child(m.btn("Maybe later", m.close_popup))
 		v.add_child(col))
+
+
+# ---------- Canal Downs robo-horse racing ----------
+const HORSES := ["Neon Mare", "Chrome Stallion", "Canal Comet", "Lucky Volt", "Sir Glitch", "Turbo Tulip", "Stroopwafel", "Mars Express",
+	"Rusty Spur", "Quantum Hoof", "Dutch Courage", "Bit Galloper", "Midnight Diesel", "Holo Hooves", "Velvet Piston", "Kroket Kid"]
+const SILKS := ["#ff4fd8", "#4ff3ff", "#c6ff4f", "#ffb24f", "#b48cff", "#ff4a4a"]
+var race = null
+
+
+func _new_field() -> Dictionary:
+	var names = HORSES.duplicate()
+	names.shuffle()
+	var field = []
+	var tot = 0.0
+	for i in 6:
+		var f = randf_range(0.2, 1.0)
+		field.append({"n": names[i], "c": SILKS[i], "form": f})
+		tot += pow(2.6, f * 3.0)
+	for h in field:
+		# odds from each horse's chance, with the track's cut
+		var p = pow(2.6, h.form * 3.0) / tot
+		h.odds = maxi(1, int(roundf(0.8 / p - 1.0)))
+	return {"field": field, "pick": -1, "bet": 0.0, "st": "bet", "msg": "Pick a horse, then place your bet.", "races": 0}
+
+
+func open_races() -> void:
+	if race == null:
+		race = _new_field()
+	m.popup("Canal Downs robo-racing", func(v):
+		v.add_child(m.label("Cash %s · six robo-horses, one winner. Better form, shorter odds. A winning bet pays its odds plus your stake back." % money(G.s.cash), 15, Color("#93a8cc")))
+		var view = RaceView.new(race.field)
+		view.clip_contents = true
+		if race.has("x"):
+			view.x = race.x.duplicate()
+		v.add_child(view)
+		var msg = m.label(race.msg, 18, Color("#ffd27a"))
+		v.add_child(msg)
+		if race.st == "bet":
+			var grid = GridContainer.new()
+			grid.columns = 3
+			grid.add_theme_constant_override("h_separation", 8)
+			for i in race.field.size():
+				var h = race.field[i]
+				var b = m.btn("%d %s  %d/1" % [i + 1, h.n, h.odds], func(): race.pick = i; race.msg = "You like %s at %d/1." % [h.n, h.odds]; open_races())
+				b.toggle_mode = true
+				b.button_pressed = race.pick == i
+				b.add_theme_color_override("font_color", Color(h.c))
+				grid.add_child(b)
+			v.add_child(grid)
+			var bs = []
+			for amt0 in [10, 50, 200]:
+				var amt = roundf(amt0 * K())
+				bs.append(m.btn("Bet " + money(amt), _race_go.bind(amt, view, msg), race.pick < 0 or G.s.cash < amt))
+			bs.append(m.btn("Leave the track", func(): race = null; m.close_popup()))
+			hrow(v, bs)
+		elif race.st == "done":
+			hrow(v, [m.btn("Next race", func(): race = _new_field(); open_races()), m.btn("Leave the track", func(): race = null; m.close_popup())]))
+
+
+func _race_go(amt: float, view, msg: Label) -> void:
+	G.s.cash -= amt
+	race.bet = amt
+	race.st = "run"
+	var h = race.field[race.pick]
+	msg.text = "And they're off! You've got %s on %s." % [money(amt), h.n]
+	# hide the betting buttons while the race runs
+	for c in view.get_parent().get_children():
+		if c is GridContainer or c is HBoxContainer:
+			c.visible = false
+	view.call_out.connect(func(tx): if is_instance_valid(msg): msg.text = tx)
+	view.done.connect(func(w): _race_end(w, view))
+	view.go()
+
+
+func _race_end(w: int, view) -> void:
+	await get_tree().create_timer(1.6).timeout
+	if race == null:
+		return
+	if is_instance_valid(view):
+		race.x = view.x.duplicate()
+	var h = race.field[w]
+	if w == race.pick:
+		var pay = race.bet * (h.odds + 1)
+		G.s.cash += pay
+		race.msg = "%s WINS! You collect %s at %d/1." % [h.n, money(pay), h.odds]
+		if h.odds >= 8:
+			G.s.rep = minf(100, G.s.rep + 1)
+			race.msg += " The whole canal heard about that longshot. +1 rep."
+	else:
+		race.msg = "%s wins. Your %s fades in the stretch. Better luck next race." % [h.n, race.field[race.pick].n]
+	race.st = "done"
+	open_races()

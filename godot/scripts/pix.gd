@@ -77,7 +77,7 @@ func shopkeeper(x: float, y: float, row: int, moving: bool, walk: float) -> void
 	var shade = C("#0a0a12")
 	var glint = C("#8fd8ff")
 	if Game.up("walkman") > 0 and Music.on:
-		var hp = C("#ff4fd8")
+		var hp = C(str(Game.s.get("hp", "#ff4fd8")))
 		if row < 2:
 			Rf(ox + 3, t + 1, 10, T, C("#c8d0dc")); R(ox + 2, t + 4, 2, 3, hp); R(ox + 12, t + 4, 2, 3, hp)
 		else:

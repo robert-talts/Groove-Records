@@ -45,6 +45,10 @@ The Godot version goes beyond the web version where the engine allows:
 - Pixel-art interface: framed panels and buttons, tab icons, a pixel cursor, and a title screen over the canal at night.
 - **Settings** (Esc): fullscreen, window size, music volume, and on/off for bloom, lights, reflections, scanlines, screen shake and retro palette dithering.
 - Three save slots (Load game on the title screen), and controller support: left stick or d-pad moves, A uses, Y walk mode, B bike/boat, X smoke, LB dance, Start pauses. On keyboard, E or Enter uses what's in front of you, and D dances.
+- **Illustrated intro story** with a dialogue box that shows character portraits from `art/portraits/` (see the README there).
+- **Canal cutscene:** the first time you step outside each in-game day, the camera tours the canal with letterbox bars. Drop paintings into `art/cutscenes/` to replace the camera tour. Can be turned off in Settings.
+- **Canal Downs robo-racing:** a racetrack at the far end of the street. Pick one of six robo-horses (better form, shorter odds), bet, and watch the race.
+- **Walkman headphones:** the Headphones button on the radio bar cycles through 9 colours.
 - Dance mode: while walking, press Dance (D key / LB) to bust a move anywhere. The shop has a light-up dance floor where a couple of customers are always grooving; dance with them for hearts.
 
 ## Files

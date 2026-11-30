@@ -2,7 +2,7 @@ extends Node
 ## Player settings (display, sound, effects), saved to user://settings.json. Autoloaded as "Settings".
 
 const PATH := "user://settings.json"
-var d := {"fullscreen": false, "window": 1, "music_vol": 0.8, "bloom": true, "palette": false, "lights": true, "scanlines": true, "shake": true, "reflections": true}
+var d := {"fullscreen": false, "window": 1, "music_vol": 0.8, "bloom": true, "palette": false, "lights": true, "scanlines": true, "shake": true, "reflections": true, "canal_cine": true}
 const WINDOWS := [[960, 810], [1280, 1080], [1600, 1350]]
 
 

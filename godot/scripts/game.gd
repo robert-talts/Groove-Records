@@ -115,6 +115,11 @@ func _ready() -> void:
 
 
 # ---------- helpers ----------
+## Walkman headphone colours you can cycle through.
+const HP_COLS := [["#ff4fd8", "Hot pink"], ["#4ff3ff", "Cyan"], ["#c6ff4f", "Acid lime"], ["#ffb24f", "Sunset orange"], ["#b48cff", "Lilac"],
+	["#ff4a4a", "Cherry red"], ["#e8e4dc", "Pearl white"], ["#ffd24f", "Gold"], ["#2a2a32", "Stealth black"]]
+
+
 func col(hex: String) -> Color:
 	if not _color_cache.has(hex):
 		_color_cache[hex] = Color(hex)

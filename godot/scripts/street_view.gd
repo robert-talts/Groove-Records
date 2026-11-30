@@ -7,10 +7,11 @@ const SW := 1200.0
 const PX0 := -300.0
 const DOORX := 325.0
 const CASDOOR := 1010.0
-const BLOCKS := [[252, 346], [960, 1068]]
+const BLOCKS := [[252, 346], [960, 1068], [1084, 1200]]
+const RACEDOOR := 1142.0
 const CHESS_X := [-262, -205, -150, -95]
 const VEND_SPR := ["#e0c060", "#ff4fd8", "#4ff3ff", "#5dff9a", "#ff4fd8", "#e0c060"]
-const LAMPS := [-250, -150, -40, 95, 236, 452, 580, 680, 860, 1150]
+const LAMPS := [-250, -150, -40, 95, 236, 452, 580, 680, 860]
 
 var pl: Dictionary
 var cam_x := 0.0
@@ -130,7 +131,7 @@ func _process(dt: float) -> void:
 # ---------- clicks ----------
 func spots() -> Array:
 	var a = [{"id": "door", "x": DOORX, "y0": 64, "y1": 106}, {"id": "cart", "x": 130.0, "y0": 84, "y1": 116}, {"id": "bench", "x": 420.0, "y0": 100, "y1": 122},
-		{"id": "board", "x": 505.0, "y0": 80, "y1": 112}, {"id": "coffee", "x": coffee_x, "y0": 70, "y1": 106}, {"id": "casino", "x": CASDOOR, "y0": 60, "y1": 106}]
+		{"id": "board", "x": 505.0, "y0": 80, "y1": 112}, {"id": "coffee", "x": coffee_x, "y0": 70, "y1": 106}, {"id": "casino", "x": CASDOOR, "y0": 60, "y1": 106}, {"id": "races", "x": RACEDOOR, "y0": 40, "y1": 106}]
 	for i in Game.VENDS.size():
 		a.append({"id": "vend" + str(i), "x": Game.VENDS[i][0] + 7.0, "y0": 78, "y1": 106})
 	for i in CHESS_X.size():
@@ -229,6 +230,7 @@ func _draw() -> void:
 	signs = []
 	_shop_front(night)
 	_casino_front(night)
+	_races_front(night)
 	R(PX0, 100, SW - PX0, 24, C("#5c5c64"))
 	for x in range(int(PX0), int(SW), 12):
 		R(x, 100, 1, 24, C("#4e4e56"))
@@ -247,7 +249,7 @@ func _draw() -> void:
 			R(384 + o + k * 9, 133, 5, 3, C("#ffd27a") if night else C("#7fa8c0"))
 		for q in [[392, "#ff4f6a"], [404, "#ffe24f"], [416, "#c6ff4f"]]:
 			R(q[0] + o, 127, 3, 3, C("#3a8a4a")); R(q[0] + o, 126, 2, 1, C(q[1]))
-	for x in [20, 200, 372, 560, 790, 905, 1110]:
+	for x in [20, 200, 372, 560, 790, 905, 1076]:
 		R(x, 98, 2, 26, C("#3a2a20")); R(x - 8, 76, 18, 14, C("#2f5a3a")); R(x - 5, 72, 12, 6, C("#3a6a44")); R(x - 10, 82, 6, 8, C("#2a4a30")); R(x + 6, 80, 6, 9, C("#2a4a30")); Rf(x - 6, 76, 8, T, Color(1, 1, 1, 0.15))
 	for x in LAMPS:
 		R(x, 78, 1, 46, C("#2a2a32")); R(x - 2, 76, 5, 2, C("#2a2a32")); R(x - 1, 78, 3, 1, C("#ffe9a8") if night else C("#9a9aa2"))
@@ -486,6 +488,43 @@ func _casino_front(night: bool) -> void:
 	draw_polyline(PackedVector2Array([Vector2(D - 15, 95), Vector2(D - 12, 98), Vector2(D - 10, 96)]), C("#b0102a"), 1.0)
 	draw_polyline(PackedVector2Array([Vector2(D + 10, 96), Vector2(D + 12, 98), Vector2(D + 15, 95)]), C("#b0102a"), 1.0)
 	signs.append([x + w / 2, 50, C("#ff3a3a")]); signs.append([D, 80, C("#ff5050")])
+
+func _races_front(night: bool) -> void:
+	var x = 1084.0
+	var w = 116.0
+	var D = RACEDOOR
+	# grandstand roof and floodlights peeking over the wall
+	R(x + 4, 22, w - 8, 10, C("#2a2a3a")); R(x + 2, 20, w - 4, 3, C("#3a3a4a"))
+	for k in range(0, int(w - 12), 5):
+		R(x + 8 + k, 26 + (k / 5) % 2, 3, 3, C(["#ff4fd8", "#4ff3ff", "#c6ff4f", "#ffb24f", "#e8e4dc"][(k / 5) % 5]))
+	for fx in [x + 10, x + w - 12]:
+		R(fx, 2, 2, 20, C("#3a3a44")); R(fx - 4, 0, 10, 4, C("#ffe9a8") if night else C("#c8c8b0"))
+		if night:
+			glow2(fx + 1, 3, 26, C("#ffe9a8"), 0.25)
+	# green wall with a white fence and a big neon sign
+	R(x, 32, w, 68, C("#1e4a2e")); R(x, 32, w, 1, C("#e8e4dc"))
+	for k in range(0, int(w), 8):
+		R(x + k, 88, 1, 12, C("#e8e4dc"))
+	R(x, 88, w, 1, C("#e8e4dc")); R(x, 93, w, 1, C("#e8e4dc"))
+	R(x + 8, 38, w - 16, 18, C("#05060c")); R(x + 8, 38, w - 16, T, C("#c6ff4f")); R(x + 8, 56 - T, w - 16, T, C("#c6ff4f"))
+	text(x + w / 2, 49, "CANAL DOWNS", 7, C("#e8ffd0") if int(tp * 1.3) % 7 else C("#c6ff4f"), true, w - 22, C("#c6ff4f"))
+	text(x + w / 2, 55, "ROBO-RACING", 3, C("#ffd27a"))
+	# a little neon horse that gallops on the sign
+	var fr = int(tp * 6) % 2
+	var hx = x + 16
+	var hy = 72
+	var hc = C("#ff4fd8")
+	R(hx, hy - 5, 10, 3, hc); R(hx + 8, hy - 8, 3, 3, hc); R(hx + 10, hy - 8, 2, 2, hc); R(hx - 2, hy - 6, 2, 1, hc)
+	R(hx + (0 if fr else 1), hy - 2, 1, 3, hc); R(hx + (8 if fr else 9), hy - 2, 1, 3, hc)
+	R(hx + w - 44, hy - 5, 10, 3, C("#4ff3ff")); R(hx + w - 44 - 2, hy - 8, 3, 3, C("#4ff3ff")); R(hx + w - 46, hy - 8, 2, 2, C("#4ff3ff"))
+	R(hx + w - 43 + (0 if fr else 1), hy - 2, 1, 3, C("#4ff3ff")); R(hx + w - 36 + (0 if fr else 1), hy - 2, 1, 3, C("#4ff3ff"))
+	# the gate
+	R(D - 12, 62, 24, 38, C("#141a14")); R(D - 11, 64, 22, 36, C("#2a3a2a"))
+	for k in range(0, 22, 3):
+		R(D - 11 + k, 64, 1, 36, C("#7a8a7a"))
+	R(D - 13, 60, 26, 3, C("#c6ff4f")); text(D, 59, "TICKETS", 3, C("#c6ff4f"))
+	signs.append([x + w / 2, 46, C("#c6ff4f")]); signs.append([D, 62, C("#c6ff4f")])
+
 
 func _mob(x: float, y: float) -> void:
 	person({"kind": "cyborg", "shirt": "#1c1c24", "skin": "#e0ac69", "hair": "#141414"}, x, y)

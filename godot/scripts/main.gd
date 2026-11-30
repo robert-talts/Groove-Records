@@ -10,6 +10,7 @@ const CasinoView := preload("res://scripts/casino_view.gd")
 const HboatView := preload("res://scripts/hboat_view.gd")
 const Activities := preload("res://scripts/activities.gd")
 const Lighting := preload("res://scripts/lighting.gd")
+const Cutscene := preload("res://scripts/cutscene.gd")
 const UiArt := preload("res://scripts/ui_art.gd")
 const PALETTE := ["#05060c", "#0e1222", "#141824", "#1c2232", "#2a3446", "#3a4458", "#5a6478", "#7a8aa0", "#9aa6b8", "#c8d0dc", "#e8f4ff", "#14103c", "#2a1038", "#5a1e70", "#3a1a6a", "#b48cff", "#ff4fd8", "#ff6ab0", "#c83aa8", "#7a1a3a", "#4ff3ff", "#2a8ad8", "#1a5aa0", "#0e1630", "#78c8ff", "#5a8cff", "#c6ff4f", "#5dff9a", "#2f8a3a", "#1e4a2a", "#ffe24f", "#ffd27a", "#ffb24f", "#ff8a3d", "#e0883a", "#ff4f6a", "#c8102e", "#6a0814", "#8a5a36", "#5a3a22", "#3a2214", "#b07a3a", "#e8dcc0", "#f1c27d", "#c68642", "#8d5524", "#7fa8c0", "#2a4a5a"]
 
@@ -103,6 +104,7 @@ var toasts: VBoxContainer
 var overlay: PanelContainer
 var walk_btn: Button
 var dance_btn: Button
+var hp_btn: Button
 var smoke_btn: Button
 var music_btn: Button
 var radio_row: HBoxContainer
@@ -125,6 +127,22 @@ var title_mode := false
 var title_t := 0.0
 var title_box: Control
 var had_party := false
+var cutscene
+var story = null  # intro story state {i, l, ch}
+var cine = null   # canal cutscene state
+var dlg: PanelContainer
+var dlg_port: TextureRect
+var dlg_port_box: PanelContainer
+var dlg_name: Label
+var dlg_tag: PanelContainer
+var dlg_text: Label
+var cine_ui: Control
+var cine_cap: Label
+var cine_art: TextureRect
+## Canal cutscene shots: [camera from, camera to, caption]. Replaced by artist
+## paintings automatically when res://art/cutscenes/canal_1.png (2, 3...) exist.
+const CINE_SHOTS := [[-290, -200, "The robot chess park"], [540, 640, "De Wallen"], [930, 1010, "The Lucky 7"], [1060, 1140, "Canal Downs"],
+	[380, 470, "Houseboats on the canal"], [120, 220, "Stroopwafels and neon"]]
 
 
 func _ready() -> void:
@@ -136,6 +154,7 @@ func _ready() -> void:
 	street = StreetView.new(); street.pl = pl; world.add_child(street)
 	casino = CasinoView.new(); casino.pl = pl; world.add_child(casino)
 	hboat = HboatView.new(); hboat.pl = pl; world.add_child(hboat)
+	cutscene = Cutscene.new(); cutscene.visible = false; world.add_child(cutscene)
 	lighting = Lighting.new()
 	world.add_child(lighting)
 	fx_layer = Node2D.new()
@@ -182,7 +201,11 @@ func _process(dt: float) -> void:
 		pl.pos.y = 112
 		Game.s.mt = 52.0
 		street.sim(dt)
-	var running = not paused and overlay == null and not Game.s.over and not title_mode
+	if story != null:
+		_story_tick(dt)
+	if cine != null:
+		_cine_tick(dt)
+	var running = not paused and overlay == null and not Game.s.over and not title_mode and story == null and cine == null
 	if running:
 		var d = dt * speed
 		Game.tick(d)
@@ -194,6 +217,9 @@ func _process(dt: float) -> void:
 	street.visible = pl.scene == "out"
 	casino.visible = pl.scene == "casino"
 	hboat.visible = pl.scene == "hboat"
+	cutscene.visible = story != null and cutscene.art != "open"
+	if cutscene.visible:
+		shop.visible = false; street.visible = false; casino.visible = false; hboat.visible = false
 	if smoke_t > 0:
 		smoke_t -= dt
 		if randf() < dt * 9:
@@ -213,7 +239,7 @@ func _process(dt: float) -> void:
 	var win = get_window().size
 	post_rect.material.set_shader_parameter("cell", SCALE * minf(win.x / 1280.0, win.y / 1080.0))
 	water_rect.visible = S.reflections and pl.scene == "out"
-	var view = {"in": shop, "out": street, "casino": casino, "hboat": hboat}[pl.scene]
+	var view = cutscene if cutscene.visible else {"in": shop, "out": street, "casino": casino, "hboat": hboat}[pl.scene]
 	lighting.sync(view.lights(), Vector2(-street.cam_x, 0) if pl.scene == "out" else Vector2.ZERO, view.ambient(), S.lights)
 	if pl.scene != last_scene:
 		if last_scene != "":
@@ -455,6 +481,8 @@ func _spot(id: String) -> void:
 		act.open_coffee()
 	elif id == "casino":
 		_go_casino()
+	elif id == "races":
+		act.open_races()
 	elif id.begins_with("vend"):
 		act.open_vend(int(id.substr(4)))
 	elif id.begins_with("chess"):
@@ -481,6 +509,10 @@ func _spot(id: String) -> void:
 func _go_out() -> void:
 	pl.scene = "out"; pl.pos = Vector2(street.DOORX, 104); pl.path = []; pl.seat = -1
 	Game.say("You step out onto the canal.", false)
+	var key = "cine" + str(Game.s.m)
+	if Settings.d.get("canal_cine", true) and not Game.s.done.has(key):
+		Game.s.done[key] = 1
+		_cine_start.call_deferred()
 
 
 func _go_in() -> void:
@@ -532,6 +564,20 @@ func _dismount() -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
+	var press = (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT) or (e is InputEventKey and e.pressed and not e.echo) or (e is InputEventJoypadButton and e.pressed)
+	if story != null and overlay == null:
+		if press:
+			if (e is InputEventKey and e.keycode == KEY_ESCAPE) or (e is InputEventJoypadButton and e.button_index == JOY_BUTTON_B):
+				_story_end()
+			else:
+				_story_adv()
+			get_viewport().set_input_as_handled()
+		return
+	if cine != null:
+		if press:
+			_cine_end()
+			get_viewport().set_input_as_handled()
+		return
 	if overlay != null:
 		return
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
@@ -722,7 +768,7 @@ func close_popup() -> void:
 
 
 func _next_event() -> void:
-	if overlay != null or events.is_empty():
+	if overlay != null or events.is_empty() or story != null or cine != null:
 		return
 	var e = events.pop_front()
 	popup(e.t, func(v):
@@ -849,6 +895,8 @@ func _build_ui() -> void:
 	radio_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	radio_row.add_child(radio_lbl)
 	radio_row.add_child(btn("Station >", func(): _tune(1)))
+	hp_btn = btn("Headphones", _cycle_hp)
+	radio_row.add_child(hp_btn)
 	v.add_child(radio_row)
 	Music.track_changed.connect(_radio_ui)
 	var tabs = HBoxContainer.new()
@@ -877,11 +925,26 @@ func _hud() -> void:
 	lbl.Rank.text = Game.rank()
 	music_btn.text = "Music: on" if Music.on else "Music: off"
 	radio_row.visible = Game.up("walkman") > 0
+	hp_btn.add_theme_color_override("font_color", Color(str(Game.s.get("hp", "#ff4fd8"))))
 	var n = int(Game.s.joints) + int(Game.s.cigs)
 	dance_btn.visible = pl.walk_on
 	dance_btn.text = "Stop dancing" if pl.dance else "Dance"
 	smoke_btn.visible = n > 0
 	smoke_btn.text = "Smoke (%d)" % n
+
+
+## Cycle the Walkman headphone colour.
+func _cycle_hp() -> void:
+	var cols = Game.HP_COLS
+	var cur = str(Game.s.get("hp", cols[0][0]))
+	var i = 0
+	for k in cols.size():
+		if cols[k][0] == cur:
+			i = k
+	var nx = cols[(i + 1) % cols.size()]
+	Game.s.hp = nx[0]
+	hp_btn.add_theme_color_override("font_color", Color(nx[0]))
+	Game.say("%s headphones on." % nx[1], false)
 
 
 func _tune(d: int) -> void:
@@ -1111,16 +1174,6 @@ func _on_toast(msg: String) -> void:
 
 
 # ---------- title screen and intro story ----------
-const STORY := [
-	["Amsterdam, 2069.", "The sea is higher now, but the canals still glow at night, and it still rains most days."],
-	["A message from Mom's lawyer bot", "Attached: one hologram. \"Hey, kiddo. It's me. If you're watching this, the shop is yours now.\""],
-	["Back when everyone swore vinyl was dead", "Mom opened a record shop in a narrow canal house anyway. You grew up behind that counter, sorting crates and arguing about B-sides."],
-	["The last few years were hard", "The shop is dusty, dark, and down to two crates of records."],
-	["Mom", "\"Everybody streams music straight into their heads now. But people still want something they can hold. Dust off the crates, find out what people love, and keep the music playing. I love you, kiddo.\""],
-	["January 2070", "You flip the sign, and the neon flickers on. \"Okay, Mom. Let's do this.\""],
-]
-
-
 func _title() -> void:
 	if overlay:
 		overlay.queue_free()
@@ -1240,6 +1293,8 @@ func _new_game() -> void:
 			var used = not Game.slot_info(i).is_empty()
 			v.add_child(btn(_slot_label(i) + ("  (overwrite)" if used else ""), func():
 				Game.slot = i
+				if story.button_pressed:
+					self.story = {"i": 0, "l": 0, "ch": 0.0}
 				Game.new_game(le.text)
 				_close_title()
 				if story.button_pressed:
@@ -1259,7 +1314,7 @@ func _settings() -> void:
 	popup("Settings", func(v):
 		var S = Settings.d
 		var toggles = [["fullscreen", "Fullscreen"], ["bloom", "Neon bloom"], ["palette", "Retro palette dithering"], ["lights", "Dynamic lights"],
-			["reflections", "Canal reflections"], ["scanlines", "Scanlines"], ["shake", "Screen shake"]]
+			["reflections", "Canal reflections"], ["scanlines", "Scanlines"], ["shake", "Screen shake"], ["canal_cine", "Canal cutscenes"]]
 		var grid = GridContainer.new()
 		grid.columns = 2
 		grid.add_theme_constant_override("h_separation", 24)
@@ -1294,16 +1349,224 @@ func _settings() -> void:
 			paused = was_paused if not title_mode else true)))
 
 
-func _story(i: int) -> void:
-	if i >= STORY.size():
-		_start()
+## The illustrated intro story, with the dialogue box.
+func _story(_i := 0) -> void:
+	story = {"i": 0, "l": 0, "ch": 0.0}
+	paused = true
+	pl.walk_on = false; pl.scene = "in"; pl.ride = ""; pl.drive = false
+	_dlg_build()
+	dlg.visible = true
+	_story_scene()
+
+
+func _story_scene() -> void:
+	var sc = Cutscene.STORY[story.i]
+	cutscene.show_art(sc.art)
+	fade_rect.color.a = 1.0
+	create_tween().tween_property(fade_rect, "color:a", 0.0, 2.2 if sc.art == "open" else 0.6)
+	_story_line()
+
+
+func _story_line() -> void:
+	var ln = Cutscene.STORY[story.i].lines[story.l]
+	cutscene.set_meta("line", story.l)
+	story.ch = 0.0
+	dlg_set(ln[0], ln[1])
+
+
+func _story_tick(dt: float) -> void:
+	story.ch += dt * 40.0
+	dlg_text.visible_characters = int(story.ch)
+
+
+func _story_adv() -> void:
+	if dlg_text.visible_characters >= 0 and dlg_text.visible_characters < dlg_text.text.length():
+		story.ch = dlg_text.text.length()
+		dlg_text.visible_characters = -1
 		return
-	popup(STORY[i][0], func(v):
-		v.add_child(label(STORY[i][1], 20))
-		var h = HBoxContainer.new()
-		h.add_child(btn("Continue >" if i < STORY.size() - 1 else "Open the doors", _story.bind(i + 1)))
-		h.add_child(btn("Skip intro", _start))
-		v.add_child(h))
+	story.l += 1
+	if story.l >= Cutscene.STORY[story.i].lines.size():
+		story.l = 0
+		story.i += 1
+		if story.i >= Cutscene.STORY.size():
+			_story_end()
+			return
+		_story_scene()
+		return
+	_story_line()
+
+
+func _story_end() -> void:
+	story = null
+	if dlg:
+		dlg.visible = false
+	cutscene.visible = false
+	_start()
+
+
+# ---------- dialogue box with a character portrait ----------
+## Portraits load from res://art/portraits/<name>.png (e.g. mom.png, mira.png).
+## Without a file the box simply shows no portrait.
+func _dlg_build() -> void:
+	if dlg:
+		return
+	dlg = PanelContainer.new()
+	dlg.position = Vector2(30, 548)
+	dlg.size = Vector2(1220, 160)
+	dlg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dlg.add_theme_stylebox_override("panel", UiArt.frame(Color("#080a1a"), Color("#4ff3ff"), Color("#2a3556"), 3))
+	dlg.theme = theme
+	ui.add_child(dlg)
+	var h = HBoxContainer.new()
+	h.add_theme_constant_override("separation", 18)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dlg.add_child(h)
+	dlg_port_box = PanelContainer.new()
+	dlg_port_box.add_theme_stylebox_override("panel", UiArt.frame(Color("#141030"), Color("#ff4fd8"), Color("#4ff3ff"), 3))
+	dlg_port_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(dlg_port_box)
+	dlg_port = TextureRect.new()
+	dlg_port.custom_minimum_size = Vector2(128, 128)
+	dlg_port.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	dlg_port.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	dlg_port.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	dlg_port.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dlg_port_box.add_child(dlg_port)
+	var v = VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(v)
+	dlg_tag = PanelContainer.new()
+	var tsb = StyleBoxFlat.new()
+	tsb.bg_color = Color("#ff4fd8")
+	tsb.set_content_margin_all(6)
+	dlg_tag.add_theme_stylebox_override("panel", tsb)
+	dlg_tag.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	dlg_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(dlg_tag)
+	dlg_name = label("", 12, Color.WHITE)
+	dlg_name.add_theme_font_override("font", PIX_FONT)
+	dlg_tag.add_child(dlg_name)
+	dlg_text = label("", 24, Color("#e8ecff"))
+	dlg_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	dlg_text.custom_minimum_size = Vector2(900, 84)
+	dlg_text.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(dlg_text)
+	var hint = label("Click, E or Enter to continue · Esc skips", 13, Color("#5a6a90"))
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	v.add_child(hint)
+
+
+func dlg_set(who: String, txt: String) -> void:
+	_dlg_build()
+	dlg_tag.visible = who != ""
+	dlg_name.text = who.to_upper()
+	dlg_text.text = txt
+	dlg_text.visible_characters = 0
+	var path = "res://art/portraits/%s.png" % who.to_lower().replace(" ", "_").replace("-", "_")
+	var tex = load(path) if who != "" and ResourceLoader.exists(path) else null
+	dlg_port.texture = tex
+	dlg_port_box.visible = tex != null
+	# small pixel-art portraits stay crisp; big illustrated ones get smooth scaling
+	if tex:
+		dlg_port.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if tex.get_width() <= 128 else CanvasItem.TEXTURE_FILTER_LINEAR
+
+
+# ---------- canal cutscene: the first time you step outside each day ----------
+func _cine_start() -> void:
+	if cine != null or story != null or overlay != null:
+		return
+	var shots = []
+	for i in range(1, 9):
+		var path = "res://art/cutscenes/canal_%d.png" % i
+		if ResourceLoader.exists(path):
+			shots.append({"img": load(path), "cap": ""})
+	if shots.is_empty():
+		var pool = CINE_SHOTS.duplicate()
+		pool.shuffle()
+		for sh in pool.slice(0, 3):
+			shots.append({"a": float(sh[0]), "b": float(sh[1]), "cap": sh[2]})
+	shots[0].cap = "%s · %s" % [Game.date_str(Game.s.m), shots[0].cap] if shots[0].cap != "" else Game.date_str(Game.s.m)
+	cine = {"shots": shots, "i": 0, "t": 0.0, "dur": 3.4, "pos": pl.pos, "walk": pl.walk_on}
+	pl.walk_on = false
+	if cine_ui == null:
+		cine_ui = Control.new()
+		cine_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ui.add_child(cine_ui)
+		cine_art = TextureRect.new()
+		cine_art.size = Vector2(1280, 720)
+		cine_art.pivot_offset = Vector2(640, 360)
+		cine_art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		cine_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		cine_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		cine_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cine_ui.add_child(cine_art)
+		for y in [0, 650]:
+			var bar = ColorRect.new()
+			bar.color = Color("#030308")
+			bar.position = Vector2(0, y)
+			bar.size = Vector2(1280, 70)
+			bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			cine_ui.add_child(bar)
+		cine_cap = label("", 13, Color("#ffd27a"))
+		cine_cap.add_theme_font_override("font", PIX_FONT)
+		cine_cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cine_cap.position = Vector2(0, 668)
+		cine_cap.size = Vector2(1280, 40)
+		cine_ui.add_child(cine_cap)
+		var skip = label("click to skip", 12, Color("#4a5470"))
+		skip.position = Vector2(1120, 24)
+		cine_ui.add_child(skip)
+	cine_ui.visible = true
+	toasts.visible = false
+	_cine_shot()
+
+
+func _cine_shot() -> void:
+	var sh = cine.shots[cine.i]
+	fade_rect.color.a = 1.0
+	create_tween().tween_property(fade_rect, "color:a", 0.0, 0.6)
+	cine_cap.text = sh.cap
+	cine_art.visible = sh.has("img")
+	if sh.has("img"):
+		cine_art.texture = sh.img
+	else:
+		pl.pos = Vector2(sh.a, 112)
+		street.cam_f = clampf(sh.a - 128, street.PX0, street.SW - 256)
+
+
+func _cine_tick(dt: float) -> void:
+	cine.t += dt
+	street.sim(dt)
+	var sh = cine.shots[cine.i]
+	var k = cine.t / cine.dur
+	if sh.has("img"):
+		cine_art.scale = Vector2.ONE * (1.0 + 0.08 * k)
+		cine_art.position = Vector2(-24 * k, 0)
+	else:
+		pl.pos.x = lerpf(sh.a, sh.b, k)
+	cine_cap.modulate.a = clampf(minf(cine.t * 2.0, (cine.dur - cine.t) * 2.0), 0, 1)
+	if cine.t >= cine.dur:
+		cine.i += 1
+		cine.t = 0.0
+		if cine.i >= cine.shots.size():
+			_cine_end()
+		else:
+			_cine_shot()
+
+
+func _cine_end() -> void:
+	if cine == null:
+		return
+	pl.pos = cine.pos
+	pl.walk_on = cine.walk
+	street.cam_f = clampf(pl.pos.x - 128, street.PX0, street.SW - 256)
+	cine = null
+	cine_ui.visible = false
+	toasts.visible = true
+	fade_rect.color.a = 1.0
+	create_tween().tween_property(fade_rect, "color:a", 0.0, 0.5)
+	_next_event()
 
 
 func _start() -> void:
