@@ -11,7 +11,7 @@ function chr(i,row,fr,x,y){const q=SPR['char'+i];cx.drawImage(ATL,q[0]+fr*16,q[1
 function sprPerson(o,x,y){let row=0;const mv=o.moving;if(o.face!=null)row=o.face;else if(mv){const dx=(o.tx??o.x)-o.x,dy=(o.ty??o.y)-o.y;row=Math.abs(dx)>Math.abs(dy)?(dx<0?2:3):(dy<0?1:0)}
  const fr=mv?((o.walk*8|0)%4):0;Rf(x-4,y-T,8,1+T,'rgba(0,0,0,.32)');chr(o.spr,row,fr,x,y);if(o.me)swag(row,fr,Math.round(x)-8,Math.round(y)-16)}
 const HEADT=[[0,1,0,1],[1,0,1,0],[1,0,1,0],[1,0,1,0]];
-function swag(row,fr,ox,oy){const t=oy+HEADT[row][fr],C='#141414',G='#ffd24f',S='#0a0a12';if(st&&st.up.walkman&&music){const hp='#ff4fd8';if(row<2){Rf(ox+3,t+1,10,T,'#c8d0dc');R(ox+2,t+4,2,3,hp);R(ox+12,t+4,2,3,hp)}else{Rf(ox+5,t,6,T,'#c8d0dc');R(row==2?ox+8:ox+6,t+4,2,3,hp)}}
+function swag(row,fr,ox,oy){const t=oy+HEADT[row][fr],C='#141414',G='#ffd24f',S='#0a0a12';if(st&&st.up.walkman&&music){const hp=st.hp||'#ff4fd8';if(row<2){Rf(ox+3,t+1,10,T,'#c8d0dc');R(ox+2,t+4,2,3,hp);R(ox+12,t+4,2,3,hp)}else{Rf(ox+5,t,6,T,'#c8d0dc');R(row==2?ox+8:ox+6,t+4,2,3,hp)}}
  if(row==0){R(ox+4,t+1,8,2,C);Rf(ox+3,t+3,10,T*2,C);Rf(ox+7.33,t+1.33,1.33,T,G);R(ox+4,t+6,3,2,S);R(ox+9,t+6,3,2,S);Rf(ox+7,t+6,2,T,S);Rf(ox+4+T,t+6+T,T,T,'#8fd8ff');Rf(ox+9+T,t+6+T,T,T,'#8fd8ff');Rf(ox+6,t+10,4,T,G);Rf(ox+7.67,t+10+T,T*2,T*2,G)}
  else if(row==1){R(ox+4,t+1,8,3,C);R(ox+7,t+3,2,1,'#3a3a3a');R(ox+4,t+4,8,3,'#8a5a36');Rf(ox+5,t+4+T,1,2,'#6a4026');Rf(ox+8,t+4+T,1,2,'#6a4026');Rf(ox+10,t+5,1,1,'#6a4026');R(ox+6,t+7,4,1,'#f1c27d');Rf(ox+5,t+8+T,6,T,G)}
  else if(row==2){R(ox+4,t+1,8,2,C);Rf(ox+1,t+3,7,T*2,C);R(ox+6,t+6,2,2,S);Rf(ox+8,t+6,3,T,S);Rf(ox+6+T,t+6+T,T,T,'#8fd8ff');Rf(ox+6,t+9+T,3,T,G)}
@@ -220,6 +220,8 @@ function sched(){if(!ac)return;try{if(!rad.trk)newTrack();let T=rad.trk;const sp
   if(S.pad&&s==0&&rad.bar%2==0)for(const iv of [0,2,4])voice(midi(T.root+12+T.deg(ch+iv)),mNext,sp*30,'triangle',.018,1500);
   mNext+=sp;mStep++}}catch(e){}}
 function setMusic(on){music=on;rad.on=on;if(on){ensureAC();if(!rad.trk)newTrack();if(!mT){mNext=0;mT=setInterval(sched,50)}}else{clearInterval(mT);mT=null}radioUI()}
+const HP_COLS=[['#ff4fd8','Hot pink'],['#4ff3ff','Cyan'],['#c6ff4f','Acid lime'],['#ffb24f','Sunset orange'],['#b48cff','Lilac'],['#ff4a4a','Cherry red'],['#e8e4dc','Pearl white'],['#ffd24f','Gold'],['#2a2a32','Stealth black']];
+function cycleHP(){const i=HP_COLS.findIndex(c=>c[0]==(st.hp||HP_COLS[0][0])),n=HP_COLS[(i+1)%HP_COLS.length];st.hp=n[0];const b=$('#hpB');if(b)b.style.color=n[0];toast(n[1]+' headphones on.',1)}
 function tuneRadio(d){const n=st.up.walkman?RSTATIONS.length:1;rad.st=((rad.st+d)%n+n)%n;st.radio=rad.st;rad.trk=null;mStep=0;if(music){newTrack();if(ac)mNext=ac.currentTime+.05}radioUI();beep(900,.03)}
 function radioUI(){const el=$('#radio');if(!el||!st)return;if(st.radio!=null&&st.radio!==rad.st&&!music)rad.st=st.radio;const W=st&&st.up.walkman;el.hidden=!W;if(!W)return;const S=RSTATIONS[rad.st];$('#radSt').textContent=S.n;$('#radTr').textContent=music&&rad.trk?`♪ ${rad.trk.name} · ${S.d}`:`Walkman off · ${S.d}`;$('#radPw').textContent=music?'Stop':'Play'}
 
@@ -482,6 +484,8 @@ function act(a,p){
  else if(a=='dance')toggleDance();
  else if(a=='chess')chessAct(p);
  else if(a=='slot')slotAct(p);
+ else if(a=='hp')cycleHP();
+ else if(a=='race')raceAct(p);
  else if(a=='pk')pkAct(p);
  else if(a=='hb')hbAct(p);
  else if(a=='rom')romAct(p);
@@ -977,7 +981,7 @@ function goOut(){scene='out';Object.assign(pl,{x:DOORX,y:104,path:[],pend:null})
 function goIn(){if(pl.ride)dismount();scene='in';Object.assign(pl,{x:DOOR_IN.x,y:DOOR_IN.y+1,path:[],pend:null});keys={};tipUI()}
 function doSpot(id){const k=K();
  if(id=='door')return goIn();
- if(id.startsWith('chess'))return openChess(+id.slice(5));if(id=='coffee')return openCoffee();if(id=='casino')return goCasino();if(id=='vend')return openVend();
+ if(id.startsWith('chess'))return openChess(+id.slice(5));if(id=='coffee')return openCoffee();if(id=='casino')return goCasino();if(id=='races')return openRaces();if(id=='vend')return openVend();
  if(id=='cart'){const c=3*k;if(st.cash<c)return toast('Not even enough for a stroopwafel...',1);st.cash-=c;floats.push({x:pl.x,y:pl.y-22,t:'h',c:'#ffb24f',life:1.4,out:1});return toast(high>0?'Best. Stroopwafel. Ever. You might cry a little.':'A warm stroopwafel. Caramel everywhere. Worth it.',1)}
  if(id=='bench'){pl.sit=4;return toast('You sit and watch the boats drift by.',1)}
  if(id=='board'){if(st.done['fly'+st.m])return toast('Your flyers are already up this month.',1);const c=40*k;if(st.cash<c)return toast('Not enough cash to print flyers.',1);st.cash-=c;st.done['fly'+st.m]=1;st.fx.push({k:'visits',v:1.1,until:st.m+1});st.rep=Math.min(100,st.rep+1);toast(`Flyers up (${money(c)}). More shoppers this month, +1 rep.`,1);renderTab()}}
@@ -1034,7 +1038,7 @@ function updStreet(dt){
  strl=strl.filter(s=>!s.gone&&s.x>PX0-12&&s.x<SW+12);
  if((bikeT-=dt)<=0){bikeT=.8+Math.random()*2;const d=Math.random()<.5?1:-1;bikes.push({x:d>0?PX0-10:SW+10,d,v:45+Math.random()*25,c:pick(['#ff4fd8','#4ff3ff','#ffb24f','#e8e4dc','#c6ff4f']),look:rndLook(),kind:Math.random()<.2?'skate':'bike'})}
  for(const b of bikes)if(!b.crash)b.x+=b.d*b.v*dt;bikes=bikes.filter(b=>b.x>PX0-14&&b.x<SW+14&&!(b.crash&&b.ct>3.6));laneSim(dt);fishSim(dt);birdSim(dt)}
-const BLOCKS=[[252,346],[960,1068]];
+const BLOCKS=[[252,346],[960,1068],[1084,1200]],RACEDOOR=1142;
 const HOUSES=(()=>{const a=[];let x=-4,i=0;while(x<SW){const b=BLOCKS.find(([s0,e])=>x>=s0&&x<e);if(b){x=b[1];continue}let w=30+(i*7)%14;const nb=BLOCKS.find(([s0])=>s0>x);if(nb&&x+w>nb[0])w=nb[0]-x;if(nb&&nb[0]-(x+w)>0&&nb[0]-(x+w)<20)w=nb[0]-x;a.push({x,w,top:10+(i*13)%18,c:HOUSE[(i*5)%HOUSE.length],g:i%3,i});x+=w;i++}return a})();
 const CSHOP=HOUSES.find(h=>h.x<=720&&h.x+h.w>720);CSHOP.cs=1;HOUSES.forEach(h=>{if(h.x>=520&&h.x+h.w<=700&&!h.cs)h.rld=1});
 const CHESS=[{x:-262,bot:null,a:{shell:'#c8a040',glow:'#ff4f6a'},b:{shell:'#7fa8c9',glow:'#4ff3ff'}},{x:-205,bot:{n:'Pawnbot 3000',d:1,stakes:[10,40]},b:{shell:'#e0c060',glow:'#c6ff4f'}},{x:-150,bot:{n:'Rook-9',d:2,stakes:[25,100]},b:{shell:'#c86a6a',glow:'#ffb24f'}},{x:-95,bot:{n:'Grandmaster Gearhart',d:3,stakes:[60,250]},b:{shell:'#9a8ac8',glow:'#ff4fd8'}}];
@@ -1042,7 +1046,7 @@ const VENDS=[[62,'vend1'],[214,'vend2'],[352,'vend3'],[470,'vend4'],[880,'vend2'
 const VSPOT=['Corner by the hotel','Outside the Mart','Next to your shop','By the bench','Coffeeshop corner','Outside the Lucky 7'],VINC=[45,55,65,50,80,95];
 const vendPrice=i=>Math.round(VINC[i]*20*K()/10)*10,vendOwned=i=>!!(st.vends&&st.vends[i]),vendIncome=()=>VENDS.reduce((a,_,i)=>a+(vendOwned(i)?VINC[i]:0),0)*K();
 const nearVend=()=>{let b=0;VENDS.forEach(([x],i)=>{if(Math.abs(x+7-pl.x)<Math.abs(VENDS[b][0]+7-pl.x))b=i});return b};
-SPOTS.push({id:'coffee',x:CSHOP.x+(CSHOP.w>>1),y:103,y0:70,y1:106,tip:'Tap the coffeeshop to buy a joint.'},{id:'casino',x:1010,y:103,y0:60,y1:106,tip:'Tap the door to enter the Lucky 7.'});
+SPOTS.push({id:'coffee',x:CSHOP.x+(CSHOP.w>>1),y:103,y0:70,y1:106,tip:'Tap the coffeeshop to buy a joint.'},{id:'casino',x:1010,y:103,y0:60,y1:106,tip:'Tap the door to enter the Lucky 7.'},{id:'races',x:RACEDOOR,y:103,y0:40,y1:106,tip:'Tap the gate to bet on the robo-horse races.'});
 CHESS.forEach((t,i)=>SPOTS.push({id:'chess'+i,x:t.x-9,y:114,y0:96,y1:124,tip:t.bot?`Tap the table to play chess against ${t.bot.n} for money.`:'Two robots, mid-game since 2061. Better not interrupt.'}));
 VENDS.forEach(([x])=>SPOTS.push({id:'vend',x:x+7,y:103,y0:76,y1:106,tip:'Tap the vending machine to buy a snack, or buy the machine itself.'}));
 function house(h,night,dusk){const{x,w,top,c,g,i}=h,light=c=='#e8dcc0',tr=light?'#7a6a5a':'#e8e4dc';
@@ -1070,7 +1074,7 @@ function drawStreet(){SIGNS=[];const f=party?.93:st.mt/MONTH,night=f>.72,dusk=f>
  R(0,0,256,40,sky(f));if(night)for(let i=0;i<14;i++)R((i*37)%256,(i*11)%22+2,1,1,'#fff');
  drawBirds(night);
  cx.save();cx.translate(-camX,0);
- parkBG(f,night);for(const h of HOUSES)house(h,night,dusk);shopFront(night);casinoFront(night);
+ parkBG(f,night);for(const h of HOUSES)house(h,night,dusk);shopFront(night);casinoFront(night);racesFront(night);
  R(PX0,100,SW-PX0,24,'#5c5c64');for(let x=PX0;x<SW;x+=12)R(x,100,1,24,'#4e4e56');R(PX0,111,SW-PX0,1,'#4e4e56');Rf(PX0,100,SW-PX0,T,'rgba(255,255,255,.2)');R(PX0,100,296,24,'#6a6a62');for(let x=PX0;x<-4;x+=8)for(let yy=100;yy<124;yy+=8)Rf(x+((yy/8)%2)*4,yy,4,T,'rgba(0,0,0,.12)');
  R(PX0,124,SW-PX0,2,'#8a8a92');R(PX0,126,SW-PX0,7,'#8a3a36');for(let x=PX0;x<SW;x+=10)R(x,129,5,T*2,'rgba(255,255,255,.35)');R(PX0,133,SW-PX0,2,'#4a4a52');
  R(PX0,135,SW-PX0,9,night?'#0e1630':dusk?'#3a2a50':'#2a4a5a');for(let i=0;i<50;i++)R(PX0+((i*31+tP*6)%(SW-PX0)),136+(i*5)%8,4,T,'rgba(255,255,255,.18)');
@@ -1078,7 +1082,7 @@ function drawStreet(){SIGNS=[];const f=party?.93:st.mt/MONTH,night=f>.72,dusk=f>
  const items=[];
  const tree=x=>items.push({b:124,f:()=>{R(x,98,2,26,'#3a2a20');R(x-8,76,18,14,'#2f5a3a');R(x-5,72,12,6,'#3a6a44');R(x-10,82,6,8,'#2a4a30');R(x+6,80,6,9,'#2a4a30');Rf(x-6,76,8,T,'rgba(255,255,255,.15)')}});
  const lamp=x=>items.push({b:124,f:()=>{R(x,78,1,46,'#2a2a32');R(x-2,76,5,2,'#2a2a32');R(x-1,78,3,1,night?'#ffe9a8':'#9a9aa2')}});
- [20,200,372,560,790,905,1110].forEach(tree);LAMPS.forEach(lamp);
+ [20,200,372,560,790,905,1076].forEach(tree);LAMPS.forEach(lamp);
  items.push({b:112,f:()=>spr('sEat247',84,81)});
  VENDS.forEach(([x,n],i)=>items.push({b:101,f:()=>{spr(n,x,81);if(vendOwned(i)){R(x+3,78,8,3,'#05060c');R(x+3,78,8,T,'#ff4fd8');Rf(x+4,79,6,1,(tP*2+i|0)%3?'#ff4fd8':'#ffd1f4');if((tP*.7+i*.37)%3<.4)glyph('$',x+5,72-((tP*.7+i*.37)%3)*8|0,'#ffe24f')}}}));[[101,'trash1'],[242,'trash1'],[458,'trash1']].forEach(([x,n])=>items.push({b:104,f:()=>spr(n,x,89)}));
  items.push({b:113,f:()=>{const x=118;R(x,100,24,12,'#c8d0dc');R(x,100,24,1,'#fff');R(x+2,103,20,5,'#ffb24f');R(x+3,104,4,3,'#c8803a');R(x+9,104,4,3,'#c8803a');R(x+15,104,4,3,'#c8803a');R(x+2,112,2,1,'#222');R(x+20,112,2,1,'#222');R(x+11,84,1,16,'#888');for(let k=0;k<11;k++)R(x+1+k*2,82+Math.abs(k-5)*.4|0,2,3,k%2?'#ff4fd8':'#e8f4ff');person(x+30,108,{kind:'human',style:'cap',hair:'#2a1a10',skin:'#c68642',shirt:'#ffb24f',pants:'#2a3446',apron:1})}});
@@ -1110,7 +1114,7 @@ function drawStreet(){SIGNS=[];const f=party?.93:st.mt/MONTH,night=f>.72,dusk=f>
  const v=cx.createRadialGradient(128,80,60,128,80,170);v.addColorStop(0,'rgba(0,0,10,0)');v.addColorStop(1,'rgba(0,0,10,.35)');cx.fillStyle=v;cx.fillRect(0,0,256,144);
  cx.fillStyle='rgba(0,0,0,.10)';for(let yy=T*2;yy<144;yy+=1)cx.fillRect(0,yy,256,T)}
 /* ---------- rides ---------- */
-const park={bike:292,moto:268},LAMPS=[-250,-150,-40,95,236,452,580,680,860,1150];
+const park={bike:292,moto:268},LAMPS=[-250,-150,-40,95,236,452,580,680,860];
 const rideOK=(x,y)=>x>=PX0+6&&x<=SW-6&&y>=127&&y<=131;
 function mount(k){if(!st.up[k])return;if(pl.ride)dismount();pl.dance=0;pl.ride=k;pl.x=park[k];pl.y=129;pl.path=[];pl.face=3;toast(k=='moto'?'VRRRM. The motorcycle roars to life.':'You hop on your bike. Ring ring!',1);beep(k=='moto'?110:1400,.15);tipUI()}
 function dismount(){if(!pl.ride)return;park[pl.ride]=Math.max(10,Math.min(SW-10,pl.x));pl.ride=null;pl.y=121;pl.path=[];tipUI()}
@@ -1168,6 +1172,51 @@ function casinoFront(night){const x=960,w=108,D=1010;
  R(D-9,66,18,34,'#2a1a10');R(D-8,68,16,32,'#5a0a14');R(D,68,T,32,'#2a0a0a');Rf(D-3,83,T*2,2,'#c8a040');Rf(D+2,83,T*2,2,'#c8a040');R(D-10,65,20,1,'#c8a040');
  for(const px of [D-17,D+15]){R(px,93,2,8,'#c8a040');R(px,92,2,1,'#ffd27a')}cx.strokeStyle='#b0102a';cx.lineWidth=1;cx.beginPath();cx.moveTo(D-15,95);cx.quadraticCurveTo(D-12,99,D-10,96);cx.moveTo(D+10,96);cx.quadraticCurveTo(D+12,99,D+15,95);cx.stroke();
  SIGNS.push([x+w/2,50,'rgba(255,58,58,A)'],[D,80,'rgba(255,80,80,A)'])}
+function racesFront(night){const x=1084,w=116,D=RACEDOOR,P=['#ff4fd8','#4ff3ff','#c6ff4f','#ffb24f','#e8e4dc'];
+ R(x+4,22,w-8,10,'#2a2a3a');R(x+2,20,w-4,3,'#3a3a4a');for(let k=0;k<w-12;k+=5)R(x+8+k,26+(k/5|0)%2,3,3,P[(k/5|0)%5]);
+ for(const fx of [x+10,x+w-12]){R(fx,2,2,20,'#3a3a44');R(fx-4,0,10,4,night?'#ffe9a8':'#c8c8b0')}
+ R(x,32,w,68,'#1e4a2e');R(x,32,w,1,'#e8e4dc');for(let k=0;k<w;k+=8)R(x+k,88,1,12,'#e8e4dc');R(x,88,w,1,'#e8e4dc');R(x,93,w,1,'#e8e4dc');
+ R(x+8,38,w-16,18,'#05060c');Rf(x+8,38,w-16,T,'#c6ff4f');Rf(x+8,56-T,w-16,T,'#c6ff4f');
+ cx.textAlign='center';cx.textBaseline='middle';cx.font='7px "Press Start 2P",monospace';cx.shadowColor='#c6ff4f';cx.shadowBlur=5*SC;cx.fillStyle=(tP*1.3|0)%7?'#e8ffd0':'#c6ff4f';cx.fillText('CANAL DOWNS',x+w/2,46);cx.shadowBlur=0;
+ cx.font='3px "Press Start 2P",monospace';cx.fillStyle='#ffd27a';cx.fillText('ROBO-RACING',x+w/2,53);
+ const fr=(tP*6|0)%2;for(const [hx,c,d] of [[x+16,'#ff4fd8',1],[x+w-28,'#4ff3ff',-1]]){const H=(dx,dy,ww,hh)=>R(d>0?hx+dx:hx-dx-ww+10,72+dy,ww,hh,c);H(0,-5,10,3);H(8,-8,3,3);H(10,-8,2,2);H(-2,-6,2,1);H(fr?0:1,-2,1,3);H(fr?8:9,-2,1,3)}
+ R(D-12,62,24,38,'#141a14');R(D-11,64,22,36,'#2a3a2a');for(let k=0;k<22;k+=3)R(D-11+k,64,1,36,'#7a8a7a');R(D-13,60,26,3,'#c6ff4f');
+ SIGNS.push([x+w/2,46,'rgba(198,255,79,A)'],[D,62,'rgba(198,255,79,A)'])}
+/* ---------- Canal Downs robo-horse racing ---------- */
+const HORSES=['Neon Mare','Chrome Stallion','Canal Comet','Lucky Volt','Sir Glitch','Turbo Tulip','Stroopwafel','Mars Express','Rusty Spur','Quantum Hoof','Dutch Courage','Bit Galloper','Midnight Diesel','Holo Hooves','Velvet Piston','Kroket Kid'],SILKS=['#ff4fd8','#4ff3ff','#c6ff4f','#ffb24f','#b48cff','#ff4a4a'];
+let race=null;
+function newField(){const nm=[...HORSES].sort(()=>Math.random()-.5),f=[];let tot=0;for(let i=0;i<6;i++){const fo=.2+Math.random()*.8;f.push({n:nm[i],c:SILKS[i],form:fo,x:12,v:0});tot+=Math.pow(2.6,fo*3)}
+ for(const h of f)h.odds=Math.max(1,Math.round(.8/(Math.pow(2.6,h.form*3)/tot)-1));return{field:f,pick:-1,bet:0,st:'bet',msg:'Pick a horse, then place your bet.',order:[]}}
+function openRaces(){race=race||newField();renderRace()}
+function renderRace(){const R0=race,k=K();
+ ovOpen(`<h2>Canal Downs robo-racing</h2><p class="note">Cash ${money(st.cash)} · six robo-horses, one winner. Better form, shorter odds. A winning bet pays its odds plus your stake back.</p><canvas id="raceCv" width="500" height="160" style="width:100%;image-rendering:pixelated;border-radius:4px"></canvas><p id="raceMsg"><b>${R0.msg}</b></p>`+
+ (R0.st=='bet'?`<div class="row" style="flex-wrap:wrap">${R0.field.map((h,i)=>`<button data-a="race:pick:${i}" class="${R0.pick==i?'on':''}" style="color:${h.c}">${i+1} ${h.n} ${h.odds}/1</button>`).join('')}</div><div class="row">${[10,50,200].map(b=>{const a=Math.round(b*k);return`<button data-a="race:bet:${a}" ${R0.pick<0||st.cash<a?'disabled':''}>Bet ${money(a)}</button>`}).join('')}<button data-a="race:leave">Leave the track</button></div>`:
+  R0.st=='done'?`<div class="row"><button data-a="race:next">Next race</button><button data-a="race:leave">Leave the track</button></div>`:''));
+ drawRace()}
+function drawRace(){const cv=$('#raceCv');if(!cv||!race)return;const g=cv.getContext('2d'),Q=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(Math.floor(x)*2,Math.floor(y)*2,w*2,h*2)},t=tP;
+ Q(0,0,250,80,'#14103c');for(let i=0;i<3;i++){Q(30+i*90,0,1,8,'#2a2a32');Q(27+i*90,0,7,2,'#ffe9a8')}Q(0,8,250,10,'#2a1a3a');
+ for(let i=0;i<62;i++){const hop=race.st=='run'&&((t*6+i*1.7)|0)%4==0?1:0;Q(2+i*4,11-hop,2,2,['#f1c27d','#c68642','#8d5524','#e0ac69','#a8ff9a'][i%5]);Q(2+i*4,13-hop,2,3,SILKS[(i*7)%6])}
+ Q(0,18,250,1,'#e8e4dc');race.field.forEach((h,i)=>{const ly=20+i*9;Q(0,ly,250,9,i%2?'#5e3c22':'#6a4428');Q(0,ly+8,250,1,'#4a2e18');Q(1,ly+2,3,5,h.c)});
+ Q(0,74,250,1,'#e8e4dc');Q(0,75,250,5,'#2a5a2a');for(let y=19;y<74;y+=2){Q(234,y,1,1,(y/2|0)%2?'#fff':'#000');Q(235,y,1,1,(y/2|0)%2?'#000':'#fff')}
+ race.field.forEach((h,i)=>{const mv=race.st=='run',fr=mv?((t*12+i*3)|0)%2:0,hx=Math.round(h.x),hy=27+i*9,b=mv&&fr==0?-1:0,D='#7a8494',B='#c8d0dc';
+  Q(hx-1,hy+1,13,1,'rgba(0,0,0,.3)');if(fr==0){Q(hx,hy-2,1,3,D);Q(hx+2,hy-2,1,2,D);Q(hx+8,hy-2,1,2,D);Q(hx+10,hy-2,1,3,D)}else{Q(hx+1,hy-2,1,3,D);Q(hx-1,hy-2,1,2,D);Q(hx+9,hy-2,1,3,D);Q(hx+11,hy-2,1,2,D)}
+  Q(hx-1,hy-5+b,12,3,B);Q(hx-3,hy-6+b,2,2,D);Q(hx+9,hy-8+b,3,3,B);Q(hx+11,hy-8+b,3,2,B);Q(hx+12,hy-8+b,1,1,'#ff3a3a');Q(hx+3,hy-4+b,4,1,h.c);Q(hx+3,hy-8+b,3,3,h.c);Q(hx+4,hy-10+b,2,2,'#f1c27d');Q(hx+4,hy-11+b,2,1,h.c)})}
+function raceAct(p){if(!race)return;
+ if(p=='leave'){race=null;return ovClose()}
+ if(p=='next'){race=newField();return renderRace()}
+ if(p.startsWith('pick:')){race.pick=+p.slice(5);const h=race.field[race.pick];race.msg=`You like ${h.n} at ${h.odds}/1.`;return renderRace()}
+ if(p.startsWith('bet:')){const a=+p.slice(4);if(race.st!='bet'||race.pick<0||st.cash<a)return;st.cash-=a;race.bet=a;race.st='run';race.msg=`And they're off! You've got ${money(a)} on ${race.field[race.pick].n}.`;renderRace();
+  let last=performance.now(),lead=-1,el=0;const R0=race;
+  const step=now=>{if(race!==R0||race.st!='run')return;const dt=Math.min(.05,(now-last)/1000);last=now;el+=dt;
+   race.field.forEach((h,i)=>{if(race.order.includes(i)){h.x+=30*dt;return}if(Math.random()<dt*1.6||!h.v)h.v=20+h.form*12+(Math.random()*12-6);h.x+=h.v*(1+(h.x>160?.35*h.form:0))*dt;if(h.x>=228)race.order.push(i)});
+   const m=$('#raceMsg');let L=0;race.field.forEach((h,i)=>{if(h.x>race.field[L].x)L=i});
+   if(race.order.length&&!race.win){race.win=1;const w=race.order[0];if(m)m.innerHTML=`<b>${race.field[w].n} wins it!</b>`;beep(784,.1);beep(1047,.12,.1);setTimeout(()=>raceEnd(R0,w),1600)}
+   else if(L!=lead&&el>1&&!race.order.length){lead=L;if(m)m.innerHTML=`<b>${['%s takes the lead!','%s surges to the front!','Here comes %s!','%s is flying!'][Math.random()*4|0].replace('%s',race.field[L].n)}</b>`}
+   drawRace();requestAnimationFrame(step)};requestAnimationFrame(step)}}
+function raceEnd(R0,w){if(race!==R0)return;const h=race.field[w];
+ if(w==race.pick){const pay=race.bet*(h.odds+1);st.cash+=pay;race.msg=`${h.n} WINS! You collect ${money(pay)} at ${h.odds}/1.`;if(h.odds>=8){st.rep=Math.min(100,st.rep+1);race.msg+=' The whole canal heard about that longshot. +1 rep.'}}
+ else race.msg=`${h.n} wins. Your ${race.field[race.pick].n} fades in the stretch. Better luck next race.`;
+ race.st='done';renderRace();renderTab()}
 const MOBSKIN=['#e0ac69','#8d5524','#f1c27d','#c68642','#ffdbac','#5c3a1e'];
 function mob(x,y,i,shades,white){person(x,y,{kind:'human',style:'none',hair:'#111',skin:MOBSKIN[i%6],shirt:white?'#e8e4dc':i%2?'#1c1c24':'#2a2a34',pants:white?'#d8d4cc':'#141418'});const hc=white?'#e8e4dc':'#141414';R(x-3,y-14,6,1,hc);R(x-2,y-16,4,2,hc);Rf(x-2,y-14-T,4,T,white?'#111':'#8a1a1a');if(shades)R(x-2,y-12,4,1,'#000')}
 
