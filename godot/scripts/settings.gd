@@ -2,7 +2,7 @@ extends Node
 ## Player settings (display, sound, effects), saved to user://settings.json. Autoloaded as "Settings".
 
 const PATH := "user://settings.json"
-var d := {"fullscreen": false, "window": 1, "music_vol": 0.8, "bloom": true, "palette": false, "lights": true, "scanlines": true, "shake": true, "reflections": true, "canal_cine": true}
+var d := {"fullscreen": false, "window": 1, "music_vol": 0.8, "bloom": true, "palette": false, "lights": true, "scanlines": true, "shake": true, "reflections": false, "canal_cine": true}
 const WINDOWS := [[960, 810], [1280, 1080], [1600, 1350]]
 
 
@@ -12,6 +12,14 @@ func _ready() -> void:
 		if typeof(x) == TYPE_DICTIONARY:
 			for k in x:
 				d[k] = x[k]
+	# settings saved before v2 had dithering and canal reflections on; both looked glitchy
+	if int(d.get("ver", 1)) < 2:
+		d.palette = false
+		d.reflections = false
+		d.ver = 2
+		var f = FileAccess.open(PATH, FileAccess.WRITE)
+		if f:
+			f.store_string(JSON.stringify(d))
 	apply.call_deferred()
 
 

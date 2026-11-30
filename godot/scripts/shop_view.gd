@@ -60,7 +60,7 @@ func spawn() -> void:
 	var roll = randf()
 	var kind = "alien" if roll < 0.05 else ["robot", "robot", "cyborg", "human", "human", "human"].pick_random()
 	var c = {
-		"g": g, "kind": kind, "spr": [1, 3, 4].pick_random(), "x": DOOR.x, "y": DOOR.y, "st": "in", "t": 0.0,
+		"g": g, "kind": kind, "spr": [1, 3].pick_random(), "x": DOOR.x, "y": DOOR.y, "st": "in", "t": 0.0,
 		"shell": SHELL.pick_random(), "glow": GLOW.pick_random(), "skin": SKIN.pick_random(), "shirt": SHIRT.pick_random(),
 		"walk": 0.0, "moving": false, "face": 0, "wait": 0.0, "carry": 0, "bub": "", "bt": 0.0, "seat": -1,
 	}

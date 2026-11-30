@@ -22,7 +22,7 @@ var bike_t := 0.0
 var walk_t := 0.0
 var crash_t := 8.0
 var park := {"bike": 292.0, "moto": 268.0, "skate": 244.0}
-const NPC_SPR := [1, 3, 4]  # sprite 2 (the masked one) is no longer used for random people
+const NPC_SPR := [1, 3]  # sprites 2 and 4 looked like ninjas, so random people skip them
 var fishing = null  # {st, t, bx}
 var fish_anim = null
 var floats: Array = []
@@ -325,10 +325,9 @@ func _draw() -> void:
 	set_meta("tx", Vector2.ZERO)
 	if rainy() and _winter():
 		draw_rect(Rect2(0, 0, 256, 144), Color(0.75, 0.8, 0.95, 0.06))
-		for i in 70:
-			var sxx = fmod(i * 53 + sin(tp * 0.8 + i) * 6 + tp * 6, 256)
-			var fs = 2.0 if i % 4 == 0 else 1.0
-			Rf(sxx, fmod(i * 97 + tp * (14 + i % 5 * 3), 150) - 4, fs, fs, Color(1, 1, 1, 0.85))
+		for i in 40:
+			var sxx = roundf(fmod(i * 53 + sin(tp * 0.8 + i) * 6 + tp * 6, 256))
+			R(sxx, roundf(fmod(i * 97 + tp * (14 + i % 5 * 3), 150) - 4), 1, 1, Color(1, 1, 1, 0.6))
 	elif rainy():
 		draw_rect(Rect2(0, 0, 256, 144), Color(0.1, 0.14, 0.24, 0.18))
 		for i in 60:
@@ -635,13 +634,13 @@ func _mob(x: float, y: float) -> void:
 func _cart() -> void:
 	var x = 118.0
 	if obj("cart", Rect2(x, 82, 24, 31)):
-		person({"kind": "human", "spr": 4}, x + 30, 108)
+		person({"kind": "human", "spr": 1}, x + 30, 108)
 		return
 	R(x, 100, 24, 12, C("#c8d0dc")); R(x + 2, 103, 20, 5, C("#ffb24f")); R(x + 2, 112, 2, 1, C("#222")); R(x + 20, 112, 2, 1, C("#222"))
 	R(x + 11, 84, 1, 16, C("#888"))
 	for k in 11:
 		R(x + 1 + k * 2, 82, 2, 3, C("#ff4fd8") if k % 2 else C("#e8f4ff"))
-	person({"kind": "human", "spr": 4}, x + 30, 108)
+	person({"kind": "human", "spr": 1}, x + 30, 108)
 
 
 func _bench() -> void:

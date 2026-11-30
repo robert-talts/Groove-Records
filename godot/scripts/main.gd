@@ -234,11 +234,11 @@ func _process(dt: float) -> void:
 	fx_layer.queue_redraw()
 	var I = clampf(minf(Game.high / 8.0, 1.0), 0, 1)
 	var S = Settings.d
-	post_rect.visible = S.bloom or S.palette or I > 0
+	post_rect.visible = S.bloom or I > 0
 	post_rect.material.set_shader_parameter("high", I)
 	post_rect.material.set_shader_parameter("bloom", 0.65 if S.bloom else 0.0)
 	post_rect.material.set_shader_parameter("chroma", 1.0 if S.bloom else 0.0)
-	post_rect.material.set_shader_parameter("pal_on", S.palette)
+	post_rect.material.set_shader_parameter("pal_on", false)  # dithering made a checkered "boxes" pattern
 	var win = get_window().size
 	post_rect.material.set_shader_parameter("cell", SCALE * minf(win.x / 1280.0, win.y / 1080.0))
 	water_rect.visible = S.reflections and pl.scene == "out"
@@ -1334,7 +1334,7 @@ func _settings() -> void:
 	paused = true
 	popup("Settings", func(v):
 		var S = Settings.d
-		var toggles = [["fullscreen", "Fullscreen"], ["bloom", "Neon bloom"], ["palette", "Retro palette dithering"], ["lights", "Dynamic lights"],
+		var toggles = [["fullscreen", "Fullscreen"], ["bloom", "Neon bloom"], ["lights", "Dynamic lights"],
 			["reflections", "Canal reflections"], ["scanlines", "Scanlines"], ["shake", "Screen shake"], ["canal_cine", "Canal cutscenes"]]
 		var grid = GridContainer.new()
 		grid.columns = 2
