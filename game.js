@@ -52,6 +52,7 @@ const U=[
 {id:'tix',n:'Orbital ticket kiosk',d:'Commission on stadium-station gig tickets every month.',c:2000,v:3},
 {id:'video',n:'Hologram stage',d:'A life-size hologram performer dancing above the counter. A huge draw.',c:3000,v:12,from:2081.6},
 {id:'bike',n:'Bicycle',d:'A classic Dutch bike. Ride it along the canal in Walk mode.',c:250,v:0},
+{id:'skate',n:'Skateboard',d:'A neon-wheeled deck. Cruise the bike lane faster than walking. Kickflips not included.',c:90,v:0},
 {id:'moto',n:'Motorcycle',d:'A neon street bike with a growl. Tear down the canal in Walk mode.',c:2500,v:2},
 {id:'walkman',n:'Radio Walkman',d:'A pocket radio with 7 AI stations that generate new electronic tracks forever. Change stations anywhere: in the shop, on the street, on your boat.',c:150,v:1},
 {id:'decor',n:'Interior designer',d:'Unlocks the Decor picker at the top of this tab: wallpaper, floor and neon colours.',c:600,v:2},
@@ -258,7 +259,7 @@ function spawn(){
  const y=yF();let g=pickG(y),reg=null;if(party&&party.g&&Math.random()<.6)g=GI[party.g];
  if(Math.random()<.07*(RD('loyal')?2:1)){const el=REGS.filter(r=>pop(GI[r.g],y)>.15&&!cust.some(c=>c.reg==r.id));if(el.length){reg=pick(el);g=GI[reg.g]}}
  const c={g,f:pickF(y),x:238,y:93,st:'in',t:0,bub:null,bt:0,skin:pick(SK),shirt:pick(Math.random()<.5?SH70:SH80),pants:pick(PA),hair:pick(HC),kind:Math.random()<.05?'alien':pick(['robot','robot','cyborg','cyborg','human','human','human']),shell:pick(SHELL),glow:pick(GLOW),implant:Math.random()<.5,walk:0,wait:0,sp:1,carry:0,bean:-1,alb:-1,ask:Math.random()<.18};
- if(reg){Object.assign(c,reg.look);c.reg=reg.id;c.ask=false}else if(c.kind=='human'&&Math.random()<.7)c.spr=1+(Math.random()*4|0);
+ if(reg){Object.assign(c,reg.look);c.reg=reg.id;c.ask=false}else if(c.kind=='human'&&Math.random()<.7)c.spr=pick([1,3,4]);
  c.party=!!party;if(party)party.guests++;
  if(shoppers().length>=(party?16:10)){if(browse(c)=='buy')pay(c);return}
  let i=st.slots.indexOf(g.id);if(i<0)i=Math.random()*st.slots.length|0;const p=spot.crate(i);c.btx=p.x+(Math.random()*6-3);c.bty=p.y+Math.random()*2;if(c.f.id=='cas'&&st.up.cass){c.btx=76+Math.random()*108;c.bty=97+Math.random()*2}
@@ -994,7 +995,7 @@ function walkTip(){if(queue.length&&!atReg())return'A customer is waiting at the
  if(scene=='out'&&pl.drive)return'Cruising! Tap along the canal to steer. Tap your boat (or press B) to moor and step off.';
  if(scene=='casino')return'The Lucky 7. Tap the poker table, the blackjack table or the slot machines to play. The Don sits in his booth. Exit is on the left.';
  if(scene=='out'&&pl.ride)return'Riding! Tap along the street to ride there. Tap yourself (or press B) to hop off.';
- if(scene=='out'){const vk=['bike','moto'].find(k=>st.up[k]&&Math.abs(park[k]-pl.x)<14&&Math.abs(pl.y-121)<10);if(vk&&!nearSpot())return`Tap your ${vk=='bike'?'bike':'motorcycle'} to ride it (or press B).`}
+ if(scene=='out'){const vk=['bike','moto','skate'].find(k=>st.up[k]&&Math.abs(park[k]-pl.x)<14&&Math.abs(pl.y-121)<10);if(vk&&!nearSpot())return`Tap your ${vk=='bike'?'bike':vk=='skate'?'skateboard':'motorcycle'} to ride it (or press B).`}
  if(scene=='out'){const s=nearSpot();return s?s.tip:'Strolling along the canal. Tap anywhere to walk (or use the arrow keys).'}
  return'Tap the floor to walk. Tap a crate to restock it, the counter to serve, or the door to step outside.'}
 function walkClick(px,py){
@@ -1012,7 +1013,7 @@ function streetClick(px,py){if(!walkOn)return;const wx=px+camX,s=SPOTS.find(s=>M
   const hx=st.hbx||300;if(st.up.hboat&&Math.abs(wx-hx)<34&&py>=125){if(Math.abs(pl.x-hx)<36&&pl.y>=118)return openHB();return walkTo(Math.max(hx-30,Math.min(hx+30,pl.x)),122,{k:'hb'})}
   if(py>=133){if(!st.up.rod)return toast('You need a fishing rod to fish here (Shop tab).',1);return walkTo(wx,133,{k:'fish'})}}
  if(pl.ride){if(Math.abs(wx-pl.x)<9&&py>pl.y-16&&py<pl.y+3)return dismount();if(s)return walkTo(s.x,129,{k:'spot',id:s.id});return walkTo(wx,129)}
- const veh=['bike','moto'].find(k=>st.up[k]&&Math.abs(wx-park[k])<9&&py>=110&&py<=126);if(veh){if(Math.abs(pl.x-park[veh])<12&&Math.abs(pl.y-121)<10)return mount(veh);return walkTo(park[veh],121,{k:'mount',v:veh})}
+ const veh=['bike','moto','skate'].find(k=>st.up[k]&&Math.abs(wx-park[k])<9&&py>=110&&py<=126);if(veh){if(Math.abs(pl.x-park[veh])<12&&Math.abs(pl.y-121)<10)return mount(veh);return walkTo(park[veh],121,{k:'mount',v:veh})}
  if(s){if(Math.abs(s.x-pl.x)<12&&Math.abs(s.y-pl.y)<10)return doSpot(s.id);return walkTo(s.x,s.y,{k:'spot',id:s.id})}walkTo(wx,py)}
 function interact(){if(fishing&&fishing.st=='bite')return catchFish();if(pl.drive)return stopDrive();if(scene=='hboat'){if(pl.x>232)return leaveHB();if(pl.x<64)return napHB();return}
  if(scene=='casino'){if(pl.x<24)return leaveCasino();if(Math.hypot(pl.x-160,pl.y-130)<16)return openBJ();if(Math.hypot(pl.x-214,pl.y-112)<16)return openBoss();if(Math.hypot(pl.x-64,pl.y-134)<16)return openPoker();if(Math.hypot(pl.x-115,pl.y-106)<12)return openSlots();return}
@@ -1020,7 +1021,7 @@ function interact(){if(fishing&&fishing.st=='bite')return catchFish();if(pl.driv
  if(Math.hypot(pl.x-DOOR_IN.x,pl.y-DOOR_IN.y)<12)return goOut();
  const cr=things().find(o=>o.k=='crate'&&Math.hypot(spot.crate(o.i).x-pl.x,spot.crate(o.i).y-pl.y)<12);if(cr){pl.pend={k:'crate',i:cr.i};arrive()}}
 let tipT2=0;
-function updPlayer(dt){if((tipT2+=dt)>.3){tipT2=0;tipUI()}if(pl.drive)st.hbx=pl.x-21;const sp=(pl.drive?45:pl.ride=='moto'?140:pl.ride=='bike'?75:34)*(volt>0&&!pl.ride?1.6:1)*dt,ok=scene=='out'?(pl.drive?driveOK:pl.ride?rideOK:outOK):scene=='casino'?casOK:scene=='hboat'?hbOK:inOK,kx=(keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0),ky=(keys.ArrowDown?1:0)-(keys.ArrowUp?1:0);
+function updPlayer(dt){if((tipT2+=dt)>.3){tipT2=0;tipUI()}if(pl.drive)st.hbx=pl.x-21;if(pl.stun>0){pl.stun-=dt;pl.moving=false;return}const sp=(pl.drive?45:pl.ride=='moto'?140:pl.ride=='bike'?75:pl.ride=='skate'?58:34)*(volt>0&&!pl.ride?1.6:1)*dt,ok=scene=='out'?(pl.drive?driveOK:pl.ride?rideOK:outOK):scene=='casino'?casOK:scene=='hboat'?hbOK:inOK,kx=(keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0),ky=(keys.ArrowDown?1:0)-(keys.ArrowUp?1:0);
  if(pl.sit>0)pl.sit-=dt;
  if(queue.length&&!atReg()){if(!pl.warn){pl.warn=1;toast('A customer is waiting at the register!',1);tipUI()}}else if(pl.warn){pl.warn=0;tipUI()}
  if(kx||ky){fishing=null;pl.seat=null;if(pl.dance){pl.dance=0;spdUI()}pl.face=kx?(kx<0?2:3):(ky<0?1:0);pl.path=[];pl.pend=null;pl.sit=0;const nx=pl.x+kx*sp,ny=pl.y+ky*sp;if(ok(nx,ny)){pl.x=nx;pl.y=ny}else if(ok(nx,pl.y))pl.x=nx;else if(ok(pl.x,ny))pl.y=ny;pl.moving=true;pl.walk+=dt;
@@ -1031,12 +1032,12 @@ document.addEventListener('keyup',e=>{delete keys[e.key]});
 window.addEventListener('blur',()=>{keys={}});
 
 /* ---------- the canal street ---------- */
-function rndLook(){return{...(()=>{const kind=Math.random()<.05?'alien':pick(['robot','cyborg','human','human','human']);return{kind,spr:kind=='human'&&Math.random()<.8?1+(Math.random()*4|0):undefined}})(),skin:pick(SK),shirt:pick(Math.random()<.5?SH70:SH80),pants:pick(PA),hair:pick(HC),shell:pick(SHELL),glow:pick(GLOW),implant:Math.random()<.5,style:pick(G).hair}}
+function rndLook(){return{...(()=>{const kind=Math.random()<.05?'alien':pick(['robot','cyborg','human','human','human']);return{kind,spr:kind=='human'&&Math.random()<.8?pick([1,3,4]):undefined}})(),skin:pick(SK),shirt:pick(Math.random()<.5?SH70:SH80),pants:pick(PA),hair:pick(HC),shell:pick(SHELL),glow:pick(GLOW),implant:Math.random()<.5,style:pick(G).hair}}
 function updStreet(dt){
  if((strT-=dt)<=0){strT=1.2+Math.random()*2.4;const d=Math.random()<.5?1:-1;strl.push({...rndLook(),x:d>0?PX0-8:SW+8,y:103+Math.random()*18,d,v:12+Math.random()*8,shop:Math.random()<.3,walk:0,moving:true})}
  for(const s of strl){if(s.shop&&Math.abs(s.x-DOORX)<2){s.y-=s.v*dt;if(s.y<101)s.gone=1}else{s.x+=s.d*s.v*dt;if(s.shop&&Math.sign(DOORX-s.x)!=s.d)s.x=DOORX}s.walk+=dt}
  strl=strl.filter(s=>!s.gone&&s.x>PX0-12&&s.x<SW+12);
- if((bikeT-=dt)<=0){bikeT=.8+Math.random()*2;const d=Math.random()<.5?1:-1;bikes.push({x:d>0?PX0-10:SW+10,d,v:45+Math.random()*25,c:pick(['#ff4fd8','#4ff3ff','#ffb24f','#e8e4dc','#c6ff4f']),look:rndLook(),kind:Math.random()<.2?'skate':'bike'})}
+ if((bikeT-=dt)<=0){bikeT=.8+Math.random()*2;const d=Math.random()<.5?1:-1;bikes.push({x:d>0?PX0-10:SW+10,d,v:45+Math.random()*25,c:pick(['#ff4fd8','#4ff3ff','#ffb24f','#e8e4dc','#c6ff4f']),look:rndLook(),kind:Math.random()<.4?'skate':'bike'})}
  for(const b of bikes)if(!b.crash)b.x+=b.d*b.v*dt;bikes=bikes.filter(b=>b.x>PX0-14&&b.x<SW+14&&!(b.crash&&b.ct>3.6));laneSim(dt);fishSim(dt);birdSim(dt)}
 const BLOCKS=[[252,346],[960,1068],[1084,1200]],RACEDOOR=1142;
 const HOUSES=(()=>{const a=[];let x=-4,i=0;while(x<SW){const b=BLOCKS.find(([s0,e])=>x>=s0&&x<e);if(b){x=b[1];continue}let w=30+(i*7)%14;const nb=BLOCKS.find(([s0])=>s0>x);if(nb&&x+w>nb[0])w=nb[0]-x;if(nb&&nb[0]-(x+w)>0&&nb[0]-(x+w)<20)w=nb[0]-x;a.push({x,w,top:10+(i*13)%18,c:HOUSE[(i*5)%HOUSE.length],g:i%3,i});x+=w;i++}return a})();
@@ -1089,14 +1090,14 @@ function drawStreet(){SIGNS=[];const f=party?.93:st.mt/MONTH,night=f>.72,dusk=f>
  items.push({b:118,f:()=>{if(spr('benchO',399,99))return;const x=408;R(x,111,24,2,'#7a4a22');R(x,108,24,2,'#7a4a22');R(x+1,113,1,5,'#222');R(x+22,113,1,5,'#222')}});
  items.push({b:112,f:()=>{const x=496;R(x+2,96,1,16,'#2a2a32');R(x+16,96,1,16,'#2a2a32');R(x,82,19,14,'#3a4458');R(x+1,83,17,12,'#e8dcc0');[['#ff4fd8',2,84],['#4ff3ff',9,85],['#c6ff4f',3,90],['#ffb24f',11,90]].forEach(([c,ox,oy])=>R(x+ox,oy,5,4,c));if(st.done['fly'+st.m]){R(x+7,86,6,6,'#141824');R(x+8,87,4,2,'#ff4fd8')}}});
  for(let x=200;x<SW;x+=130)items.push({b:122,f:()=>{R(x,118,4,4,'#1a1a1a');R(x+8,118,4,4,'#1a1a1a');R(x+2,116,8,1,'#c83a3a');R(x+3,113,1,3,'#555')}});
- for(const k of ['bike','moto'])if(st.up[k]&&pl.ride!=k)items.push({b:123,f:()=>vehicle(k,park[k],123,1,false)});
+ for(const k of ['bike','moto','skate'])if(st.up[k]&&pl.ride!=k)items.push({b:123,f:()=>vehicle(k,park[k],123,1,false)});
  items.push({b:104,f:()=>mob(984,104,1,1)});
  romNPCs().forEach(n=>items.push({b:n.y,f:()=>drawRom(n)}));
  items.push({b:100,f:()=>{R(606,78,1,22,'#2a2a32');R(596,74,22,5,'#2a4a9a');R(596,74,22,T,'#e8f4ff');cx.font='2.5px "Press Start 2P",monospace';cx.textAlign='center';cx.textBaseline='middle';cx.fillStyle='#e8f4ff';cx.fillText('DE WALLEN',607,76.7)}});
  CHESS.forEach((t,i)=>items.push({b:118,f:()=>chessTable(t,i)}));
  for(const s of strl)items.push({b:s.y,f:()=>person(s.x,s.y,{...s,face:s.shop&&Math.abs(s.x-DOORX)<2?1:s.d>0?3:2})});
  const meFront=!pl.drive&&!pl.ride&&pl.y>=125;
- if(!pl.drive&&!meFront)items.push({b:pl.y,f:()=>{if(pl.ride){const f=pl.face==2?-1:1;vehicle(pl.ride,pl.x,pl.y,f,pl.moving);person(pl.x,pl.y-5,{...OWN,moving:false,walk:0,face:f<0?2:3});return}const sit=pl.sit>0;if(sit)person(pl.x,pl.y-2,{...OWN,moving:false,walk:0,face:0});else hero(pl.x,pl.y,pl.moving?pl.face:0)}});
+ if(!pl.drive&&!meFront)items.push({b:pl.y,f:()=>{if(pl.stun>0)for(let i=0;i<3;i++)glyph('+',Math.round(pl.x-1+Math.cos(tP*6+i*2.1)*4),Math.round(pl.y-21+Math.sin(tP*6+i*2.1)*1.5),'#ffe24f');if(pl.ride=='skate'){const f=pl.face==2?-1:1;skateboard(pl.x,pl.y+2);person(pl.x,pl.y,{...OWN,moving:pl.moving&&(tP*1.6)%1<.3,walk:tP,face:f<0?2:3});return}if(pl.ride){const f=pl.face==2?-1:1;vehicle(pl.ride,pl.x,pl.y,f,pl.moving);person(pl.x,pl.y-5,{...OWN,moving:false,walk:0,face:f<0?2:3});return}const sit=pl.sit>0;if(sit)person(pl.x,pl.y-2,{...OWN,moving:false,walk:0,face:0});else hero(pl.x,pl.y,pl.moving?pl.face:0)}});
  items.sort((a,b)=>a.b-b.b).forEach(i=>i.f());
  for(const b of bikes)drawLane(b);
  if(meFront)hero(pl.x,pl.y,pl.moving?pl.face:fishing?(fishing.bx<pl.x?2:3):0);
@@ -1114,12 +1115,14 @@ function drawStreet(){SIGNS=[];const f=party?.93:st.mt/MONTH,night=f>.72,dusk=f>
  const v=cx.createRadialGradient(128,80,60,128,80,170);v.addColorStop(0,'rgba(0,0,10,0)');v.addColorStop(1,'rgba(0,0,10,.35)');cx.fillStyle=v;cx.fillRect(0,0,256,144);
  cx.fillStyle='rgba(0,0,0,.10)';for(let yy=T*2;yy<144;yy+=1)cx.fillRect(0,yy,256,T)}
 /* ---------- rides ---------- */
-const park={bike:292,moto:268},LAMPS=[-250,-150,-40,95,236,452,580,680,860];
+const park={bike:292,moto:268,skate:244},LAMPS=[-250,-150,-40,95,236,452,580,680,860];
 const rideOK=(x,y)=>x>=PX0+6&&x<=SW-6&&y>=127&&y<=131;
-function mount(k){if(!st.up[k])return;if(pl.ride)dismount();pl.dance=0;pl.ride=k;pl.x=park[k];pl.y=129;pl.path=[];pl.face=3;toast(k=='moto'?'VRRRM. The motorcycle roars to life.':'You hop on your bike. Ring ring!',1);beep(k=='moto'?110:1400,.15);tipUI()}
+function mount(k){if(!st.up[k])return;if(pl.ride)dismount();pl.dance=0;pl.ride=k;pl.x=park[k];pl.y=129;pl.path=[];pl.face=3;toast(k=='moto'?'VRRRM. The motorcycle roars to life.':k=='skate'?'You kick off on your skateboard.':'You hop on your bike. Ring ring!',1);beep(k=='moto'?110:1400,.15);tipUI()}
 function dismount(){if(!pl.ride)return;park[pl.ride]=Math.max(10,Math.min(SW-10,pl.x));pl.ride=null;pl.y=121;pl.path=[];tipUI()}
-function rideToggle(){if(pl.ride)return dismount();const k=['moto','bike'].find(k=>st.up[k]&&Math.abs(park[k]-pl.x)<16&&Math.abs(pl.y-121)<12);if(k)mount(k);else if(st.up.bike||st.up.moto)toast('Walk over to your ride first.',1)}
-function vehicle(k,x,y,f,mv){x=Math.round(x);y=Math.round(y);const P=(dx,dy,w,h,c)=>R(f>0?x+dx:x-dx-w+1,y+dy,w,h,c),L=(a,b,c2,d,col)=>{const n=Math.ceil(Math.hypot(c2-a,d-b)*SC)+1;for(let i=0;i<=n;i++){const t=i/n;Rf(x+(a+(c2-a)*t)*f-T,y+b+(d-b)*t-T,2*T,2*T,col)}},
+function rideToggle(){if(pl.ride)return dismount();const k=['moto','bike','skate'].find(k=>st.up[k]&&Math.abs(park[k]-pl.x)<16&&Math.abs(pl.y-121)<12);if(k)mount(k);else if(st.up.bike||st.up.moto||st.up.skate)toast('Walk over to your ride first.',1)}
+// A skateboard: coloured deck, grip tape and glowing wheels.
+function skateboard(x,y,col){x=Math.round(x);y=Math.round(y);const c=col||'#ff4fd8';Rf(x-6,y+1,12,T,'rgba(0,0,0,.35)');R(x-5,y-1,10,1,c);R(x-6,y-2,1,1,c);R(x+5,y-2,1,1,c);Rf(x-4,y-1,8,T,'#222');R(x-4,y,2,1,'#4ff3ff');R(x+2,y,2,1,'#4ff3ff')}
+function vehicle(k,x,y,f,mv){if(k=='skate')return skateboard(x,y-1);x=Math.round(x);y=Math.round(y);const P=(dx,dy,w,h,c)=>R(f>0?x+dx:x-dx-w+1,y+dy,w,h,c),L=(a,b,c2,d,col)=>{const n=Math.ceil(Math.hypot(c2-a,d-b)*SC)+1;for(let i=0;i<=n;i++){const t=i/n;Rf(x+(a+(c2-a)*t)*f-T,y+b+(d-b)*t-T,2*T,2*T,col)}},
   W=(dx,r)=>{const wx=x+dx*f;cx.strokeStyle='#111';cx.lineWidth=1.2;cx.beginPath();cx.arc(wx,y-r,r-.5,0,7);cx.stroke();cx.strokeStyle='#9aa6b8';cx.lineWidth=T;const a=mv?tP*12:0;cx.beginPath();cx.moveTo(wx+Math.cos(a)*(r-1),y-r+Math.sin(a)*(r-1));cx.lineTo(wx-Math.cos(a)*(r-1),y-r-Math.sin(a)*(r-1));cx.stroke()};
  Rf(x-8,y-T,16,1+T,'rgba(0,0,0,.35)');
  if(k=='bike'){W(-5,3);W(5,3);const c='#c83a3a';L(-5,-3,-1,-8,c);L(-1,-8,4,-8,c);L(4,-8,5,-3,c);L(-1,-8,0,-3,c);L(0,-3,-5,-3,c);P(-3,-9,3,1,'#111');L(4,-8,4,-10,'#555');L(4,-10,6,-10,'#555');P(5,-8,3,2,'#7a4a22')}
@@ -1348,13 +1351,18 @@ function robEvent(){const take=Math.round(Math.min(Math.max(0,st.cash)*.3,2500*K
  queueEv({t:'Robbery!',x:'A man in a ski mask walks up to the counter and pulls a gun. "The cash. Now. Nobody gets hurt."',o})}
 /* ---------- bike lane: skaters, crashes and fires ---------- */
 let fires=[],crashT=4+Math.random()*12,shakeT=0;
-function laneSim(dt){if(!st.done['crash'+st.m]&&(crashT-=dt)<=0){crashT=4+Math.random()*12;const vis=bikes.filter(b=>!b.crash&&Math.abs(b.x-(camX+128))<115);if(vis.length){const b=pick(vis);Object.assign(b,{crash:1,ct:0,rx:b.x,ry:127,vx:b.d*22,vy:-34});st.done['crash'+st.m]=1;beep(160,.08);beep(110,.1,.06)}}
+// Walking in the bike lane, anyone can hit you; riding, only head-on traffic can.
+function laneCollide(dt){if(!walkOn||pl.drive||scene!='out')return;pl.grace=Math.max(0,(pl.grace||0)-dt);if(pl.grace>0||pl.y<124)return;const dir=pl.ride?(pl.face==2?-1:1):0;
+ const b=bikes.find(b=>!b.crash&&Math.abs(b.x-pl.x)<6&&(dir==0||b.d!=dir));if(!b)return;Object.assign(b,{crash:1,ct:0,rx:b.x,ry:127,vx:-b.d*16,vy:-30});
+ if(pl.ride)dismount();Object.assign(pl,{path:[],pend:null,dance:0,moving:false,y:120,stun:1.2,grace:3.5});shakeT=.25;beep(160,.08);beep(110,.1,.06);
+ toast(pick(['Ouch! You collided with a cyclist.','WHAM. Watch the bike lane!','You and a rider go down in a heap. Sorry!','"Hey! Bike lane!" Somebody\'s having a bad day.']),1)}
+function laneSim(dt){laneCollide(dt);if(!st.done['crash'+st.m]&&(crashT-=dt)<=0){crashT=4+Math.random()*12;const vis=bikes.filter(b=>!b.crash&&Math.abs(b.x-(camX+128))<115);if(vis.length){const b=pick(vis);Object.assign(b,{crash:1,ct:0,rx:b.x,ry:127,vx:b.d*22,vy:-34});st.done['crash'+st.m]=1;beep(160,.08);beep(110,.1,.06)}}
  for(const b of bikes)if(b.crash){b.ct+=dt;if(b.ry<121||b.vy<0){b.rx+=b.vx*dt;b.vy+=95*dt;b.ry+=b.vy*dt;if(b.ry>=121&&b.vy>0){b.ry=121;b.vy=0}}if(b.ct>3.2&&!b.off){b.off=1;strl.push({...b.look,x:b.rx,y:121,d:-b.d,v:9,shop:false,walk:0,moving:true})}}
  for(const f of fires)f.t+=dt;fires=fires.filter(f=>f.t<3.6)}
 function drawLane(b){const x=Math.round(b.x);
  if(b.crash){R(x-5,131,4,2,'#1a1a1a');R(x+2,130,3,3,'#1a1a1a');R(x-3,129,6,1,'#444');
   if(!b.off){if(b.ry<121||b.vy<0){cx.save();cx.translate(b.rx,b.ry-6);cx.rotate(b.ct*9*b.d);person(0,6,{...b.look,spr:undefined});cx.restore()}else{person(b.rx,b.ry,{...b.look,spr:undefined});for(let i=0;i<3;i++)glyph('+',Math.round(b.rx-1+Math.cos(tP*5+i*2.1)*4),Math.round(b.ry-21+Math.sin(tP*5+i*2.1)*1.5),'#ffe24f')}}return}
- if(b.kind=='skate'){R(x-4,131,9,1,'#c83a3a');Rf(x-4,131,9,T,'rgba(255,255,255,.3)');R(x-3,132,1,1,'#ddd');R(x+3,132,1,1,'#ddd');person(x,131,{...b.look,moving:false})}
+ if(b.kind=='skate'){const push=(tP*1.4+b.x*.05)%1<.3,sf=b.d>0?1:-1;skateboard(x,132,b.c);person(x,push?130:129,{...b.look,moving:push,walk:tP,face:sf>0?3:2});if(push)R(x-sf*4,131,2,1,'#222')}
  else{const f=b.d>0?1:-1,bob=Math.round(Math.abs(Math.sin(tP*9+b.x*.1))*.6);cycle(x,132,f,b.c);person(x-f,127-bob,{...b.look,spr:b.look.spr,moving:false,face:f>0?3:2});R(x+3*f-(f<0?1:0),120-bob,2,1,'#9aa6b8')}}
 function cycle(x,y,f,col){Rf(x-8,y-T,16,1+T,'rgba(0,0,0,.35)');for(const dx of [-5,5]){const wx=x+dx*f;cx.strokeStyle='#111';cx.lineWidth=1;cx.beginPath();cx.arc(wx,y-3,2.6,0,7);cx.stroke();cx.strokeStyle='#9aa6b8';cx.lineWidth=T;const a=tP*10*f;for(let k=0;k<2;k++){const q=a+k*Math.PI/2;cx.beginPath();cx.moveTo(wx+Math.cos(q)*2,y-3+Math.sin(q)*2);cx.lineTo(wx-Math.cos(q)*2,y-3-Math.sin(q)*2);cx.stroke()}}
  cx.strokeStyle=col;cx.lineWidth=.7;cx.beginPath();cx.moveTo(x-5*f,y-3);cx.lineTo(x-f,y-8);cx.lineTo(x+4*f,y-8);cx.lineTo(x+5*f,y-3);cx.moveTo(x-f,y-8);cx.lineTo(x,y-3);cx.stroke();R(x-3*f-(f<0?2:0),y-9,3,1,'#111')}

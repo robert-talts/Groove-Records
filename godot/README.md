@@ -4,7 +4,7 @@ This is the Godot 4 version of Groove Tycoon. It is a separate project from the 
 
 ## Opening it
 
-1. Install [Godot 4.3](https://godotengine.org/download) or newer (the standard version, not .NET).
+1. Install [Godot 4.7](https://godotengine.org/download) or newer (the standard version, not .NET).
 2. In the Godot Project Manager, click **Import** and pick `godot/project.godot` from this repository.
 3. Press **F5** (or the play button) to run.
 
@@ -48,6 +48,8 @@ The Godot version goes beyond the web version where the engine allows:
 - **Illustrated intro story** with a dialogue box that shows character portraits from `art/portraits/` (see the README there).
 - **Canal cutscene:** the first time you step outside each in-game day, the camera tours the canal with letterbox bars. Drop paintings into `art/cutscenes/` to replace the camera tour. Can be turned off in Settings.
 - **Canal Downs robo-racing:** a racetrack at the far end of the street. Pick one of six robo-horses (better form, shorter odds), bet, and watch the race.
+- **Bike lane:** cyclists and skateboarders ride both ways. Walk into the lane and you can get knocked over; on a bike or skateboard only head-on traffic can hit you.
+- **Skateboard:** buy one in the Shop tab and ride it like the bike.
 - **Walkman headphones:** the Headphones button on the radio bar cycles through 9 colours.
 - Dance mode: while walking, press Dance (D key / LB) to bust a move anywhere. The shop has a light-up dance floor where a couple of customers are always grooving; dance with them for hearts.
 

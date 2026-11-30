@@ -44,6 +44,7 @@ const UPGRADES := [
 	{"id": "gun", "n": "Pistol", "d": "Kept under the counter, just in case. You will know when you need it.", "c": 800, "v": 0},
 	{"id": "rod", "n": "Fishing rod", "d": "Fish the canal in Walk mode. Your catch is sold on the spot.", "c": 120, "v": 0},
 	{"id": "bike", "n": "Bicycle", "d": "A classic Dutch bike. Ride the canal in Walk mode.", "c": 250, "v": 0},
+	{"id": "skate", "n": "Skateboard", "d": "A neon-wheeled deck. Cruise the bike lane faster than walking. Kickflips not included.", "c": 90, "v": 0},
 	{"id": "moto", "n": "Motorcycle", "d": "A neon street bike with a growl.", "c": 2500, "v": 2},
 	{"id": "hboat", "n": "Houseboat", "d": "Moored outside. Go aboard and live in it, or steer it along the canal.", "c": 9000, "v": 3},
 ]

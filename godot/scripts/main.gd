@@ -212,7 +212,13 @@ func _process(dt: float) -> void:
 		shop.sim(d)
 		street.sim(d)
 	if pl.walk_on and overlay == null:
-		_update_player(dt)
+		if pl.get("stun", 0.0) > 0:
+			pl.stun -= dt
+		else:
+			_update_player(dt)
+		pl.grace = maxf(0.0, pl.get("grace", 0.0) - dt)
+		if pl.scene == "out" and not pl.drive and cine == null and pl.grace <= 0 and street.collide(pl.pos, 0 if pl.ride == "" else (-1 if pl.face == 2 else 1)):
+			_bump()
 	shop.visible = pl.scene == "in"
 	street.visible = pl.scene == "out"
 	casino.visible = pl.scene == "casino"
@@ -344,7 +350,7 @@ func _draw_fx() -> void:
 func _update_player(dt: float) -> void:
 	if pl.drive:
 		Game.s.hbx = pl.pos.x - 21
-	var base = 45.0 if pl.drive else 140.0 if pl.ride == "moto" else 75.0 if pl.ride == "bike" else 34.0
+	var base = 45.0 if pl.drive else 140.0 if pl.ride == "moto" else 75.0 if pl.ride == "bike" else 58.0 if pl.ride == "skate" else 34.0
 	var sp = base * (1.6 if Game.volt > 0 and pl.ride == "" and not pl.drive else 1.0) * dt
 	var k = Vector2(Input.get_axis("ui_left", "ui_right"), Input.get_axis("ui_up", "ui_down"))
 	if k != Vector2.ZERO:
@@ -553,7 +559,7 @@ func _stop_drive() -> void:
 
 func _mount(k: String) -> void:
 	pl.ride = k; pl.pos = Vector2(street.park[k], 129); pl.path = []; pl.face = 3; pl.dance = false
-	Game.say("VRRRM. The motorcycle roars to life." if k == "moto" else "You hop on your bike. Ring ring!", false)
+	Game.say("VRRRM. The motorcycle roars to life." if k == "moto" else "You kick off on your skateboard." if k == "skate" else "You hop on your bike. Ring ring!", false)
 
 
 func _dismount() -> void:
@@ -619,10 +625,22 @@ func _unhandled_input(e: InputEvent) -> void:
 					elif pl.ride != "":
 						_dismount()
 					else:
-						for k in ["moto", "bike"]:
+						for k in ["moto", "bike", "skate"]:
 							if Game.up(k) > 0 and absf(street.park[k] - pl.pos.x) < 16:
 								_mount(k)
 								break
+
+
+## Walked or rode into someone in the bike lane.
+func _bump() -> void:
+	if pl.ride != "":
+		_dismount()
+	pl.path = []; pl.act = {}; pl.dance = false; pl.moving = false
+	pl.pos.y = 120
+	pl.stun = 1.2
+	pl.grace = 3.5
+	shake_screen(0.25)
+	Game.say(["Ouch! You collided with a cyclist.", "WHAM. Watch the bike lane!", "You and a rider go down in a heap. Sorry!", "\"Hey! Bike lane!\" Somebody's having a bad day."].pick_random(), false)
 
 
 func _ride_key() -> void:
@@ -633,7 +651,7 @@ func _ride_key() -> void:
 	elif pl.ride != "":
 		_dismount()
 	else:
-		for k in ["moto", "bike"]:
+		for k in ["moto", "bike", "skate"]:
 			if Game.up(k) > 0 and absf(street.park[k] - pl.pos.x) < 16:
 				_mount(k)
 				return

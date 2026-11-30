@@ -21,7 +21,8 @@ var walkers: Array = []
 var bike_t := 0.0
 var walk_t := 0.0
 var crash_t := 8.0
-var park := {"bike": 292.0, "moto": 268.0}
+var park := {"bike": 292.0, "moto": 268.0, "skate": 244.0}
+const NPC_SPR := [1, 3, 4]  # sprite 2 (the masked one) is no longer used for random people
 var fishing = null  # {st, t, bx}
 var fish_anim = null
 var floats: Array = []
@@ -64,7 +65,7 @@ func sim(dt: float) -> void:
 		bike_t = 0.8 + randf() * 2.0
 		var d = 1.0 if randf() < 0.5 else -1.0
 		bikes.append({"x": PX0 - 10 if d > 0 else SW + 10, "d": d, "v": 45.0 + randf() * 25.0, "c": ["#ff4fd8", "#4ff3ff", "#ffb24f", "#e8e4dc", "#c6ff4f"].pick_random(),
-			"spr": randi_range(1, 4), "skate": randf() < 0.2, "crash": false, "ct": 0.0})
+			"spr": NPC_SPR.pick_random(), "skate": randf() < 0.4, "crash": false, "ct": 0.0})
 	if not Game.s.done.has("crash" + str(Game.s.m)):
 		crash_t -= dt
 		if crash_t <= 0:
@@ -88,7 +89,7 @@ func sim(dt: float) -> void:
 	if walk_t <= 0:
 		walk_t = 1.2 + randf() * 2.4
 		var d2 = 1.0 if randf() < 0.5 else -1.0
-		walkers.append({"x": PX0 - 8 if d2 > 0 else SW + 8, "y": 103.0 + randf() * 18.0, "d": d2, "v": 12.0 + randf() * 8.0, "spr": randi_range(1, 4), "walk": 0.0,
+		walkers.append({"x": PX0 - 8 if d2 > 0 else SW + 8, "y": 103.0 + randf() * 18.0, "d": d2, "v": 12.0 + randf() * 8.0, "spr": NPC_SPR.pick_random(), "walk": 0.0,
 			"kind": "alien" if randf() < 0.05 else ["human", "human", "human", "robot", "cyborg"].pick_random(), "shell": "#c8d0dc", "glow": "#ff4fd8", "skin": "#f1c27d", "shirt": "#3a5a7a"})
 	for w in walkers:
 		w.x += w.d * w.v * dt
@@ -129,6 +130,18 @@ func _process(dt: float) -> void:
 
 
 # ---------- clicks ----------
+## Did the player walk or ride into someone in the bike lane? Knocks the rider over.
+## Walking in the lane, anyone can hit you; riding, only head-on traffic can.
+func collide(p: Vector2, dir := 0) -> bool:
+	if p.y < 124:
+		return false
+	for b in bikes:
+		if not b.crash and absf(b.x - p.x) < 6 and (dir == 0 or int(b.d) != dir):
+			b.crash = true; b.rx = b.x; b.ry = 127.0; b.vx = -b.d * 16; b.vy = -30.0
+			return true
+	return false
+
+
 func spots() -> Array:
 	var a = [{"id": "door", "x": DOORX, "y0": 64, "y1": 106}, {"id": "cart", "x": 130.0, "y0": 84, "y1": 116}, {"id": "bench", "x": 420.0, "y0": 100, "y1": 122},
 		{"id": "board", "x": 505.0, "y0": 80, "y1": 112}, {"id": "coffee", "x": coffee_x, "y0": 70, "y1": 106}, {"id": "casino", "x": CASDOOR, "y0": 60, "y1": 106}, {"id": "races", "x": RACEDOOR, "y0": 40, "y1": 106}]
@@ -161,7 +174,7 @@ func click(p: Vector2) -> Dictionary:
 			if absf(s.x - wx) < 10 and p.y >= s.y0 and p.y <= s.y1:
 				return {"to": Vector2(s.x, 129), "act": "ride_to", "spot": s.id}
 		return {"to": Vector2(clampf(wx, PX0 + 6, SW - 6), 129), "act": ""}
-	for k in ["bike", "moto"]:
+	for k in ["bike", "moto", "skate"]:
 		if Game.up(k) > 0 and absf(wx - park[k]) < 9 and p.y >= 110 and p.y <= 126:
 			return {"to": Vector2(park[k], 121), "act": "mount", "v": k}
 	for s in spots():
@@ -271,7 +284,7 @@ func _draw() -> void:
 		items.append([101, _vend.bind(i)])
 	for i in CHESS_X.size():
 		items.append([118, _chess_table.bind(i)])
-	for k in ["bike", "moto"]:
+	for k in ["bike", "moto", "skate"]:
 		if Game.up(k) > 0 and pl.ride != k:
 			items.append([123, _vehicle.bind(k, park[k], 123.0, 1, false)])
 	items.append([104, _mob.bind(984.0, 104.0)])
@@ -318,6 +331,15 @@ func _draw() -> void:
 
 
 func _player() -> void:
+	if pl.get("stun", 0.0) > 0:
+		for i in 3:
+			text(pl.pos.x + cos(tp * 6 + i * 2.1) * 4, pl.pos.y - 19 + sin(tp * 6 + i * 2.1) * 1.5, "*", 5, C("#ffe24f"))
+	if pl.ride == "skate":
+		var fd = -1 if pl.face == 2 else 1
+		_skateboard(pl.pos.x, pl.pos.y + 2)
+		var push = pl.moving and fmod(tp * 1.6, 1.0) < 0.3
+		shopkeeper(pl.pos.x, pl.pos.y, 2 if fd < 0 else 3, push, tp)
+		return
 	if pl.ride != "":
 		var fdir = -1 if pl.face == 2 else 1
 		_vehicle(pl.ride, pl.pos.x, pl.pos.y, fdir, pl.moving)
@@ -574,7 +596,7 @@ func _cart() -> void:
 	R(x + 11, 84, 1, 16, C("#888"))
 	for k in 11:
 		R(x + 1 + k * 2, 82, 2, 3, C("#ff4fd8") if k % 2 else C("#e8f4ff"))
-	person({"kind": "human", "spr": 2}, x + 30, 108)
+	person({"kind": "human", "spr": 4}, x + 30, 108)
 
 
 func _bench() -> void:
@@ -624,8 +646,12 @@ func _lane(b: Dictionary) -> void:
 					text(b.rx + cos(tp * 5 + i * 2.1) * 4, b.ry - 18 + sin(tp * 5 + i * 2.1) * 1.5, "*", 5, C("#ffe24f"))
 		return
 	if b.skate:
-		R(x - 4, 131, 9, 1, C("#c83a3a")); R(x - 3, 132, 1, 1, C("#ddd")); R(x + 3, 132, 1, 1, C("#ddd"))
-		person({"kind": "human", "spr": b.spr, "face": 3 if b.d > 0 else 2}, x, 131)
+		var sf = 1 if b.d > 0 else -1
+		_skateboard(x, 132, b.c)
+		var push = fmod(tp * 1.4 + b.x * 0.05, 1.0) < 0.3
+		person({"kind": "human", "spr": b.spr, "face": 3 if b.d > 0 else 2, "moving": push, "walk": tp}, x, 130 - (0 if push else 1))
+		if push:
+			R(x - sf * 4, 131, 2, 1, C("#222"))
 	else:
 		var f = 1 if b.d > 0 else -1
 		_vehicle("bike", x, 132, f, true, b.c)
@@ -634,7 +660,19 @@ func _lane(b: Dictionary) -> void:
 		R(x + 3 * f - (1 if f < 0 else 0), 120 - bob, 2, 1, C("#9aa6b8"))
 
 
+## A skateboard: coloured deck, grip tape and glowing wheels.
+func _skateboard(x: float, y: float, col := "") -> void:
+	x = roundf(x); y = roundf(y)
+	var c = C(col) if col != "" else C("#ff4fd8")
+	Rf(x - 6, y + 1, 12, T, Color(0, 0, 0, 0.35))
+	R(x - 5, y - 1, 10, 1, c); R(x - 6, y - 2, 1, 1, c); R(x + 5, y - 2, 1, 1, c); Rf(x - 4, y - 1, 8, T, C("#222"))
+	R(x - 4, y, 2, 1, C("#4ff3ff")); R(x + 2, y, 2, 1, C("#4ff3ff"))
+
+
 func _vehicle(k: String, x: float, y: float, f: int, mv: bool, col := "") -> void:
+	if k == "skate":
+		_skateboard(x, y - 1)
+		return
 	x = roundf(x); y = roundf(y)
 	Rf(x - 8, y - T, 16, 1 + T, Color(0, 0, 0, 0.35))
 	for dx in [-5, 5]:
