@@ -15,7 +15,6 @@ var restock_t = 0.0
 var pets = [{"k": "dog", "x": 44.0, "y": 132.0, "tx": 44.0, "ty": 132.0, "s": "sit", "t": 2.0, "dir": 1, "walk": 0.0, "heart": 0.0},
 	{"k": "cat", "x": 30.0, "y": 120.0, "tx": 30.0, "ty": 120.0, "s": "sleep", "t": 5.0, "dir": -1, "walk": 0.0, "heart": 0.0}]
 var robber = null
-var door_o := 0.0  # how far the glass doors are open (0..1)
 var puffs = []
 const BOWL = {"dog": Vector2(6, 136), "cat": Vector2(17, 138)}
 
@@ -155,8 +154,11 @@ func sim(dt: float) -> void:
 	if randf() < dt * Game.visits() / Game.MONTH * df * (3.2 if Game.party != null else 1.0) and cust.size() < (16 if Game.party != null else 12):
 		spawn()
 	for i in queue.size():
-		queue[i].tx = 66 + i * 8
-		queue[i].ty = 112
+		# the first in line steps right up to the counter; the rest wait behind
+		if i == 0:
+			queue[i].tx = 64; queue[i].ty = 101
+		else:
+			queue[i].tx = 66 + (i - 1) * 8; queue[i].ty = 112
 	for c in cust:
 		c.bt -= dt
 		var at = step(c, dt)
@@ -165,7 +167,7 @@ func sim(dt: float) -> void:
 		match c.st:
 			"in":
 				if at:
-					c.st = "dig"; c.t = 2.4 + randf() * 2.4; c.face = 1
+					c.st = "dig"; c.t = 4.5 + randf() * 3.5; c.face = 1
 			"dig":
 				c.face = 1
 				c.flip = c.get("flip", 0.0) + dt
@@ -207,7 +209,7 @@ func sim(dt: float) -> void:
 					leave(c)
 			"q":
 				c.wait += dt
-				if queue[0] != c and c.wait > 14.0 * (1.5 if Game.perk("patient") else 1.0):
+				if queue[0] != c and c.wait > 30.0 * (1.5 if Game.perk("patient") else 1.0):
 					queue.erase(c)
 					Game.s.stock[c.g.id] = int(Game.s.stock.get(c.g.id, 0)) + c.qty
 					Game.s.rep -= 0.4; Game.s.mon.angry += 1; c.carry = 0
@@ -218,7 +220,7 @@ func sim(dt: float) -> void:
 	if not queue.is_empty():
 		var h: Dictionary = queue[0]
 		if h.st == "q" and Vector2(h.x - h.tx, h.y - h.ty).length() < 1.5:
-			h.st = "pay"; serve_t = 0.0
+			h.st = "pay"; serve_t = 0.0; h.face = 2
 		if h.st == "pay" and at_register():
 			serve_t += dt
 			if serve_t >= Game.serve_dur():
@@ -250,8 +252,6 @@ func sim(dt: float) -> void:
 
 func _process(dt: float) -> void:
 	tp += dt
-	var near = cust.any(func(o): return Vector2(o.x - DOOR.x, o.y - DOOR.y).length() < 14) or (pl.walk_on and pl.scene == "in" and Vector2(pl.pos.x - DOOR.x, pl.pos.y - DOOR.y).length() < 14)
-	door_o = move_toward(door_o, 1.0 if near else 0.0, dt * 4.0)
 	for f in floats:
 		f.y -= 7 * dt; f.life -= dt
 	floats = floats.filter(func(f): return f.life > 0)
@@ -355,11 +355,6 @@ func _draw() -> void:
 		R(0, yy, 256, 1, Color(0.31, 0.95, 1, 0.08))
 	vgrad(0, 88, 256, 20, Color(1, 1, 1, 0.07), Color(1, 1, 1, 0)); vgrad(0, 108, 256, 36, Color(0, 0, 0, 0), Color(0, 0, 0, 0.25))
 	_dance_floor()
-	if f < 0.6 and not rainy():
-		# daylight falling through the front window onto the floor
-		var sun = Color(1, 0.93, 0.75, 0.11 * (1.0 - maxf(0, f - 0.45) / 0.15))
-		var clear = Color(sun.r, sun.g, sun.b, 0)
-		draw_polygon(PackedVector2Array([Vector2(5, 70), Vector2(59, 70), Vector2(118, 144), Vector2(42, 144)]), PackedColorArray([sun, sun, clear, clear]))
 	# shop sign
 	R(68, 3, 124, 15, C("#05060c")); R(68, 3, 124, 1, neon); R(68, 17, 124, 1, neon); R(68, 3, 1, 15, neon); R(191, 3, 1, 15, neon)
 	var sc = C("#ff4fd8") if Game.up("neon") > 0 else neon
@@ -402,15 +397,6 @@ func _draw() -> void:
 	R(222, 26, 32, 62, C("#2a3446"))
 	canal_view(225, 29, 26, 38, f)
 	R(228, 32, 2, 12, Color(1, 1, 1, 0.3)); R(231, 32, 1, 8, Color(1, 1, 1, 0.3)); R(225, 67, 26, 19, C("#1c2232")); R(237, 67, 1, 19, C("#4ff3ff")); R(225, 67, 26, 1, C("#4ff3ff"))
-	if door_o > 0.02:
-		# the glass doors slide apart and daylight (or neon) spills in
-		var gap = door_o * 11.0
-		var lc = Color(1, 0.95, 0.85, 0.35) if f < 0.7 else Color(1, 0.5, 0.85, 0.3)
-		Rf(238 - gap, 29, gap * 2, 57, lc)
-		R(225, 29, 13 - gap, 57, Color(0.11, 0.13, 0.2, 0.55)); R(238 + gap, 29, 13 - gap, 57, Color(0.11, 0.13, 0.2, 0.55))
-		R(237 - gap, 29, 1, 57, C("#4ff3ff")); R(238 + gap, 29, 1, 57, C("#4ff3ff"))
-		draw_polygon(PackedVector2Array([Vector2(238 - gap, 88), Vector2(238 + gap, 88), Vector2(238 + gap * 2.2, 104), Vector2(238 - gap * 2.2, 104)]),
-			PackedColorArray([lc, lc, Color(lc.r, lc.g, lc.b, 0), Color(lc.r, lc.g, lc.b, 0)]))
 	if Game.up("neon") > 0:
 		var rx = roundf(absf(cos(tp * 3)) * 6) + 1
 		R(238 - rx, 44, rx * 2, 10, Color(1, 0.31, 0.85, 0.55)); R(238 - maxf(1, floorf(rx / 3)), 47, maxf(2, floorf(rx / 3) * 2), 4, C("#4ff3ff"))
@@ -511,16 +497,9 @@ func _record_wall() -> void:
 		draw_primitive(PackedVector2Array([Vector2(lx - 1, 21), Vector2(lx + 10, 60), Vector2(lx - 9, 60)]), PackedColorArray([Color(1, 0.91, 0.66, 0.16), Color(1, 0.91, 0.66, 0), Color(1, 0.91, 0.66, 0)]), PackedVector2Array())
 
 
-## A one-pixel nod on the beat when music is playing.
-func _nod() -> float:
-	if not Music.on or Music.trk.is_empty():
-		return 0.0
-	return 1.0 if fmod(tp * Music.trk.bpm / 60.0, 1.0) < 0.18 else 0.0
-
-
 func _counter() -> void:
 	if not (pl.walk_on and pl.scene == "in"):
-		shopkeeper(REG.x, REG.y - _nod(), 0, false, 0.0)
+		shopkeeper(REG.x, REG.y, 0, false, 0.0)
 	for i in Game.staff("clerk"):
 		person({"kind": "robot", "shell": SHELL[i], "glow": GLOW[i]}, 36 + i * 8, 96)
 	var neon = C(_era()[1].n)
@@ -542,14 +521,14 @@ func _counter() -> void:
 			var q = pr / 0.2
 			var sx = lerpf(h.x - 6, 26, q)
 			var sy = lerpf(h.y - 10, 83, q)
-			R(sx + 1, sy - 1, 7, 7, C("#141824")); cover(sx, sy, 7, h.g.id, int(h.get("crate", 0)) * 7 + 3, 1)
+			cover(sx, sy, 7, h.g.id, int(h.get("crate", 0)) * 7 + 3, 1)
 		elif pr < 0.82:
 			# the shopkeeper scans them, then slides them into the bag
 			var q2 = (pr - 0.2) / 0.62
 			var sx2 = 26.0 + maxf(0, q2 - 0.4) / 0.6 * 11.0
 			var sy2 = 83.0 + maxf(0, q2 - 0.4) / 0.6 * 4.0
 			var vis = 7.0 - maxf(0, q2 - 0.7) / 0.3 * 5.0
-			R(sx2 + 1, sy2 - 1, 7, vis, C("#141824")); cover(sx2, sy2, 7, h.g.id, int(h.get("crate", 0)) * 7 + 3, 1)
+			cover(sx2, sy2, 7, h.g.id, int(h.get("crate", 0)) * 7 + 3, 1)
 			if q2 > 0.4:
 				# redraw the bag's front so the records slip inside it
 				R(bx, 85, 7, 5, C("#ff4fd8")); R(bx + 2, 86, 3, 2, C("#ffffff"))
@@ -588,10 +567,10 @@ func _crate(i: int) -> void:
 		if cu.st == "dig" and absf(cu.x - (p.x + 10)) < 8:
 			# flip through the records one by one: each album lifts so you see its cover, then drops back
 			var k: float = cu.get("flip", 0.0)
-			var step = 0.55
+			var step = 1.3
 			var j = int(k / step) % n
 			var ph = fmod(k, step) / step
-			var lift = sin(ph * PI) * 5.0
+			var lift = sin(ph * PI) * 4.0
 			var rx = p.x + 2 + j * 2.3
 			R(rx - 3, p.y - 6 - lift, 7, 7, C("#141824"))
 			cover(rx - 3, p.y - 6 - lift, 7, id, i * 7 + int(k / step), 1)
@@ -602,7 +581,6 @@ func _crate(i: int) -> void:
 			var q = clampf(1.0 - cu.t / 0.7, 0.0, 1.0)
 			var rx2 = lerpf(p.x + 7, cu.x + 2, q)
 			var ry2 = p.y - 6 - sin(q * PI) * 8.0 + q * 2.0
-			R(rx2 + 1, ry2 - 1, 7, 7, C("#141824"))
 			cover(rx2, ry2, 7, id, i * 7 + 3, 1)
 			R(rx2 - 1, ry2 + 3, 1, 2, hand); R(rx2 + 7, ry2 + 3, 1, 2, hand)
 
@@ -619,10 +597,12 @@ func _cust(c: Dictionary) -> void:
 	elif c.st == "sad":
 		# shakes their head: not what they came for
 		person(c.merged({"face": 2 if int(tp * 6) % 2 else 3, "moving": false}), c.x, c.y)
+	elif c.st in ["q", "pay"] and not c.moving and not queue.is_empty() and queue[0] == c:
+		person(c.merged({"face": 2}), c.x, c.y)
 	elif c.st == "q" and not c.moving:
 		# waiting in line: glance around now and then, nod to the music
 		var g = fmod(tp * 0.4 + c.x * 0.13, 4.0)
-		person(c.merged({"face": 2 if g < 0.5 else 3 if g > 3.4 else 0}), c.x, c.y - _nod())
+		person(c.merged({"face": 2 if g < 0.5 else 3 if g > 3.4 else 0}), c.x, c.y)
 	else:
 		person(c, c.x, c.y)
 	var handed = c.st == "pay" and at_register() and serve_t / Game.serve_dur() > 0.2
@@ -640,7 +620,6 @@ func _held_records(c: Dictionary) -> void:
 	if f == 1:
 		hx = c.x + 2
 		hy -= 1
-	R(hx + 1, hy - 1, 6, 6, C("#141824"))
 	cover(hx, hy, 6, c.g.id, int(c.get("crate", 0)) * 7 + 3, 1)
 	Rf(hx, hy, 6, T, Color(1, 1, 1, 0.35))
 	R(hx + (5 if f != 2 else 0), hy + 2, 1, 2, C("#f1c27d"))

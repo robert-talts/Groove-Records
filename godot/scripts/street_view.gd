@@ -21,8 +21,6 @@ var walkers: Array = []
 var bike_t := 0.0
 var walk_t := 0.0
 var crash_t := 8.0
-var boats := []
-var boat_t := 3.0
 var park := {"bike": 292.0, "moto": 268.0, "skate": 244.0}
 const NPC_SPR := [1, 3, 4]  # sprite 2 (the masked one) is no longer used for random people
 var fishing = null  # {st, t, bx}
@@ -87,15 +85,6 @@ func sim(dt: float) -> void:
 		else:
 			b.x += b.d * b.v * dt
 	bikes = bikes.filter(func(b): return b.x > PX0 - 14 and b.x < SW + 14 and not (b.crash and b.ct > 3.6))
-	boat_t -= dt
-	if boat_t <= 0:
-		boat_t = 7.0 + randf() * 12.0
-		var bd = 1.0 if randf() < 0.5 else -1.0
-		boats.append({"x": PX0 - 40 if bd > 0 else SW + 40, "d": bd, "v": 9.0 + randf() * 8.0, "k": "tour" if randf() < 0.45 else "taxi",
-			"c": ["#ffd24f", "#ff4fd8", "#4ff3ff", "#e8e4dc"].pick_random(), "spr": NPC_SPR.pick_random()})
-	for bt in boats:
-		bt.x += bt.d * bt.v * dt
-	boats = boats.filter(func(bt): return bt.x > PX0 - 60 and bt.x < SW + 60)
 	walk_t -= dt
 	if walk_t <= 0:
 		walk_t = 1.2 + randf() * 2.4
@@ -269,10 +258,8 @@ func _draw() -> void:
 	R(PX0, 135, SW - PX0, 9, C("#0e1630") if night else C("#3a2a50") if dusk else C("#2a4a5a"))
 	for i in 60:
 		R(PX0 + fmod(i * 31 + tp * 6.0, SW - PX0), 136 + (i * 5) % 8, 4, T, Color(1, 1, 1, 0.18))
-	_ground_fx(night)
-	for bt in boats:
-		if absf(bt.x - cam_x - 128) < 190:
-			_boat(bt, night)
+	if rainy() and _winter():
+		Rf(PX0, 100, SW - PX0, 24, Color(1, 1, 1, 0.12))
 	for o in [0, 470]:
 		R(370 + o, 139, 72, 5, C("#2a3a2a")); R(372 + o, 138, 68, 1, C("#4a5a3a")); R(380 + o, 131, 48, 7, C("#c8a060")); R(378 + o, 130, 52, 1, C("#7a4a22"))
 		for k in 5:
@@ -336,7 +323,6 @@ func _draw() -> void:
 		text(fl.x, fl.y, fl.t, 6, Color(0.5, 1.0, 0.4, clampf(fl.life, 0, 1)))
 	draw_set_transform(Vector2.ZERO)
 	set_meta("tx", Vector2.ZERO)
-	_sky_fx(f)
 	if rainy() and _winter():
 		draw_rect(Rect2(0, 0, 256, 144), Color(0.75, 0.8, 0.95, 0.06))
 		for i in 70:
@@ -357,116 +343,9 @@ func _draw() -> void:
 	screen_fx(0.35)
 
 
-## Tour boats and water taxis gliding along the canal.
-func _boat(bt: Dictionary, night: bool) -> void:
-	var x = roundf(bt.x)
-	var f = int(bt.d)
-	var y = 141.0
-	var bob = roundf(sin(tp * 1.6 + bt.x * 0.05) * 0.5)
-	# wake behind the boat
-	for k in 3:
-		var wq = fmod(tp * 0.8 + k * 0.33, 1.0)
-		Rf(x - f * (14 + wq * 14), y + 1 + k % 2, 4 + wq * 4, T, Color(1, 1, 1, 0.35 * (1 - wq)))
-	if bt.k == "tour":
-		R(x - 17, y - 2 + bob, 34, 4, C("#1c2a4a")); R(x - 17, y - 2 + bob, 34, 1, C(bt.c))
-		R(x - 13, y - 6 + bob, 26, 4, Color(0.55, 0.75, 0.9, 0.55)); R(x - 13, y - 7 + bob, 26, 1, C("#c8d0dc"))
-		for k in 5:
-			var hx = x - 11 + k * 5
-			R(hx, y - 5 + bob, 2, 2, Color(0.15, 0.12, 0.12, 0.7))
-		if night:
-			for k in 6:
-				R(x - 15 + k * 6, y - 1 + bob, 1, 1, C("#ffd27a"))
-			glow2(x, y - 3, 22, C(bt.c), 0.12)
-	else:
-		R(x - 8, y - 2 + bob, 16, 3, C(bt.c)); R(x - 8, y + 1 + bob, 16, 1, C("#1c2a4a"))
-		R(x - 4 * f - 3, y - 5 + bob, 7, 3, C("#e8e4dc")); R(x - 4 * f - 2, y - 4 + bob, 5, 1, Color(0.4, 0.6, 0.8))
-		person({"kind": "human", "spr": bt.spr, "face": 3 if f > 0 else 2}, x + 3 * f, y - 1 + bob)
-		if night:
-			R(x + 7 * f, y - 2 + bob, 1, 1, C("#ffffff")); glow2(x + 7 * f, y - 2, 10, C("#ffe9a8"), 0.2)
-
-
 func _winter() -> bool:
 	return posmod(int(Game.s.m), 12) in [11, 0, 1]
 
-
-## Light pools, wet puddles and lamp reflections on the pavement (world space).
-func _ground_fx(night: bool) -> void:
-	var wet = rainy() and not _winter()
-	if rainy() and _winter():
-		# a dusting of snow on the pavement
-		Rf(PX0, 100, SW - PX0, 24, Color(1, 1, 1, 0.16))
-		for x in range(int(PX0), int(SW), 7):
-			R(x, 100 + (x * 13) % 23, 2, 1, Color(1, 1, 1, 0.35))
-	if night:
-		# warm light spilling from doors and shop windows onto the pavement
-		for h in houses:
-			if h.x + h.w < cam_x - 30 or h.x > cam_x + 290:
-				continue
-			if int(h.i) % 3 == 1:
-				continue
-			var cx = h.x + h.w / 2.0
-			var col = Color(1.0, 0.82, 0.5, 0.16)
-			var clear = Color(col.r, col.g, col.b, 0.0)
-			draw_polygon(PackedVector2Array([Vector2(cx - 6, 100), Vector2(cx + 6, 100), Vector2(cx + 13, 116), Vector2(cx - 13, 116)]), PackedColorArray([col, col, clear, clear]))
-		for spot in [[300.0, Color(1.0, 0.45, 0.85, 0.2)], [CASDOOR, Color(1.0, 0.25, 0.25, 0.18)], [RACEDOOR, Color(0.78, 1.0, 0.3, 0.16)]]:
-			var c2: Color = spot[1]
-			var cl = Color(c2.r, c2.g, c2.b, 0.0)
-			draw_polygon(PackedVector2Array([Vector2(spot[0] - 22, 100), Vector2(spot[0] + 22, 100), Vector2(spot[0] + 34, 120), Vector2(spot[0] - 34, 120)]), PackedColorArray([c2, c2, cl, cl]))
-		for x in LAMPS:
-			if absf(x - cam_x - 128) < 170:
-				draw_set_transform(Vector2(x, 112) + get_meta("tx"), 0, Vector2(14, 4))
-				draw_circle(Vector2.ZERO, 1, Color(1, 0.91, 0.66, 0.1))
-				draw_set_transform(get_meta("tx"))
-	if wet:
-		# shiny wet pavement with puddles that mirror the neon
-		Rf(PX0, 100, SW - PX0, 24, Color(0.4, 0.5, 0.75, 0.08))
-		var px = floorf((cam_x - 40) / 64.0) * 64.0
-		while px < cam_x + 300:
-			var k = int(px / 64.0)
-			var pxx = px + float(posmod(k * 37, 40))
-			var pyy = 104.0 + float(posmod(k * 13, 16))
-			var pw = 6.0 + float(posmod(k * 7, 6))
-			var refl = Color(0.55, 0.65, 0.85, 0.35)
-			for sg in signs:
-				if absf(sg[0] - pxx) < 26:
-					refl = sg[2]
-			draw_set_transform(Vector2(pxx, pyy) + get_meta("tx"), 0, Vector2(pw, 1.6))
-			draw_circle(Vector2.ZERO, 1, Color(0.08, 0.1, 0.18, 0.55))
-			draw_circle(Vector2.ZERO, 0.7, Color(refl.r, refl.g, refl.b, 0.28 + 0.08 * sin(tp * 3 + k)))
-			draw_set_transform(get_meta("tx"))
-			var q = fmod(tp * 1.3 + k * 0.41, 1.0)
-			draw_arc(Vector2(pxx + float(posmod(k * 5, 7)) - 3, pyy), 0.5 + q * 3.0, 0, TAU, 10, Color(0.85, 0.92, 1, 0.45 * (1 - q)), T)
-			px += 64.0
-		if night:
-			for x in LAMPS:
-				if absf(x - cam_x - 128) < 170:
-					var lc = Color(1, 0.91, 0.66, 0.16)
-					draw_polygon(PackedVector2Array([Vector2(x - 1, 101), Vector2(x + 2, 101), Vector2(x + 3, 123), Vector2(x - 2, 123)]), PackedColorArray([lc, lc, Color(lc.r, lc.g, lc.b, 0), Color(lc.r, lc.g, lc.b, 0)]))
-	# steam curling up from the stroopwafel cart
-	for i in 5:
-		var q2 = fmod(tp * 0.35 + i * 0.2, 1.0)
-		draw_circle(Vector2(129 + sin(tp * 1.5 + i * 1.7) * 2.0 + q2 * 3.0, 99 - q2 * 16), 0.8 + q2 * 2.2, Color(1, 1, 1, 0.22 * (1 - q2)))
-
-
-## Morning mist over the canal and autumn leaves (screen space).
-func _sky_fx(f: float) -> void:
-	if f < 0.2:
-		var a = (0.2 - f) / 0.2
-		for i in 6:
-			var y = 118 + i * 4
-			var x = fmod(i * 61 + tp * (3 + i), 320) - 60
-			draw_rect(Rect2(x, y, 140, 3), Color(0.85, 0.88, 0.95, 0.14 * a))
-			draw_rect(Rect2(x - 160, y + 1, 120, 2), Color(0.85, 0.88, 0.95, 0.1 * a))
-		draw_rect(Rect2(0, 120, 256, 24), Color(0.8, 0.85, 0.95, 0.2 * a))
-		draw_rect(Rect2(0, 0, 256, 144), Color(0.85, 0.88, 0.95, 0.06 * a))
-	var mo = posmod(int(Game.s.m), 12)
-	if mo >= 8 and mo <= 10 and not rainy():
-		for i in 7:
-			var q = fmod(tp * 0.06 + i * 0.143, 1.0)
-			var lx = q * 300 - 20
-			var ly = fmod(20 + i * 17 + sin(tp * 1.2 + i) * 6 + q * 70, 130)
-			var lc: Color = [C("#ff8a3d"), C("#e0a040"), C("#c8502a")][i % 3]
-			Rf(lx, ly, 1, T * 2, lc); Rf(lx + (T if int(tp * 4 + i) % 2 else 0), ly + T, 1, T, lc.darkened(0.3))
 
 
 func _player() -> void:
@@ -555,6 +434,7 @@ func _house(h: Dictionary, night: bool, dusk: bool) -> void:
 	var x: float = h.x
 	var w: float = h.w
 	var top: float = h.top
+	var fday: float = 0.93 if Game.party != null else Game.s.mt / Game.MONTH
 	var c = C(h.c)
 	var i = int(h.i)
 	var tr = C("#7a6a5a") if h.c == "#e8dcc0" else C("#e8e4dc")
@@ -572,20 +452,25 @@ func _house(h: Dictionary, night: bool, dusk: bool) -> void:
 		for ci in cols:
 			var wx = int(x + 3 + ci * ((w - 6) / cols) + ((w - 6) / cols - 6) / 2)
 			var hsh = wx * 3 + wy + i
-			# lights switch on and off over the evening; some flats have the TV on
-			var ph = int(tp / 25.0 + hsh * 0.37)
-			var lit = (night or (dusk and hsh % 4 == 0)) and ((hsh + ph) % 3) != 0
-			var wc = C("#c88aa0") if dusk else C("#7fa8c0")
-			if lit:
-				wc = C("#ffd27a") if hsh % 7 != 0 else Color(0.5, 0.65, 1.0).lerp(Color(0.8, 0.9, 1.0), absf(sin(tp * 7 + hsh)))
-			R(wx - 1, wy - 1, 8, 11, tr); R(wx, wy, 6, 9, wc)
-			if lit and hsh % 5 == 0:
-				# someone walking past inside
-				var sx = wx - 3 + fmod(tp * 1.2 + hsh, 16.0)
-				if sx >= wx and sx <= wx + 4:
-					R(sx, wy + 3, 2, 2, Color(0.12, 0.08, 0.1, 0.75)); R(sx - 1, wy + 5, 4, 4, Color(0.12, 0.08, 0.1, 0.75))
-			R(wx + 3, wy, 1, 9, tr); R(wx, wy + 4, 6, 1, tr)
-			if not lit:
+			# each window switches on at its own moment as evening falls, then stays on
+			var dark = clampf((fday - 0.6) / 0.15, 0.0, 1.0)
+			var lit = float(posmod(hsh * 7919, 100)) / 100.0 < dark * 0.8
+			R(wx - 1, wy - 1, 8, 11, tr); R(wx, wy, 6, 9, (C("#ffd27a") if hsh % 5 else C("#ffe8c0")) if lit else C("#c88aa0") if dusk else C("#7fa8c0"))
+			var who = posmod(hsh * 31, 100)
+			if who < 35:
+				# someone at home: a silhouette that sways slowly behind the glass
+				var sc2 = Color(0.16, 0.09, 0.12) if lit else Color(0.2, 0.28, 0.38, 0.55)
+				var off = roundf((sin(tp * 0.45 + hsh) + 1.0))
+				R(wx + 1 + off, wy + 1, 2, 3, sc2); R(wx + off, wy + 4, 4, 5, sc2); R(wx + off - (1 if off > 0 else 0), wy + 5, 1, 3, sc2)
+			elif who < 41:
+				# a cat on the windowsill
+				var cc2 = Color(0.16, 0.09, 0.12) if lit else Color(0.2, 0.28, 0.38, 0.55)
+				R(wx + 1, wy + 6, 4, 3, cc2); R(wx + 1, wy + 5, 1, 1, cc2); R(wx + 3, wy + 5, 1, 1, cc2)
+				if int(tp * 0.7 + hsh) % 5 == 0:
+					R(wx + 5, wy + 7, 1, 2, cc2)
+			if who >= 41:
+				R(wx + 3, wy, 1, 9, tr); R(wx, wy + 4, 6, 1, tr)
+			if not lit and who >= 35:
 				Rf(wx, wy, 2, T, Color(1, 1, 1, 0.4))
 	if not h.get("cs", false) and not h.get("rld", false) and i % 4 == 1:
 		var ac = C(["#c83a3a", "#3a5a9a", "#2f6a4a"][i % 3])

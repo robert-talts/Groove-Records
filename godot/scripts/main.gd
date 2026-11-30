@@ -127,7 +127,6 @@ var title_mode := false
 var title_t := 0.0
 var title_box: Control
 var had_party := false
-var zoom_k := 1.0
 var cutscene
 var story = null  # intro story state {i, l, ch}
 var cine = null   # canal cutscene state
@@ -254,10 +253,7 @@ func _process(dt: float) -> void:
 	if shake > 0:
 		shake -= dt
 		wp = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake * 14
-	# punch-zoom eases back to normal, zooming about the centre of the screen
-	zoom_k = lerpf(zoom_k, 1.0, minf(1.0, dt * 3.0))
-	world.scale = Vector2.ONE * SCALE * zoom_k
-	world.position = wp - Vector2(640, 360) * (zoom_k - 1.0)
+	world.position = wp
 	var party_now = Game.party != null
 	if party_now and not had_party:
 		shake_screen(0.25)
@@ -273,8 +269,7 @@ func _process(dt: float) -> void:
 
 ## A quick zoom-in on a big moment (jackpot, party, race win, rare catch).
 func punch(amount := 0.05) -> void:
-	if Settings.d.shake:
-		zoom_k = 1.0 + amount
+	pass  # disabled: scaling the pixel grid made it shimmer
 
 
 func shake_screen(a: float) -> void:
