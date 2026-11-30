@@ -774,7 +774,7 @@ func rom_date(id: String) -> void:
 		v.add_child(col))
 
 
-# ---------- Canal Downs robo-horse racing ----------
+# ---------- Tulip Turf robo-horse racing ----------
 const HORSES := ["Neon Mare", "Chrome Stallion", "Canal Comet", "Lucky Volt", "Sir Glitch", "Turbo Tulip", "Stroopwafel", "Mars Express",
 	"Rusty Spur", "Quantum Hoof", "Dutch Courage", "Bit Galloper", "Midnight Diesel", "Holo Hooves", "Velvet Piston", "Kroket Kid"]
 const SILKS := ["#ff4fd8", "#4ff3ff", "#c6ff4f", "#ffb24f", "#b48cff", "#ff4a4a"]
@@ -800,7 +800,7 @@ func _new_field() -> Dictionary:
 func open_races() -> void:
 	if race == null:
 		race = _new_field()
-	m.popup("Canal Downs robo-racing", func(v):
+	m.popup("Tulip Turf robo-racing", func(v):
 		v.add_child(m.label("Cash %s · six robo-horses, one winner. Better form, shorter odds. A winning bet pays its odds plus your stake back." % money(G.s.cash), 15, Color("#93a8cc")))
 		var view = RaceView.new(race.field)
 		view.clip_contents = true

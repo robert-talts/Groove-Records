@@ -141,7 +141,7 @@ var cine_cap: Label
 var cine_art: TextureRect
 ## Canal cutscene shots: [camera from, camera to, caption]. Replaced by artist
 ## paintings automatically when res://art/cutscenes/canal_1.png (2, 3...) exist.
-const CINE_SHOTS := [[-290, -200, "The robot chess park"], [540, 640, "De Wallen"], [930, 1010, "The Lucky 7"], [1060, 1140, "Canal Downs"],
+const CINE_SHOTS := [[-290, -200, "The robot chess park"], [540, 640, "De Wallen"], [930, 1010, "The Lucky 7"], [1280, 1360, "Tulip Turf"],
 	[380, 470, "Houseboats on the canal"], [120, 220, "Stroopwafels and neon"]]
 
 

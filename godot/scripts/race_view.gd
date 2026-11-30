@@ -1,5 +1,5 @@
 extends Control
-## Canal Downs race: six robo-horses on a long track, with the camera following the pack.
+## Tulip Turf race: six robo-horses on a long track, with the camera following the pack.
 ## View is 200x96 pixels shown at 5x. Artist art drops in from res://art/races/
 ## (see the README there); without it everything is drawn in code.
 
@@ -10,6 +10,104 @@ const TL := 560.0     # track length
 const FIN := 540.0    # finish line
 const LANE0 := 25.0
 const LANE_H := 11.0
+## Built-in robo-horse: 4 gallop frames, 28x21. Letters map to HORSE_PAL; s/S are the silks.
+const HORSE_FRAMES := [
+	[
+		".............kSSk..kbbk.....",
+		"............kpSSSk.kbkk.....",
+		"............kSSkjk.kbbbkkk..",
+		"............ksSSk.mbbbbebbk.",
+		"...........kssSSskkmbbbbbbk.",
+		"...........ksssskjbmbbbbbbbk",
+		".....kkkk.kssssskkjbbbkkbkk.",
+		"....kwwwwkssssskwbbbmbk.k...",
+		"..mmbbbbbwwppwswbbbbmbk.....",
+		".mmbbbbbbbbppbbbbbbbbbk.....",
+		"mmkbbbbbbbgggbbbbbbbbbk.....",
+		"mmkbbbbbbbbbbbbbbbbbbk......",
+		"m..kdddbbbbbbbbdddbbk.......",
+		"..kddddddkdddddddddk........",
+		".kddddDDk.kkkkkkddddkk......",
+		"kddddDDk........kdddddnn....",
+		"dkkkDDk..........kDDDk......",
+		"k..kDDk..........kDDDDk.....",
+		"..kDkk............kkknn.....",
+		"..nn........................",
+		"............................",
+	],
+	[
+		"..............kk....kk......",
+		".............kSSk..kbbk.....",
+		"............kpSSSk.kbkk.....",
+		"............kSSkjk.kbbbkkk..",
+		"............ksSSk.mbbbbebbk.",
+		"...........kssSSskkmbbbbbbk.",
+		"...........ksssskjbmbbbbbbbk",
+		".....kkkk.kssssskkjbbbkkbkk.",
+		"....kwwwwkssssskwbbbmbk.k...",
+		"...mbbbbbwwppwswbbbbmbk.....",
+		".mmbbbbbbbbppbbbbbbbbbk.....",
+		"..kbbbbbbbgggbbbbbbbbbk.....",
+		"mmkbbbbbbbbbbbbbbbbbbk......",
+		"...kbddbbbbbbbbddbbbk.......",
+		"m...kddddkdddddddddk........",
+		"....kddDk.kkkkkdddk.........",
+		"...kdddDk.....kdddk.........",
+		"...kddDDk......kdddk........",
+		"...kddDDDk.....kdddk........",
+		"...kdkkkDk.....kDDkdk.......",
+		"..nndk.kDk.....kDknn........",
+	],
+	[
+		".............kSSk..kbbk.....",
+		"............kpSSSk.kbkk.....",
+		"............kSSkjk.kbbbkkk..",
+		"............ksSSk.mbbbbebbk.",
+		"...........kssSSskkmbbbbbbk.",
+		"...........ksssskjbmbbbbbbbk",
+		".....kkkk.kssssskkjbbbkkbkk.",
+		"....kwwwwkssssskwbbbmbk.k...",
+		"..mmbbbbbwwppwswbbbbmbk.....",
+		".mmbbbbbbbbppbbbbbbbbbk.....",
+		"mmkbbbbbbbgggbbbbbbbbbk.....",
+		"mmkbbbbbbbbbbbbbbbbbbk......",
+		"m..kbddbbbbbbbbddbbbk.......",
+		"....kddddkdddddddddk........",
+		"....kdddDkkkkkkddDk.........",
+		".....kdddk...kdddk..........",
+		"......kdddk..kddDk..........",
+		"......kddddkkDddk...........",
+		".......kkDnnnDdk............",
+		"........kDk.nnk.............",
+		"........nn..................",
+	],
+	[
+		"............kpSSSk.kbkk.....",
+		"............kSSkjk.kbbbkkk..",
+		"............ksSSk.mbbbbebbk.",
+		"...........kssSSskkmbbbbbbk.",
+		"...........ksssskjbmbbbbbbbk",
+		".....kkkk.kssssskkjbbbkkbkk.",
+		"....kwwwwkssssskwbbbmbk.k...",
+		"...mbbbbbwwppwswbbbbmbk.....",
+		".mmbbbbbbbbppbbbbbbbbbk.....",
+		"..kbbbbbbbgggbbbbbbbbbk.....",
+		"mmkbbbbbbbbbbbbbbbbbbk......",
+		"...kbddbbbbbbbbddbbbk.......",
+		"m..kdddddkdddddddddk........",
+		"...kdddDk.kkkkkdddk.........",
+		"..kdddDDk......kdddk........",
+		"..kddDDk........kddkk.......",
+		".kdddDDDk.......kddDDk......",
+		"nnkkkkkDk........kdknn......",
+		"......kDk.........nn........",
+		"......nn....................",
+		"............................",
+	],
+]
+const HORSE_PAL := {"b": "#c8d0dc", "w": "#f0f4fa", "d": "#848ea0", "D": "#60687a", "k": "#1e2230", "e": "#ff3a3a", "m": "#4ff3ff", "j": "#f1c27d", "p": "#e8e4dc", "g": "#4ff3ff", "n": "#1c1c24"}
+const HP := 3.0  # screen pixels per horse pixel
+
 signal done(winner: int)
 signal call_out(text: String)
 
@@ -164,23 +262,30 @@ func _horse(hx: float, base: float, silk: Color, moving: bool, i: int) -> void:
 		if silk_tex:
 			draw_texture_rect_region(silk_tex, dst, Rect2(fr * 32, 0, 32, fh), silk)
 		return
-	var fr2 = int(tp * 12 + i * 3) % 2 if moving else 0
-	var body = Color("#c8d0dc")
-	var dark = Color("#7a8494")
-	var b = -1 if moving and fr2 == 0 else 0
-	var hy = base
-	Rr(sx - 1, hy + 1, 13, 1, Color(0, 0, 0, 0.3))
-	if fr2 == 0:
-		Rr(sx, hy - 2, 1, 3, dark); Rr(sx + 2, hy - 2, 1, 2, dark); Rr(sx + 8, hy - 2, 1, 2, dark); Rr(sx + 10, hy - 2, 1, 3, dark)
-	else:
-		Rr(sx + 1, hy - 2, 1, 3, dark); Rr(sx - 1, hy - 2, 1, 2, dark); Rr(sx + 9, hy - 2, 1, 3, dark); Rr(sx + 11, hy - 2, 1, 2, dark)
-	Rr(sx - 1, hy - 5 + b, 12, 3, body)
-	Rr(sx - 3, hy - 6 + b, 2, 2, dark)
-	Rr(sx + 9, hy - 8 + b, 3, 3, body)
-	Rr(sx + 11, hy - 8 + b, 3, 2, body)
-	Rr(sx + 12, hy - 8 + b, 1, 1, Color("#ff3a3a"))
-	Rr(sx + 9, hy - 9 + b, 1, 1, dark)
-	Rr(sx + 3, hy - 4 + b, 4, 1, silk)
-	Rr(sx + 3, hy - 8 + b, 3, 3, silk)
-	Rr(sx + 4, hy - 10 + b, 2, 2, Color("#f1c27d"))
-	Rr(sx + 4, hy - 11 + b, 2, 1, silk)
+	# built-in pixel horse: 4-frame gallop, silks in this horse's colour
+	var fr2 = (int(tp * 11 + i * 1.7) % 4) if moving else 1
+	var rows: Array = HORSE_FRAMES[fr2]
+	var ox = sx * K - 15 * HP
+	var oy = base * K - 20 * HP
+	draw_set_transform(Vector2.ZERO)
+	draw_rect(Rect2(ox + 6 * HP, base * K - HP * 0.5, 18 * HP, HP), Color(0, 0, 0, 0.28))
+	var dark_silk = silk.darkened(0.3)
+	for y in rows.size():
+		var r: String = rows[y]
+		for x in r.length():
+			var ch = r[x]
+			if ch == ".":
+				continue
+			var col: Color
+			if ch == "s":
+				col = silk
+			elif ch == "S":
+				col = dark_silk
+			else:
+				col = Color(HORSE_PAL[ch])
+			draw_rect(Rect2(ox + x * HP, oy + y * HP, HP, HP), col)
+	if moving:
+		# dust kicked up behind the hooves
+		for k in 3:
+			var q = fmod(tp * 2.2 + k * 0.33 + i * 0.21, 1.0)
+			draw_circle(Vector2(ox + (4 - q * 10) * HP, base * K - HP - q * 6), (1.0 + q * 2.5) * HP * 0.6, Color(0.72, 0.55, 0.38, 0.4 * (1.0 - q)))

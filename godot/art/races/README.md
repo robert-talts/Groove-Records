@@ -1,4 +1,4 @@
-# Canal Downs race art
+# Tulip Turf race art
 
 Drop these in and the race uses them instead of the code-drawn placeholders:
 

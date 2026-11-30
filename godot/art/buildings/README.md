@@ -10,6 +10,6 @@ their bottom edge on the pavement line, scaled to the width listed.
   y = 44 to 56 (from the top of a 100 px tall image) blank, because the game
   writes the player's shop name there.
 - `casino_front.png` (108 px wide): the Lucky 7.
-- `races_front.png` (116 px wide): Canal Downs.
+- `races_front.png` (116 px wide): Tulip Turf.
 
 Night lighting, neon glow and the canal reflection are added by the game on top.
