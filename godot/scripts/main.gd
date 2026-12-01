@@ -7,6 +7,7 @@ const SCALE := 5.0
 const ShopView := preload("res://scripts/shop_view.gd")
 const StreetView := preload("res://scripts/street_view.gd")
 const CasinoView := preload("res://scripts/casino_view.gd")
+const ClubView := preload("res://scripts/club_view.gd")
 const HboatView := preload("res://scripts/hboat_view.gd")
 const Activities := preload("res://scripts/activities.gd")
 const Lighting := preload("res://scripts/lighting.gd")
@@ -88,6 +89,9 @@ var world: Node2D
 var shop
 var street
 var casino
+var club
+var club_tab: Button
+var club_prev_station := -1
 var hboat
 var act
 var speed := 1.0
@@ -153,6 +157,7 @@ func _ready() -> void:
 	shop = ShopView.new(); shop.pl = pl; world.add_child(shop)
 	street = StreetView.new(); street.pl = pl; world.add_child(street)
 	casino = CasinoView.new(); casino.pl = pl; world.add_child(casino)
+	club = ClubView.new(); club.pl = pl; world.add_child(club)
 	hboat = HboatView.new(); hboat.pl = pl; world.add_child(hboat)
 	cutscene = Cutscene.new(); cutscene.visible = false; world.add_child(cutscene)
 	lighting = Lighting.new()
@@ -219,10 +224,11 @@ func _process(dt: float) -> void:
 	shop.visible = pl.scene == "in"
 	street.visible = pl.scene == "out"
 	casino.visible = pl.scene == "casino"
+	club.visible = pl.scene == "club"
 	hboat.visible = pl.scene == "hboat"
 	cutscene.visible = story != null and cutscene.art != "open"
 	if cutscene.visible:
-		shop.visible = false; street.visible = false; casino.visible = false; hboat.visible = false
+		shop.visible = false; street.visible = false; casino.visible = false; hboat.visible = false; club.visible = false
 	if smoke_t > 0:
 		smoke_t -= dt
 		if randf() < dt * 9:
@@ -242,7 +248,7 @@ func _process(dt: float) -> void:
 	var win = get_window().size
 	post_rect.material.set_shader_parameter("cell", SCALE * minf(win.x / 1280.0, win.y / 1080.0))
 	water_rect.visible = S.reflections and pl.scene == "out"
-	var view = cutscene if cutscene.visible else {"in": shop, "out": street, "casino": casino, "hboat": hboat}[pl.scene]
+	var view = cutscene if cutscene.visible else {"in": shop, "out": street, "casino": casino, "hboat": hboat, "club": club}[pl.scene]
 	lighting.sync(view.lights(), Vector2(-street.cam_x, 0) if pl.scene == "out" else Vector2.ZERO, view.ambient(), S.lights)
 	if pl.scene != last_scene:
 		if last_scene != "":
@@ -371,6 +377,8 @@ func _update_player(dt: float) -> void:
 			_go_in()
 		elif pl.scene == "casino" and k.x < 0 and pl.pos.x <= 9:
 			_leave_casino()
+		elif pl.scene == "club" and k.x < 0 and pl.pos.x <= 9:
+			_leave_club()
 		elif pl.scene == "hboat" and k.x > 0 and pl.pos.x >= 245:
 			_leave_hb()
 		return
@@ -403,6 +411,8 @@ func _ok(p: Vector2) -> bool:
 			return p.x >= street.PX0 + 6 and p.x <= street.SW - 6 and p.y >= 102 and p.y <= 133
 		"casino":
 			return p.x >= 8 and p.x <= 248 and p.y >= 104 and p.y <= 142
+		"club":
+			return p.x >= 8 and p.x <= 192 and p.y >= 96 and p.y <= 142
 		"hboat":
 			return p.x >= 10 and p.x <= 246 and p.y >= 104 and p.y <= 140
 	return (p.y >= 99 and p.y <= 142 and p.x >= 6 and p.x <= 244) or (p.y >= 95 and p.y < 99 and p.x >= 8 and p.x <= 66)
@@ -467,6 +477,10 @@ func _arrive_with(a: Dictionary) -> void:
 			_walk_to({"to": Vector2(pl.pos.x, 103), "act": "spot", "spot": a.spot})
 		"spot": _spot(a.spot)
 		"cexit": _leave_casino()
+		"clexit": _leave_club()
+		"bar": _club_bar()
+		"dj": Game.say("The DJ doesn't even look up. The kick drum rattles your ribs." if not Game.s.club.owned else "Your DJ throws you a nod. The floor is going off.", false)
+		"forsale": _club_offer()
 		"bj": act.open_blackjack()
 		"poker": act.open_poker()
 		"slots": act.open_slots()
@@ -490,6 +504,8 @@ func _spot(id: String) -> void:
 		act.open_coffee()
 	elif id == "casino":
 		_go_casino()
+	elif id == "club":
+		_go_club()
 	elif id == "races":
 		act.open_races()
 	elif id.begins_with("vend"):
@@ -534,6 +550,79 @@ func _go_casino() -> void:
 	if not Game.s.flags.has("cas"):
 		Game.s.flags.cas = 1
 		Game.say("The bouncer looks you up and down. \"Boss says you're alright. Go on in.\"", false)
+
+
+# ---------- the club ----------
+func _go_club() -> void:
+	_dismount()
+	pl.scene = "club"; pl.pos = Vector2(16, 120); pl.path = []
+	var C: Dictionary = Game.s.club
+	C.seen = int(C.seen) + 1
+	# the club plays four-on-the-floor: switch the radio to Bot-Pop while inside
+	if Music.on and Music.station != 3:
+		club_prev_station = Music.station
+		Music.tune(3 - Music.station, Music.STATIONS.size())
+	if C.owned:
+		Game.say("Welcome back to %s. The floor's packed." % C.name, false)
+	elif int(C.seen) == 1:
+		Game.say("The bass hits you before the door even closes. %s is packed wall to wall." % C.name, false)
+	elif int(C.seen) == 2:
+		_club_offer.call_deferred()
+
+
+func _leave_club() -> void:
+	pl.scene = "out"; pl.pos = Vector2(street.CLUBDOOR, 104); pl.path = []
+	if club_prev_station >= 0 and Music.on:
+		Music.tune(club_prev_station - Music.station, Music.STATIONS.size())
+	club_prev_station = -1
+
+
+func _club_offer() -> void:
+	var price = Game.club_price()
+	popup("%s is for sale" % Game.s.club.name, func(v):
+		v.add_child(label("The owner leans over the bar: \"I'm getting too old for six a.m. closing times. Trouw could be yours for %s. You'd run the door, the bar and the bookings.\"" % Game.money(price), 18))
+		v.add_child(label("Owning it: pick the entry price, hire bartenders, bouncers and a resident DJ, and keep the beer stocked. It pays out every night.", 15, Color("#93a8cc")))
+		var h = HBoxContainer.new()
+		h.add_child(btn("Buy it (%s)" % Game.money(price), func():
+			if Game.buy_club():
+				close_popup()
+				_club_rename(true)
+			, Game.s.cash < price))
+		h.add_child(btn("Not now", close_popup))
+		v.add_child(h)
+		if Game.s.cash < price:
+			v.add_child(label("You need %s more. The FOR SALE sign stays up; tap it any time." % Game.money(price - Game.s.cash), 14, Color("#ff8a8a"))))
+
+
+func _club_rename(first := false) -> void:
+	popup("Name your club" if first else "Rename your club", func(v):
+		if first:
+			v.add_child(label("The keys are yours. Trouw was a legend; time for a new chapter in the old printing house.", 16))
+		var le = LineEdit.new()
+		le.text = "De Pers" if first else String(Game.s.club.name)
+		le.max_length = 16
+		le.custom_minimum_size = Vector2(320, 40)
+		v.add_child(le)
+		v.add_child(btn("Save name", func():
+			var nm = le.text.strip_edges()
+			Game.s.club.name = nm if nm != "" else "De Pers"
+			close_popup()
+			Game.say("The neon goes up: %s." % Game.s.club.name, false)
+			tab = "club"
+			_rebuild())))
+
+
+func _club_bar() -> void:
+	var C: Dictionary = Game.s.club
+	if C.owned:
+		Game.say("You pour yourself one on the house. %d beers left behind the bar." % int(C.beer), false)
+		return
+	var c = roundf(Game.BEER_PRICE * Game.K())
+	if Game.s.cash < c:
+		Game.say("You can't afford a beer. Rough night.", false)
+		return
+	Game.s.cash -= c
+	Game.say("You grab a cold beer (%s) and lean on the bar." % Game.money(c), false)
 
 
 func _leave_casino() -> void:
@@ -605,6 +694,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			"in": _walk_to(shop.click(p))
 			"out": _walk_to(street.click(p))
 			"casino": _walk_to(casino.click(p))
+			"club": _walk_to(club.click(p))
 			"hboat": _walk_to(hboat.click(p))
 	elif e is InputEventJoypadButton and e.pressed:
 		match e.button_index:
@@ -674,7 +764,7 @@ func _interact() -> void:
 			return _dismount()
 		if street.fishing != null and street.fishing.st == "bite":
 			return street.catch_fish()
-	var view = {"in": shop, "out": street, "casino": casino, "hboat": hboat}[pl.scene]
+	var view = {"in": shop, "out": street, "casino": casino, "hboat": hboat, "club": club}[pl.scene]
 	var off = Vector2(street.cam_x, 0) if pl.scene == "out" else Vector2.ZERO
 	for probe in [Vector2(0, -8), Vector2(0, -16), Vector2(-10, -8), Vector2(10, -8), Vector2(0, -24), Vector2(0, 6)]:
 		var r = view.click(pl.pos + probe - off)
@@ -922,10 +1012,12 @@ func _build_ui() -> void:
 	Music.track_changed.connect(_radio_ui)
 	var tabs = HBoxContainer.new()
 	v.add_child(tabs)
-	for t in ["stock", "shop", "staff", "pets", "party", "chain", "goals", "research", "charts"]:
+	for t in ["stock", "shop", "staff", "pets", "party", "chain", "goals", "research", "charts", "club"]:
 		var tb = btn(t.capitalize(), func(): tab = t; _rebuild())
 		tb.icon = UiArt.icon(t, Color("#4ff3ff"), 2)
 		tabs.add_child(tb)
+		if t == "club":
+			club_tab = tb
 	var scroll = ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(1180, 180)
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -946,6 +1038,7 @@ func _hud() -> void:
 	lbl.Rank.text = Game.rank()
 	music_btn.text = "Music: on" if Music.on else "Music: off"
 	radio_row.visible = Game.up("walkman") > 0
+	club_tab.visible = bool(Game.s.club.owned)
 	hp_btn.add_theme_color_override("font_color", Color(str(Game.s.get("hp", "#ff4fd8"))))
 	var n = int(Game.s.joints) + int(Game.s.cigs)
 	dance_btn.visible = pl.walk_on
@@ -1144,6 +1237,38 @@ func _rebuild() -> void:
 				var c = r.c * k
 				_row(Color("#2f8a5a") if done else Color("#1e2742"), r.n, r.d + (" · needs %s" % r.req if locked else ""),
 					[label("Done", 16, Color("#5dff9a"))] if done else [btn("Research %s · %d mo" % [Game.money(c), r.mo], Game.start_research.bind(r.id), locked or Game.s.res.cur != "" or Game.s.cash < c)])
+		"club":
+			var C: Dictionary = Game.s.club
+			if not C.owned:
+				_note("You don't own a club yet. Visit the old printing house past the Lucky 7.")
+				return
+			var hdr = HBoxContainer.new()
+			hdr.add_child(label("%s  ·  rep %d  ·  %d beers in stock" % [C.name, int(C.rep), int(C.beer)], 16, Color("#ff4fd8")))
+			hdr.add_child(btn("Rename", func(): _club_rename()))
+			content.add_child(hdr)
+			var er = HBoxContainer.new()
+			er.add_child(label("Entry:  ", 16))
+			for i in Game.CLUB_ENTRY.size():
+				var e = Game.CLUB_ENTRY[i]
+				var eb = btn("%s %s" % [e[0], Game.money(e[1] * Game.K())], func(): C.entry = i; _rebuild())
+				eb.toggle_mode = true
+				eb.button_pressed = int(C.entry) == i
+				er.add_child(eb)
+			er.add_child(label("   cheaper doors pull a bigger crowd", 14, Color("#93a8cc")))
+			content.add_child(er)
+			var cc = Game.BEER_CRATE_COST * Game.K()
+			_row(Color("#c8a040"), "Beer", "%d in stock · a crate of %d costs %s · each guest drinks about 2, at %s a beer" % [int(C.beer), Game.BEER_CRATE, Game.money(cc), Game.money(Game.BEER_PRICE * Game.K())],
+				[btn("+2 crates", func(): Game.club_restock(2), Game.s.cash < cc * 2), btn("+5 crates", func(): Game.club_restock(5), Game.s.cash < cc * 5)])
+			for w in Game.CLUB_STAFF:
+				var nn = int(C.staff[w.id])
+				_row(Color("#3a5a7a"), "%s × %d" % [w.n, nn], "%s · %s a night each" % [w.d, Game.money(w.w * Game.K())],
+					[btn("Hire", Game.club_hire.bind(w.id, 1), nn >= 6), btn("Let go", Game.club_hire.bind(w.id, -1), nn <= 0)])
+			var L: Dictionary = C.last
+			if L.is_empty():
+				_note("Your first night as owner happens at the end of today.", Color("#4ff3ff"))
+			else:
+				_note("Last night: %d guests, %d beers · takings %s · wages & rent %s · net %s%s" % [int(L.guests), int(L.beers), Game.money(L.rev), Game.money(L.costs), Game.money(L.net),
+					(" · " + ", ".join(L.notes)) if L.notes.size() > 0 else ""], Color("#5dff9a") if L.net >= 0 else Color("#ff8a8a"))
 		"charts":
 			content.add_child(label("What people want, " + Game.date_str(Game.s.m), 16, Color("#c6ff4f")))
 			for g in hs:

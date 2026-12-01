@@ -7,11 +7,12 @@ const SW := 1420.0
 const PX0 := -300.0
 const DOORX := 325.0
 const CASDOOR := 1010.0
-const BLOCKS := [[252, 346], [960, 1068], [1304, 1420]]
+const BLOCKS := [[252, 346], [960, 1068], [1140, 1240], [1304, 1420]]
+const CLUBDOOR := 1190.0
 const RACEDOOR := 1362.0
 const CHESS_X := [-262, -205, -150, -95]
 const VEND_SPR := ["#e0c060", "#ff4fd8", "#4ff3ff", "#5dff9a", "#ff4fd8", "#e0c060"]
-const LAMPS := [-250, -150, -40, 95, 236, 452, 580, 680, 860, 1150, 1260]
+const LAMPS := [-250, -150, -40, 95, 236, 452, 580, 680, 860, 1128, 1260]
 
 var pl: Dictionary
 var cam_x := 0.0
@@ -144,7 +145,7 @@ func collide(p: Vector2, dir := 0) -> bool:
 
 func spots() -> Array:
 	var a = [{"id": "door", "x": DOORX, "y0": 64, "y1": 106}, {"id": "cart", "x": 130.0, "y0": 84, "y1": 116}, {"id": "bench", "x": 420.0, "y0": 100, "y1": 122},
-		{"id": "board", "x": 505.0, "y0": 80, "y1": 112}, {"id": "coffee", "x": coffee_x, "y0": 70, "y1": 106}, {"id": "casino", "x": CASDOOR, "y0": 60, "y1": 106}, {"id": "races", "x": RACEDOOR, "y0": 40, "y1": 106}]
+		{"id": "board", "x": 505.0, "y0": 80, "y1": 112}, {"id": "coffee", "x": coffee_x, "y0": 70, "y1": 106}, {"id": "casino", "x": CASDOOR, "y0": 60, "y1": 106}, {"id": "races", "x": RACEDOOR, "y0": 40, "y1": 106}, {"id": "club", "x": CLUBDOOR, "y0": 30, "y1": 106}]
 	for i in Game.VENDS.size():
 		a.append({"id": "vend" + str(i), "x": Game.VENDS[i][0] + 7.0, "y0": 78, "y1": 106})
 	for i in CHESS_X.size():
@@ -246,6 +247,7 @@ func _draw() -> void:
 	_shop_front(night)
 	_casino_front(night)
 	_races_front(night)
+	_club_front(night)
 	R(PX0, 100, SW - PX0, 24, C("#5c5c64"))
 	for x in range(int(PX0), int(SW), 12):
 		R(x, 100, 1, 24, C("#4e4e56"))
@@ -266,7 +268,7 @@ func _draw() -> void:
 			R(384 + o + k * 9, 133, 5, 3, C("#ffd27a") if night else C("#7fa8c0"))
 		for q in [[392, "#ff4f6a"], [404, "#ffe24f"], [416, "#c6ff4f"]]:
 			R(q[0] + o, 127, 3, 3, C("#3a8a4a")); R(q[0] + o, 126, 2, 1, C(q[1]))
-	for x in [20, 200, 372, 560, 790, 905, 1076, 1190, 1288]:
+	for x in [20, 200, 372, 560, 790, 905, 1076, 1288]:
 		if obj("tree", Rect2(x - 10, 72, 22, 52)):
 			continue
 		R(x, 98, 2, 26, C("#3a2a20")); R(x - 8, 76, 18, 14, C("#2f5a3a")); R(x - 5, 72, 12, 6, C("#3a6a44")); R(x - 10, 82, 6, 8, C("#2a4a30")); R(x + 6, 80, 6, 9, C("#2a4a30")); Rf(x - 6, 76, 8, T, Color(1, 1, 1, 0.15))
@@ -577,6 +579,52 @@ func _casino_front(night: bool) -> void:
 	draw_polyline(PackedVector2Array([Vector2(D - 15, 95), Vector2(D - 12, 98), Vector2(D - 10, 96)]), C("#b0102a"), 1.0)
 	draw_polyline(PackedVector2Array([Vector2(D + 10, 96), Vector2(D + 12, 98), Vector2(D + 15, 95)]), C("#b0102a"), 1.0)
 	signs.append([x + w / 2, 50, C("#ff3a3a")]); signs.append([D, 80, C("#ff5050")])
+
+## The club: a hulking old printing house with its name in neon and a queue at night.
+func _club_front(night: bool) -> void:
+	var x = 1140.0
+	var w = 100.0
+	var D = CLUBDOOR
+	var a = load_art("res://art/buildings/club_front.png")
+	if a:
+		art_at(a, x, 100, w)
+		signs.append([x + w / 2, 30, C("#ff4fd8")])
+		return
+	R(x, 8, w, 92, C("#3a3632")); R(x, 8, w, 2, C("#4a4540")); Rf(x + w - 1, 8, 1, 92, Color(0, 0, 0, 0.3))
+	for yy in range(14, 92, 8):
+		R(x, yy, w, 1, C("#33302c"))
+	# rows of factory windows; at night they flash with the party inside
+	var beat = int(tp * 2.1)
+	for r in 3:
+		for c in 6:
+			var wx = x + 6 + c * 16
+			var wy = 14 + r * 13
+			R(wx, wy, 12, 8, C("#1c1a18"))
+			var lc = C("#2a2a34")
+			if night:
+				lc = [C("#ff4fd8"), C("#4ff3ff"), C("#b48cff"), C("#1e1430")][(c + r + beat) % 4]
+			R(wx + 1, wy + 1, 10, 6, lc)
+			R(wx + 6, wy + 1, 1, 6, C("#1c1a18")); R(wx + 1, wy + 4, 10, 1, C("#1c1a18"))
+	# the old printing-house lettering, with the club's name in neon below
+	R(x + 8, 54, w - 16, 14, C("#05040a")); R(x + 8, 54, w - 16, T, C("#ff4fd8")); R(x + 8, 68 - T, w - 16, T, C("#ff4fd8"))
+	text(x + w / 2, 64, String(Game.s.club.name).to_upper(), 7, C("#ffd1f4") if int(tp * 1.7) % 9 else C("#ff4fd8"), true, w - 22, C("#ff4fd8"))
+	if not Game.s.club.owned and int(Game.s.club.seen) >= 2:
+		R(x + w - 26, 72, 22, 9, C("#c8102e")); text(x + w - 15, 78, "FOR SALE", 3, C("#ffffff"))
+	# entrance with a velvet rope
+	R(D - 9, 74, 18, 26, C("#0a0a0e")); R(D - 8, 76, 16, 24, C("#141218")); R(D - 10, 73, 20, 1, C("#ff4fd8"))
+	for px in [D - 16, D + 14]:
+		R(px, 93, 2, 7, C("#c8a040")); R(px, 92, 2, 1, C("#ffd27a"))
+	draw_polyline(PackedVector2Array([Vector2(D - 14, 95), Vector2(D - 11, 98), Vector2(D - 9, 96)]), C("#b0102a"), 1.0)
+	# at night a bouncer and a queue of clubbers
+	if night:
+		person({"kind": "cyborg", "shirt": "#141414", "skin": "#8d5524", "hair": "#141414"}, D + 18, 104)
+		for i in 5:
+			var qx = D - 24 - i * 9 + sin(tp * 1.3 + i) * 0.5
+			person({"kind": ["human", "human", "robot", "human", "cyborg"][i], "spr": [1, 3][i % 2], "shirt": ["#ff4fd8", "#4ff3ff", "#b48cff", "#c6ff4f", "#e8e4dc"][i],
+				"shell": "#c8d0dc", "glow": "#ff4fd8", "skin": "#f1c27d", "face": 3}, qx, 105 + (i % 2))
+		glow2(D, 78, 26, C("#ff4fd8"), 0.18)
+	signs.append([x + w / 2, 60, C("#ff4fd8")]); signs.append([D, 74, C("#ff4fd8")])
+
 
 func _races_front(night: bool) -> void:
 	var x = 1304.0

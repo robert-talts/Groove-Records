@@ -325,7 +325,98 @@ func fresh(name := "Groove Records") -> Dictionary:
 		"res": {"done": [], "cur": "", "left": 0}, "perks": [], "goals": [], "yr": {"sold": 0, "rev": 0.0, "streak": 0, "best": 0},
 		"br": {}, "mgr": {}, "br_last": {}, "fx": [], "done": {}, "flags": {}, "decor": "era",
 		"joints": 0, "cigs": 0, "loan": 0.0, "vends": {}, "rom": {}, "hbx": 300.0, "fish_n": 0, "dj_name": "DJ Fox", "radio": 0,
+		"club": new_club(),
 	}
+
+
+# ---------- the nightclub (Trouw, later yours) ----------
+const CLUB_PRICE := 50000.0
+const CLUB_RENT := 600.0
+const CLUB_CAP := 600
+const CLUB_STAFF := [
+	{"id": "bar", "n": "Bartender", "w": 180.0, "d": "Pours up to 150 beers a night. No bartenders, no beer sales."},
+	{"id": "bouncer", "n": "Bouncer", "w": 200.0, "d": "Each one keeps order for 150 guests. Without them, fights break out."},
+	{"id": "dj", "n": "Resident DJ", "w": 350.0, "d": "Draws a bigger crowd every night and lifts the club's rep."},
+]
+const CLUB_ENTRY := [["Cheap", 8.0, 1.3], ["Fair", 15.0, 1.0], ["Pricey", 25.0, 0.7]]
+const BEER_CRATE := 48
+const BEER_CRATE_COST := 60.0
+const BEER_PRICE := 5.0
+
+
+func new_club() -> Dictionary:
+	return {"seen": 0, "owned": false, "name": "Trouw", "entry": 1, "beer": 0, "staff": {"bar": 0, "bouncer": 0, "dj": 0}, "rep": 50.0, "last": {}}
+
+
+func club_price() -> float:
+	return roundf(CLUB_PRICE * K())
+
+
+func buy_club() -> bool:
+	var c = club_price()
+	if s.club.owned or s.cash < c:
+		return false
+	s.cash -= c
+	s.club.owned = true
+	s.club.name = "De Pers"
+	s.club.beer = BEER_CRATE * 4
+	s.club.staff = {"bar": 1, "bouncer": 1, "dj": 0}
+	say("You bought the club for %s. It comes with one bartender, one bouncer and 4 crates of beer." % money(c))
+	changed.emit()
+	return true
+
+
+func club_hire(id: String, n: int) -> void:
+	s.club.staff[id] = clampi(int(s.club.staff.get(id, 0)) + n, 0, 6)
+	changed.emit()
+
+
+func club_restock(crates: int) -> bool:
+	var c = BEER_CRATE_COST * crates * K()
+	if s.cash < c:
+		return false
+	s.cash -= c
+	s.club.beer = int(s.club.beer) + BEER_CRATE * crates
+	changed.emit()
+	return true
+
+
+## One night at the club, run at the end of each in-game day.
+func club_night() -> float:
+	var C: Dictionary = s.club
+	if not C.owned:
+		return 0.0
+	var k = K()
+	var st: Dictionary = C.staff
+	var e = CLUB_ENTRY[int(C.entry)]
+	var demand = (80.0 + float(C.rep) * 4.0 + int(st.dj) * 120.0) * e[2] * randf_range(0.85, 1.15)
+	var door_cap = 60 + int(st.bouncer) * 150
+	var guests = int(minf(demand, minf(CLUB_CAP, door_cap)))
+	var want = guests * 2
+	var beers = mini(want, mini(int(st.bar) * 150, int(C.beer)))
+	C.beer = int(C.beer) - beers
+	var rev = guests * e[1] * k + beers * BEER_PRICE * k
+	var wages = 0.0
+	for w in CLUB_STAFF:
+		wages += int(st[w.id]) * w.w
+	var costs = (wages + CLUB_RENT) * k
+	var net = rev - costs
+	s.cash += net
+	var target = 40.0 + int(st.dj) * 12.0 + (5.0 if int(C.entry) == 0 else -5.0 if int(C.entry) == 2 else 0.0)
+	var notes = []
+	if want > 0 and beers < want * 0.7:
+		target -= 15.0
+		notes.append("the bar ran dry" if int(C.beer) == 0 else "the bar couldn't keep up")
+	if guests > door_cap - 5 and demand > door_cap:
+		notes.append("a queue round the block")
+	if int(st.bouncer) == 0 and guests > 40 and randf() < 0.45:
+		target -= 20.0
+		notes.append("a fight broke out")
+	C.rep = clampf(float(C.rep) + (target - float(C.rep)) * 0.25, 0.0, 100.0)
+	C.last = {"guests": guests, "beers": beers, "rev": rev, "costs": costs, "net": net, "notes": notes}
+	if int(C.beer) < BEER_CRATE * 2:
+		say("%s is almost out of beer (%d left). Restock it in the Club tab." % [C.name, int(C.beer)], false)
+	return net
 
 
 func say(msg: String, log_it := true) -> void:
@@ -512,6 +603,7 @@ func month_end() -> void:
 		wages += staff(st.id) * st.w
 	wages = (wages + s.mgr.size() * 300) * k * (0.8 if perk("union") else 1.0)
 	var vinc = vend_income() * randf_range(0.8, 1.2)
+	var club_net = club_night()
 	var br_net = 0.0
 	for c in CITIES:
 		var lv = int(s.br.get(c.id, 0))
@@ -527,11 +619,12 @@ func month_end() -> void:
 	s.cash += vinc + br_net - rent - wages
 	s.rep += (minf(100.0, 15.0 + vibe() * 1.4) - s.rep) * 0.03
 	s.rep = clampf(s.rep, 0.0, 100.0)
-	var net = M.rev + M.snack + vinc + br_net - rent - wages
+	var net = M.rev + M.snack + vinc + br_net - rent - wages + club_net
 	s.yr.streak = s.yr.streak + 1 if net > 0 else 0
 	s.yr.best = maxi(s.yr.best, s.yr.streak)
-	s.last = {"label": date_str(s.m), "rev": M.rev, "sold": M.sold, "rent": rent, "wages": wages, "net": net, "miss": M.miss, "angry": M.angry, "vend": vinc, "br": br_net}
-	say("%s: records %s, branches %s, vending %s, rent & wages %s" % [date_str(s.m), money(M.rev), money(br_net), money(vinc), money(rent + wages)])
+	s.last = {"label": date_str(s.m), "rev": M.rev, "sold": M.sold, "rent": rent, "wages": wages, "net": net, "miss": M.miss, "angry": M.angry, "vend": vinc, "br": br_net, "club": club_net}
+	say("%s: records %s, branches %s, vending %s, rent & wages %s" % [date_str(s.m), money(M.rev), money(br_net), money(vinc), money(rent + wages)]
+		+ (", %s %s" % [s.club.name, money(club_net)] if s.club.owned else ""))
 	if s.res.cur != "":
 		s.res.left -= 1
 		if s.res.left <= 0:
@@ -752,6 +845,10 @@ func load_game(i := 0) -> bool:
 			d[key] = base[key]
 	d.m = int(d.m)
 	d.price = int(d.price)
+	var nc = new_club()
+	for key in nc.keys():
+		if not d.club.has(key):
+			d.club[key] = nc[key]
 	s = d
 	party = null
 	changed.emit()

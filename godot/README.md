@@ -50,6 +50,7 @@ The Godot version goes beyond the web version where the engine allows:
 - **Tulip Turf robo-racing:** a racetrack at the far end of the street, past a row of canal houses. Pick one of six robo-horses (better form, shorter odds), bet, and watch the race.
 - **Bike lane:** cyclists and skateboarders ride both ways, and once a day two of them might crash.
 - **Skateboard:** buy one in the Shop tab and ride it like the bike.
+- **The club:** the old printing house between the Lucky 7 and Tulip Turf is Trouw, packed every night. Visit once; the second time you walk in, it's for sale. Buy it, name it (De Pers by default, renamable any time), then run it from the Club tab: set the entry price, hire bartenders, bouncers and a resident DJ, and keep the beer stocked. It pays out (or costs you) every night.
 - **Walkman headphones:** the Headphones button on the radio bar cycles through 9 colours.
 - Dance mode: while walking, press Dance (D key / LB) to bust a move anywhere. The shop has a light-up dance floor where a couple of customers are always grooving; dance with them for hearts.
 

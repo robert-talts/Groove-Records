@@ -13,3 +13,5 @@ their bottom edge on the pavement line, scaled to the width listed.
 - `races_front.png` (116 px wide): Tulip Turf.
 
 Night lighting, neon glow and the canal reflection are added by the game on top.
+- `club_front.png` (100 px wide): the club (the old printing house). The game
+  writes the club's name on it, so leave a blank sign band around y = 54 to 68.
