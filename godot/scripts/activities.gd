@@ -183,6 +183,7 @@ func spin(b: float) -> void:
 	var pay = mult * b
 	G.s.cash += pay
 	if mult >= 25:
+		G.s.flags.jackpot = 1
 		m.punch(0.07); m.shake_screen(0.3)
 		Sfx.play("jackpot")
 	elif mult > 0:
@@ -464,7 +465,7 @@ func open_boss() -> void:
 	m.popup("Don Vinnie \"The Needle\"", func(v):
 		v.add_child(m.label(line, 17))
 		var owed = G.s.loan
-		v.add_child(m.label("You owe the Don %s. No interest. For now." % money(owed) if owed > 0 else "\"Need cash? I lend to friends. Zero interest. For now.\"", 15, Color("#93a8cc")))
+		v.add_child(m.label("You owe the Don %s. The vig is %s a month (6%%), and Sal collects it at the end of every month. Miss it and the Don gets... creative." % [money(owed), money(G.vig_due())] if owed > 0 else "\"Need cash? I lend to friends. Six percent a month. Sal comes by to collect. Simple.\"", 15, Color("#93a8cc")))
 		var bs = []
 		var cap = 60000 * K()
 		for amt in [1000, 5000, 20000]:
@@ -479,6 +480,10 @@ func open_boss() -> void:
 			bs.append(m.btn("Repay " + money(rp), func():
 				G.s.cash -= rp
 				G.s.loan -= rp
+				if G.s.loan <= 0:
+					G.s.loan = 0.0
+					G.s.loan_strikes = 0
+					G.s.flags.debt_free = 1
 				G.say("Paid in full. \"Pleasure doing business.\"" if G.s.loan <= 0 else "You repay %s. The Don nods." % money(rp), false)
 				open_boss(), rp <= 0))
 		bs.append(m.btn("Back away slowly", m.close_popup))
@@ -530,6 +535,7 @@ func chess_start(a: float) -> void:
 func chess_end(r: String) -> void:
 	ch.st = "done"
 	if r == "win":
+		G.s.flags.chess_win = 1
 		G.s.cash += ch.stake * 2
 		G.s.rep = minf(100, G.s.rep + 2)
 		ch.msg = "CHECKMATE! You win %s. %s: \"RECALCULATING... GOOD GAME.\"" % [money(ch.stake), ch.bot.n]
@@ -760,6 +766,7 @@ func rom_gift(id: String, what: String) -> void:
 
 
 func rom_date(id: String) -> void:
+	G.s.flags.date = 1
 	var c = char_data(id)
 	var opts = [["cafe", "Coffee at the Green Canal", 30], ["casino", "A night at the Lucky 7", 100]]
 	if G.up("hboat") > 0:
@@ -872,6 +879,7 @@ func _race_end(w: int, view) -> void:
 		m.punch(0.05)
 		race.msg = "%s WINS! You collect %s at %d/1." % [h.n, money(pay), h.odds]
 		if h.odds >= 8:
+			G.s.flags.longshot = 1
 			G.s.rep = minf(100, G.s.rep + 1)
 			race.msg += " The whole canal heard about that longshot. +1 rep."
 	else:

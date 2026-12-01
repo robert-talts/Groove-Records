@@ -817,6 +817,12 @@ func _toggle_dance() -> void:
 		Game.say("Busting a move! Hit the light-up floor in the shop to dance with the crowd." if not (pl.scene == "in" and shop.on_floor(pl.pos)) else "You hit the dance floor!", false)
 
 
+func _notification(what: int) -> void:
+	# save when the window is closed, so nothing since the last autosave is lost
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and not title_mode and not Game.s.is_empty():
+		Game.save_game()
+
+
 func _set_speed(v: float) -> void:
 	if v == 0.0:
 		paused = true
@@ -1215,7 +1221,7 @@ func _rebuild() -> void:
 				_row(Color(Game.genre(gid).c), "Album release party: new %s album" % Game.genre(gid).n, "Its fans turn up in force and the genre stays hot all month. +8 rep.", [btn("Throw it " + Game.money(700 * k), Game.throw_party.bind("release", gid), busy or Game.s.cash < 700 * k)])
 		"chain":
 			if Game.s.loan > 0:
-				_note("Owed to Don Vinnie: %s (zero interest). Repay him at his booth in the Lucky 7." % Game.money(Game.s.loan), Color("#ff5a6a"))
+				_note("Owed to Don Vinnie: %s · vig %s a month, collected by Sal at month end · %d missed payment(s). Repay him at his booth in the Lucky 7." % [Game.money(Game.s.loan), Game.money(Game.vig_due()), int(Game.s.loan_strikes)], Color("#ff5a6a"))
 			var nv = Game.s.vends.size()
 			_note("Street vending machines: you own %d of 6, earning about %s a month. Buy them on the canal street in Walk mode." % [nv, Game.money(Game.vend_income())])
 			var need = mini(80, 40 + Game.s.br.size() * 5)
@@ -1235,6 +1241,16 @@ func _rebuild() -> void:
 			for g in Game.s.goals:
 				_row(Color("#2f8a5a") if g.done else Color("#1e2742"), g.t, "Complete" if g.done else "%d / %d" % [int(minf(g.n, Game.goal_prog(g))), int(g.n)], [])
 			_note("Career rank: %s · %d goals done. Goals reset every January and pay cash and reputation." % [Game.rank(), Game.s.goals_done])
+			var got = []
+			var todo = []
+			for a in Achievements.LIST:
+				if Achievements.got.has(a.id):
+					got.append(a.n)
+				else:
+					todo.append("%s (%s)" % [a.n, a.d])
+			_note("Achievements %d/%d: %s" % [got.size(), Achievements.LIST.size(), ", ".join(got) if got.size() > 0 else "none yet"], Color("#ffd24f"))
+			if todo.size() > 0:
+				_note("Still to get: " + ", ".join(todo.slice(0, 6)) + (" ..." if todo.size() > 6 else ""))
 			var ps = []
 			for p in Game.PERKS:
 				if Game.s.perks.has(p.id):
@@ -1276,6 +1292,18 @@ func _rebuild() -> void:
 			var cc = Game.BEER_CRATE_COST * Game.K()
 			_row(Color("#c8a040"), "Beer", "%d in stock · a crate of %d costs %s · each guest drinks about 2, at %s a beer" % [int(C.beer), Game.BEER_CRATE, Game.money(cc), Game.money(Game.BEER_PRICE * Game.K())],
 				[btn("+2 crates", func(): Game.club_restock(2), Game.s.cash < cc * 2), btn("+5 crates", func(): Game.club_restock(5), Game.s.cash < cc * 5)])
+			var booked = String(Game.s.get("club_event", ""))
+			var evrow = HBoxContainer.new()
+			evrow.add_child(label("Tonight:  ", 16))
+			for x in Game.CLUB_EVENTS:
+				var eb2 = btn("%s %s" % [x[1], Game.money(x[2] * Game.K())], Game.book_club_event.bind(x[0]), booked != "" or Game.s.cash < x[2] * Game.K())
+				eb2.tooltip_text = x[6]
+				eb2.toggle_mode = true
+				eb2.button_pressed = booked == x[0]
+				evrow.add_child(eb2)
+			content.add_child(evrow)
+			if booked == "":
+				_note("Book a theme night for tonight (one at a time). It runs when the day ends.", Color("#93a8cc"))
 			for w in Game.CLUB_STAFF:
 				var nn = int(C.staff[w.id])
 				_row(Color("#3a5a7a"), "%s × %d" % [w.n, nn], "%s · %s a night each" % [w.d, Game.money(w.w * Game.K())],

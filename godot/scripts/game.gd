@@ -29,6 +29,10 @@ const GENRES := [
 		"news": "Orbital Ambient, recorded in zero gravity, is the new sound of the stations."},
 	{"id": "hiphop", "n": "Neuro-Rap", "c": "#ff8a3d", "from": 2079.6, "k": [[2079.6, 0.1], [2082, 0.25], [2084, 0.45], [2087, 0.85], [2089, 1.15]],
 		"news": "Neuro-Rap, beamed straight into your implants, is climbing the charts."},
+	{"id": "gabber", "n": "Canal Hardstyle", "c": "#ff3a3a", "from": 2075.0, "k": [[2075, 0.15], [2077, 0.55], [2079, 0.8], [2081, 0.35], [2086, 0.6], [2089, 0.5]],
+		"news": "Canal Hardstyle, 200 BPM kicks born in Amsterdam's warehouses, is shaking the houseboats."},
+	{"id": "lofi", "n": "Lo-Fi Canal", "c": "#c8a88a", "from": 2083.0, "k": [[2083, 0.2], [2085, 0.6], [2087, 0.8], [2089, 0.7]],
+		"news": "Lo-Fi Canal: dusty, rainy beats to study and drift to. Everyone's playing it in cafes."},
 ]
 
 const UPGRADES := [
@@ -325,7 +329,7 @@ func fresh(name := "Groove Records") -> Dictionary:
 		"res": {"done": [], "cur": "", "left": 0}, "perks": [], "goals": [], "yr": {"sold": 0, "rev": 0.0, "streak": 0, "best": 0},
 		"br": {}, "mgr": {}, "br_last": {}, "fx": [], "done": {}, "flags": {}, "decor": "era",
 		"joints": 0, "cigs": 0, "loan": 0.0, "vends": {}, "rom": {}, "hbx": 300.0, "fish_n": 0, "dj_name": "DJ Fox", "radio": 0,
-		"club": new_club(),
+		"club": new_club(), "loan_strikes": 0, "loan_paid": 0.0, "endless": false, "club_event": "",
 	}
 
 
@@ -342,6 +346,13 @@ const CLUB_ENTRY := [["Cheap", 8.0, 1.3], ["Fair", 15.0, 1.0], ["Pricey", 25.0, 
 const BEER_CRATE := 48
 const BEER_CRATE_COST := 60.0
 const BEER_PRICE := 5.0
+## Theme nights you can book for the next night: [id, name, cost, crowd mult, beers per guest, rep bonus, blurb]
+const CLUB_EVENTS := [
+	["guest", "Guest DJ night", 800.0, 1.45, 2.0, 6.0, "a big-name guest DJ: a much bigger crowd and a rep boost"],
+	["hard", "Canal Hardstyle rave", 400.0, 1.25, 2.6, 3.0, "200 BPM till sunrise: thirsty crowd, lots of beer"],
+	["disco", "Bot-Pop disco", 250.0, 1.15, 1.8, 2.0, "glitter and robots: a fun, easy crowd"],
+	["day", "Sunday day party", 300.0, 1.1, 1.6, 4.0, "daylight dancing: a friendly crowd that loves the place"],
+]
 
 
 func new_club() -> Dictionary:
@@ -371,6 +382,21 @@ func club_hire(id: String, n: int) -> void:
 	changed.emit()
 
 
+func book_club_event(id: String) -> bool:
+	for x in CLUB_EVENTS:
+		if x[0] == id:
+			var c = x[2] * K()
+			if s.cash < c or String(s.get("club_event", "")) != "":
+				return false
+			s.cash -= c
+			s.club_event = id
+			Sfx.play("buy")
+			say("Booked: %s at %s tonight." % [x[1], s.club.name], false)
+			changed.emit()
+			return true
+	return false
+
+
 func club_restock(crates: int) -> bool:
 	var c = BEER_CRATE_COST * crates * K()
 	if s.cash < c:
@@ -390,10 +416,15 @@ func club_night() -> float:
 	var k = K()
 	var st: Dictionary = C.staff
 	var e = CLUB_ENTRY[int(C.entry)]
-	var demand = (80.0 + float(C.rep) * 4.0 + int(st.dj) * 120.0) * e[2] * randf_range(0.85, 1.15)
+	var ev = null
+	for x in CLUB_EVENTS:
+		if x[0] == String(s.get("club_event", "")):
+			ev = x
+	s.club_event = ""
+	var demand = (80.0 + float(C.rep) * 4.0 + int(st.dj) * 120.0) * e[2] * randf_range(0.85, 1.15) * (ev[3] if ev else 1.0)
 	var door_cap = 60 + int(st.bouncer) * 150
 	var guests = int(minf(demand, minf(CLUB_CAP, door_cap)))
-	var want = guests * 2
+	var want = int(guests * (ev[4] if ev else 2.0))
 	var beers = mini(want, mini(int(st.bar) * 150, int(C.beer)))
 	C.beer = int(C.beer) - beers
 	var rev = guests * e[1] * k + beers * BEER_PRICE * k
@@ -403,7 +434,7 @@ func club_night() -> float:
 	var costs = (wages + CLUB_RENT) * k
 	var net = rev - costs
 	s.cash += net
-	var target = 40.0 + int(st.dj) * 12.0 + (5.0 if int(C.entry) == 0 else -5.0 if int(C.entry) == 2 else 0.0)
+	var target = 40.0 + int(st.dj) * 12.0 + (5.0 if int(C.entry) == 0 else -5.0 if int(C.entry) == 2 else 0.0) + (ev[5] * 3.0 if ev else 0.0)
 	var notes = []
 	if want > 0 and beers < want * 0.7:
 		target -= 15.0
@@ -414,6 +445,10 @@ func club_night() -> float:
 		target -= 20.0
 		notes.append("a fight broke out")
 	C.rep = clampf(float(C.rep) + (target - float(C.rep)) * 0.25, 0.0, 100.0)
+	if guests >= 500:
+		s.flags.packed = 1
+	if ev:
+		notes.push_front(ev[1])
 	C.last = {"guests": guests, "beers": beers, "rev": rev, "costs": costs, "net": net, "notes": notes}
 	if int(C.beer) < BEER_CRATE * 2:
 		say("%s is almost out of beer (%d left). Restock it in the Club tab." % [C.name, int(C.beer)], false)
@@ -558,6 +593,7 @@ func throw_party(kind: String, gid := "") -> void:
 		return say("Not enough cash for that party.", false)
 	s.cash -= cost
 	Sfx.play("pop")
+	s.flags.party = 1
 	s.done["p" + str(s.m)] = 1
 	party = {"kind": kind, "t": 28.0 if kind == "store" else 32.0, "g": gid, "rev": 0.0, "sold": 0, "guests": 0}
 	party.dur = party.t
@@ -608,6 +644,7 @@ func month_end() -> void:
 	wages = (wages + s.mgr.size() * 300) * k * (0.8 if perk("union") else 1.0)
 	var vinc = vend_income() * randf_range(0.8, 1.2)
 	var club_net = club_night()
+	loan_collect()
 	var br_net = 0.0
 	for c in CITIES:
 		var lv = int(s.br.get(c.id, 0))
@@ -648,9 +685,17 @@ func month_end() -> void:
 		s.debt = 0
 	s.m += 1
 	s.mon = new_mon()
-	if s.m >= END_M:
+	save_game()  # autosave every month
+	if s.m >= END_M and not s.endless:
 		s.over = true
+		s.flags.finished = 1
 		say("It's January 2090. %s made it through two decades of future music!" % s.name)
+		event("Twenty years of groove", "It's January 2090. %s survived two decades of future music. The canal throws you a party.\n\nKeep playing in free play? The years roll on with no end date." % s.name, [
+			["Keep playing (free play)", func():
+				s.over = false
+				s.endless = true
+				return "Free play: the music never stops."],
+			["Retire here", func(): return "What a run. Thanks for playing."]])
 		save_game()
 		changed.emit()
 		return
@@ -770,18 +815,85 @@ func random_event() -> void:
 					return "Packed house! Also one shattered holo-panel (%s)." % money(300 * k)
 				return "Packed house and a great night."],
 			["Decline", func(): return "Maybe next time."]]),
+		func(): event("Record Store Day", "It's Record Store Day! Collectors are queueing down the canal before you even open.", [
+			["Order limited pressings (%s)" % money(500 * k), func():
+				s.cash -= 500 * k
+				s.fx.append({"k": "visits", "v": 1.5, "until": s.m + 1})
+				return "The queue goes round the block. Big month ahead."],
+			["Just open as usual", func(): s.fx.append({"k": "visits", "v": 1.15, "until": s.m + 1}); return "Still a busy day."]]),
+		func(): event("Tourist boat tour", "A canal tour company wants to make your shop a stop on their route, for a fee.", [
+			["Sign up (%s)" % money(350 * k), func(): s.cash -= 350 * k; s.fx.append({"k": "visits", "v": 1.25, "until": s.m + 2}); return "Boatloads of tourists for two months."],
+			["No thanks", func(): return "The boats glide past."]]),
+		func(): event("Bootleggers", "Someone is selling bootleg copies of your bestsellers from a crate on the bridge.", [
+			["Report them to the police drones", func(): s.rep += 2; return "The drones swoop in. Order restored."],
+			["Ask the Don to handle it", func():
+				s.loan += 300 * k
+				s.rep += 4
+				return "The bootleggers vanish. The Don adds %s to your tab." % money(300 * k)]]),
+		func(): event("Viral vinyl", "A clip of a customer dancing in your shop is going viral.", [
+			["Ride the wave: free stickers (%s)" % money(150 * k), func(): s.cash -= 150 * k; s.rep += 7; return "Your stickers are on every laptop in Amsterdam."],
+			["Let it ride", func(): s.rep += 3; return "A nice little bump."]]),
+		func(): event("Power cut", "The whole canal block loses power. The street goes dark.", [
+			["Run a candlelit acoustic hour", func(): s.rep += 4; return "Magic. People will talk about this one."],
+			["Close early", func(): s.fx.append({"k": "visits", "v": 0.8, "until": s.m + 1}); return "A quiet, dark month."]]),
+		func(): event("Cat burglar", "Pixel the cat knocked a stack of rare records off the shelf. One is scratched.", [
+			["Sell it as 'pre-loved'", func(): s.cash += 40 * k; return "Someone actually paid extra for the cat story."],
+			["Bin it", func(): return "Pixel shows no remorse."]]),
 	]
 	evs.pick_random().call()
 
 
+# ---------- Don Vinnie's loans: the vig ----------
+const VIG := 0.06  # interest charged every month on whatever you owe
+
+
+func vig_due() -> float:
+	return ceilf(s.loan * VIG)
+
+
+## Sal comes round for the vig at the end of every month you owe money.
+func loan_collect() -> void:
+	if s.loan <= 0:
+		s.loan = 0.0
+		s.loan_strikes = 0
+		return
+	var due = vig_due()
+	if s.cash >= due:
+		s.cash -= due
+		s.loan_paid = float(s.get("loan_paid", 0.0)) + due
+		say("Sal from the Lucky 7 collects the vig: %s. You still owe the Don %s." % [money(due), money(s.loan)], false)
+		return
+	# can't pay: the vig gets added to the debt, plus a strike
+	s.loan += due
+	s.loan_strikes = int(s.get("loan_strikes", 0)) + 1
+	var k = K()
+	match int(s.loan_strikes):
+		1:
+			event("Sal stops by", "Sal leans on your counter. \"The Don's vig was %s. You didn't have it. He added it to your tab. Don't make me come back.\"" % money(due), [["Nod nervously", func(): return "You now owe %s." % money(s.loan)]])
+		2:
+			var ids = s.slots.filter(func(x): return x != null)
+			var hit = ids.pick_random() if ids.size() > 0 else "rock"
+			var lost = int(int(s.stock.get(hit, 0)) * 0.5)
+			s.stock[hit] = int(s.stock.get(hit, 0)) - lost
+			s.rep = maxf(0, s.rep - 5)
+			event("A message from the Don", "Two of the Don's guys walk in, tip over your %s crate and stomp on %d records. \"Pay the vig.\"" % [genre(hit).n, lost], [["Clean up the mess", func(): return "-%d records, -5 rep. You owe %s." % [lost, money(s.loan)]]])
+		_:
+			var take = minf(maxf(0, s.cash), s.loan)
+			s.cash -= take
+			s.loan -= take
+			s.rep = maxf(0, s.rep - 10)
+			s.loan_strikes = 1
+			event("The Don collects", "The long black hover-car is back. Don Vinnie empties your till himself: %s. \"We're family, kid. Families pay.\"" % money(take), [["Say nothing", func(): return "-10 rep. You still owe %s." % money(s.loan)]])
+
+
 func don_rescue() -> void:
 	var need = ceilf((-s.cash + 1500 * K()) / 100.0) * 100.0
-	event("A visit from Don Vinnie", "The bank is about to change your locks. A long black hover-car pulls up outside, and Don Vinnie steps out. \"I like your shop, kid. Let me help. %s, zero interest. For now.\"" % money(need), [
+	event("A visit from Don Vinnie", "The bank is about to change your locks. A long black hover-car pulls up outside, and Don Vinnie steps out. \"I like your shop, kid. Let me help. %s. Six percent a month, Sal comes by to collect.\"" % money(need), [
 		["Take the Don's money (%s)" % money(need), func():
 			s.cash += need
 			s.loan += need
 			s.debt = 0
-			return "You're back in the black. You owe Don Vinnie %s. Repay him at the Lucky 7." % money(s.loan)],
+			return "You're back in the black. You owe Don Vinnie %s (%s vig a month). Repay him at the Lucky 7." % [money(s.loan), money(vig_due())]],
 		["Refuse, and let the bank take the shop", func():
 			s.over = true
 			return "\"Your funeral,\" says the Don. The bank changes the locks. Game over."]])
@@ -797,18 +909,27 @@ func slot_path(i: int) -> String:
 
 func save_game() -> void:
 	s.saved_at = Time.get_unix_time_from_system()
-	var f = FileAccess.open(slot_path(slot), FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify(s))
+	var path = slot_path(slot)
+	# write to a temp file first, keep the previous save as a backup, then swap in
+	var f = FileAccess.open(path + ".tmp", FileAccess.WRITE)
+	if f == null:
+		return
+	f.store_string(JSON.stringify(s))
+	f.close()
+	var dir = DirAccess.open("user://")
+	var name = path.get_file()
+	if FileAccess.file_exists(path):
+		dir.rename(name, name + ".bak")
+	dir.rename(name + ".tmp", name)
 
 
 func slot_info(i: int) -> Dictionary:
 	if i == 1 and not FileAccess.file_exists(slot_path(1)) and FileAccess.file_exists(SAVE_PATH):
 		DirAccess.rename_absolute(SAVE_PATH, slot_path(1))
-	if not FileAccess.file_exists(slot_path(i)):
-		return {}
-	var d = JSON.parse_string(FileAccess.open(slot_path(i), FileAccess.READ).get_as_text())
-	if typeof(d) != TYPE_DICTIONARY or not d.has("slots"):
+	var d = _read_save(slot_path(i))
+	if d == null:
+		d = _read_save(slot_path(i) + ".bak")
+	if d == null:
 		return {}
 	return {"name": d.get("name", "?"), "date": date_str(int(d.get("m", 0))), "cash": float(d.get("cash", 0)), "at": float(d.get("saved_at", 0))}
 
@@ -839,10 +960,13 @@ func load_game(i := 0) -> bool:
 	if i == 0 or slot_info(i).is_empty():
 		return false
 	slot = i
-	var f = FileAccess.open(slot_path(i), FileAccess.READ)
-	var d = JSON.parse_string(f.get_as_text())
-	if typeof(d) != TYPE_DICTIONARY or not d.has("slots"):
-		return false
+	var d = _read_save(slot_path(i))
+	if d == null:
+		# the save is damaged: fall back to the backup from the previous save
+		d = _read_save(slot_path(i) + ".bak")
+		if d == null:
+			return false
+		say("Your save was damaged, so the previous autosave was loaded instead.", false)
 	var base = fresh()
 	for key in base.keys():
 		if not d.has(key):
@@ -857,6 +981,18 @@ func load_game(i := 0) -> bool:
 	party = null
 	changed.emit()
 	return true
+
+
+func _read_save(path: String):
+	if not FileAccess.file_exists(path):
+		return null
+	var f = FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return null
+	var d = JSON.parse_string(f.get_as_text())
+	if typeof(d) != TYPE_DICTIONARY or not d.has("slots"):
+		return null
+	return d
 
 
 func new_game(name: String) -> void:
