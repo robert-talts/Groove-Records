@@ -265,7 +265,7 @@ func visits() -> float:
 
 
 func crate_cost() -> float:
-	return 50.0 * lp(year()) * 0.45 * fx("cost") * (0.85 if perk("haggle") else 1.0) * (0.9 if rd("inv") else 1.0)
+	return 50.0 * lp(year()) * 0.4 * fx("cost") * (0.85 if perk("haggle") else 1.0) * (0.9 if rd("inv") else 1.0)
 
 
 func serve_dur() -> float:

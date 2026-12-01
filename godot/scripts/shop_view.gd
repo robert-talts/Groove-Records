@@ -139,7 +139,7 @@ func on_floor(p: Vector2) -> bool:
 
 func step(c: Dictionary, dt: float) -> bool:
 	var d = Vector2(c.tx - c.x, c.ty - c.y)
-	var v = 18.0 * dt
+	var v = 26.0 * dt
 	c.moving = d.length() > 0.5
 	if d.length() <= v:
 		c.x = c.tx; c.y = c.ty; c.moving = false
@@ -152,7 +152,7 @@ func step(c: Dictionary, dt: float) -> bool:
 
 func sim(dt: float) -> void:
 	var df = 1.0 - 0.6 * cos(TAU * Game.s.mt / Game.MONTH)
-	if randf() < dt * Game.visits() / Game.MONTH * df * (3.2 if Game.party != null else 1.0) and cust.size() < (24 if Game.party != null else 18):
+	if randf() < dt * Game.visits() / Game.MONTH * df * (3.2 if Game.party != null else 1.0) and cust.size() < (32 if Game.party != null else 26):
 		spawn()
 	for i in queue.size():
 		# the first in line steps right up to the counter; the rest wait behind
@@ -168,7 +168,7 @@ func sim(dt: float) -> void:
 		match c.st:
 			"in":
 				if at:
-					c.st = "dig"; c.t = 3.5 + randf() * 2.5; c.face = 1
+					c.st = "dig"; c.t = 3.0 + randf() * 2.0; c.face = 1
 			"dig":
 				c.face = 1
 				c.flip = c.get("flip", 0.0) + dt
