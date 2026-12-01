@@ -465,7 +465,7 @@ func open_boss() -> void:
 	m.popup("Don Vinnie \"The Needle\"", func(v):
 		v.add_child(m.label(line, 17))
 		var owed = G.s.loan
-		v.add_child(m.label("You owe the Don %s. The vig is %s a month (6%%), and Sal collects it at the end of every month. Miss it and the Don gets... creative." % [money(owed), money(G.vig_due())] if owed > 0 else "\"Need cash? I lend to friends. Six percent a month. Sal comes by to collect. Simple.\"", 15, Color("#93a8cc")))
+		v.add_child(m.label("You owe the Don %s. The vig is %s a month (2%%, about 24%% a year), and Sal collects it at the end of every month. Miss it and the Don gets... creative." % [money(owed), money(G.vig_due())] if owed > 0 else "\"Need cash? I lend to friends. Two percent a month. Sal comes by to collect. Simple.\"", 15, Color("#93a8cc")))
 		var bs = []
 		var cap = 60000 * K()
 		for amt in [1000, 5000, 20000]:
@@ -473,6 +473,7 @@ func open_boss() -> void:
 			bs.append(m.btn("Borrow " + money(a), func():
 				G.s.cash += a
 				G.s.loan += a
+				G.s.loan_base = float(G.s.get("loan_base", 0.0)) + a
 				G.say("Don Vinnie slides you %s. \"Pay me back when you can.\"" % money(a), false)
 				open_boss(), owed + a > cap))
 		if owed > 0:

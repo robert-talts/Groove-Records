@@ -152,7 +152,7 @@ func step(c: Dictionary, dt: float) -> bool:
 
 func sim(dt: float) -> void:
 	var df = 1.0 - 0.6 * cos(TAU * Game.s.mt / Game.MONTH)
-	if randf() < dt * Game.visits() / Game.MONTH * df * (3.2 if Game.party != null else 1.0) and cust.size() < (16 if Game.party != null else 12):
+	if randf() < dt * Game.visits() / Game.MONTH * df * (3.2 if Game.party != null else 1.0) and cust.size() < (24 if Game.party != null else 18):
 		spawn()
 	for i in queue.size():
 		# the first in line steps right up to the counter; the rest wait behind
@@ -168,7 +168,7 @@ func sim(dt: float) -> void:
 		match c.st:
 			"in":
 				if at:
-					c.st = "dig"; c.t = 4.5 + randf() * 3.5; c.face = 1
+					c.st = "dig"; c.t = 3.5 + randf() * 2.5; c.face = 1
 			"dig":
 				c.face = 1
 				c.flip = c.get("flip", 0.0) + dt

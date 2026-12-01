@@ -51,7 +51,7 @@ The Godot version goes beyond the web version where the engine allows:
 - **Bike lane:** cyclists and skateboarders ride both ways, and once a day two of them might crash.
 - **Skateboard:** buy one in the Shop tab and ride it like the bike.
 - **The club:** the old printing house between the Lucky 7 and Tulip Turf is Trouw, packed every night. Visit once; the second time you walk in, it's for sale. Buy it, name it (De Pers by default, renamable any time), then run it from the Club tab: set the entry price, hire bartenders, bouncers and a resident DJ, and keep the beer stocked. It pays out (or costs you) every night.
-- **Don Vinnie's loans:** 6% vig a month, collected by Sal at the end of each month. Miss a payment and it's added to the debt; miss more and the Don's guys wreck a crate, then the Don empties your till.
+- **Don Vinnie's loans:** 2% vig a month on the balance (24% APR, like a credit card), collected by Sal at the end of each month. Miss a payment and it's added to the debt; miss more and the Don's guys wreck a crate, then the Don empties your till.
 - **Achievements:** 18 achievements, shown in the Goals tab, saved per player, and sent to Steam when the GodotSteam extension is installed (set `STEAM_APP_ID` in `scripts/achievements.gd`).
 - **Autosave:** the game saves at the end of every month and when you close the window, keeps the previous save as a backup, and loads the backup if a save is ever damaged.
 - **Club theme nights:** book a Guest DJ night, Canal Hardstyle rave, Bot-Pop disco or Sunday day party from the Club tab.

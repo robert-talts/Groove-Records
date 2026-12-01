@@ -329,7 +329,7 @@ func fresh(name := "Groove Records") -> Dictionary:
 		"res": {"done": [], "cur": "", "left": 0}, "perks": [], "goals": [], "yr": {"sold": 0, "rev": 0.0, "streak": 0, "best": 0},
 		"br": {}, "mgr": {}, "br_last": {}, "fx": [], "done": {}, "flags": {}, "decor": "era",
 		"joints": 0, "cigs": 0, "loan": 0.0, "vends": {}, "rom": {}, "hbx": 300.0, "fish_n": 0, "dj_name": "DJ Fox", "radio": 0,
-		"club": new_club(), "loan_strikes": 0, "loan_paid": 0.0, "endless": false, "club_event": "",
+		"club": new_club(), "loan_strikes": 0, "loan_paid": 0.0, "loan_base": 0.0, "endless": false, "club_event": "",
 	}
 
 
@@ -828,6 +828,7 @@ func random_event() -> void:
 			["Report them to the police drones", func(): s.rep += 2; return "The drones swoop in. Order restored."],
 			["Ask the Don to handle it", func():
 				s.loan += 300 * k
+				s.loan_base = float(s.get("loan_base", 0.0)) + 300 * k
 				s.rep += 4
 				return "The bootleggers vanish. The Don adds %s to your tab." % money(300 * k)]]),
 		func(): event("Viral vinyl", "A clip of a customer dancing in your shop is going viral.", [
@@ -844,9 +845,10 @@ func random_event() -> void:
 
 
 # ---------- Don Vinnie's loans: the vig ----------
-const VIG := 0.06  # interest charged every month on whatever you owe
+const VIG := 0.02  # 2% a month on the balance (24% APR, like a credit card)
 
 
+## Like a credit card at 24% APR: 2% a month on the whole balance you owe.
 func vig_due() -> float:
 	return ceilf(s.loan * VIG)
 
@@ -855,8 +857,12 @@ func vig_due() -> float:
 func loan_collect() -> void:
 	if s.loan <= 0:
 		s.loan = 0.0
+		s.loan_base = 0.0
 		s.loan_strikes = 0
 		return
+	if float(s.get("loan_base", 0.0)) <= 0.0:
+		s.loan_base = s.loan  # older saves didn't track what was borrowed
+	s.loan_base = minf(float(s.loan_base), s.loan)
 	var due = vig_due()
 	if s.cash >= due:
 		s.cash -= due
@@ -888,10 +894,11 @@ func loan_collect() -> void:
 
 func don_rescue() -> void:
 	var need = ceilf((-s.cash + 1500 * K()) / 100.0) * 100.0
-	event("A visit from Don Vinnie", "The bank is about to change your locks. A long black hover-car pulls up outside, and Don Vinnie steps out. \"I like your shop, kid. Let me help. %s. Six percent a month, Sal comes by to collect.\"" % money(need), [
+	event("A visit from Don Vinnie", "The bank is about to change your locks. A long black hover-car pulls up outside, and Don Vinnie steps out. \"I like your shop, kid. Let me help. %s. Two percent a month, Sal comes by to collect.\"" % money(need), [
 		["Take the Don's money (%s)" % money(need), func():
 			s.cash += need
 			s.loan += need
+			s.loan_base = float(s.get("loan_base", 0.0)) + need
 			s.debt = 0
 			return "You're back in the black. You owe Don Vinnie %s (%s vig a month). Repay him at the Lucky 7." % [money(s.loan), money(vig_due())]],
 		["Refuse, and let the bank take the shop", func():
