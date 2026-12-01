@@ -132,6 +132,15 @@ var title_mode := false
 var title_t := 0.0
 var title_box: Control
 var had_party := false
+var convo = null  # a conversation in the dialogue box: {lines, i, ch, done}
+var tut = null    # the short tutorial: {step}
+var tut_box: PanelContainer
+var tut_lbl: Label
+const TUT_STEPS := [
+	["Customers flip through your crates, so keep them full. Open the Stock tab and buy +1 crate.", "crate"],
+	["Press Walk (or W) to take control of your shopkeeper.", "walk"],
+	["Walk out of the door on the right, onto the canal street.", "out"],
+]
 var cutscene
 var story = null  # intro story state {i, l, ch}
 var cine = null   # canal cutscene state
@@ -209,9 +218,14 @@ func _process(dt: float) -> void:
 		street.sim(dt)
 	if story != null:
 		_story_tick(dt)
+	if convo != null:
+		convo.ch += dt * 40.0
+		dlg_text.visible_characters = int(convo.ch)
+	if tut != null and convo == null:
+		_tut_check()
 	if cine != null:
 		_cine_tick(dt)
-	var running = not paused and overlay == null and not Game.s.over and not title_mode and story == null and cine == null
+	var running = not paused and overlay == null and not Game.s.over and not title_mode and story == null and cine == null and convo == null
 	if running:
 		var d = dt * speed
 		Game.tick(d)
@@ -687,6 +701,14 @@ func _unhandled_input(e: InputEvent) -> void:
 				_story_adv()
 			get_viewport().set_input_as_handled()
 		return
+	if convo != null and overlay == null:
+		if press:
+			if (e is InputEventKey and e.keycode == KEY_ESCAPE) or (e is InputEventJoypadButton and e.button_index == JOY_BUTTON_B):
+				_convo_end()
+			else:
+				_convo_adv()
+			get_viewport().set_input_as_handled()
+		return
 	if cine != null:
 		if press:
 			_cine_end()
@@ -725,6 +747,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_SPACE: _set_speed(0.0 if not paused else speed)
 			KEY_W: _toggle_walk()
 			KEY_D: _toggle_dance()
+			KEY_F11: Settings.set_v("fullscreen", not bool(Settings.d.fullscreen))
 			KEY_E, KEY_ENTER: _interact()
 			KEY_ESCAPE: _settings()
 			KEY_B:
@@ -902,7 +925,7 @@ func close_popup() -> void:
 
 
 func _next_event() -> void:
-	if overlay != null or events.is_empty() or story != null or cine != null:
+	if overlay != null or events.is_empty() or story != null or cine != null or convo != null:
 		return
 	var e = events.pop_front()
 	popup(e.t, func(v):
@@ -1604,6 +1627,103 @@ func _story_end() -> void:
 	_start()
 
 
+# ---------- conversations in the dialogue box ----------
+## Show lines like [["Mom", "Hi kiddo"], ["You", "Hey"]] one by one; the game pauses meanwhile.
+func talk(lines: Array, done := Callable()) -> void:
+	if convo != null or story != null or lines.is_empty():
+		return
+	convo = {"lines": lines, "i": 0, "ch": 0.0, "done": done}
+	_dlg_build()
+	dlg.visible = true
+	if tut_box:
+		tut_box.visible = false
+	_convo_line()
+
+
+func _convo_line() -> void:
+	var ln = convo.lines[convo.i]
+	convo.ch = 0.0
+	dlg_set(ln[0], ln[1])
+
+
+func _convo_adv() -> void:
+	if dlg_text.visible_characters >= 0 and dlg_text.visible_characters < dlg_text.text.length():
+		convo.ch = dlg_text.text.length()
+		dlg_text.visible_characters = -1
+		return
+	convo.i += 1
+	if convo.i >= convo.lines.size():
+		_convo_end()
+	else:
+		_convo_line()
+
+
+func _convo_end() -> void:
+	if convo == null:
+		return
+	var d: Callable = convo.done
+	convo = null
+	dlg.visible = false
+	if tut_box and tut != null:
+		tut_box.visible = true
+	if d.is_valid():
+		d.call()
+	_next_event()
+
+
+# ---------- the one-minute tutorial ----------
+func _tut_start() -> void:
+	Game.s.flags.tut = 1
+	talk([["Mom", "Kiddo! A quick tour before it gets busy. Three things, I promise."]], func():
+		tut = {"step": 0}
+		_tut_show())
+
+
+func _tut_show() -> void:
+	if tut_box == null:
+		tut_box = PanelContainer.new()
+		tut_box.add_theme_stylebox_override("panel", UiArt.frame(Color(0.03, 0.04, 0.1, 0.92), Color("#ff4fd8"), Color("#ffd1f4"), 2))
+		tut_box.position = Vector2(140, 640)
+		tut_box.custom_minimum_size = Vector2(1000, 0)
+		tut_box.theme = theme
+		ui.add_child(tut_box)
+		var h = HBoxContainer.new()
+		h.add_theme_constant_override("separation", 14)
+		tut_box.add_child(h)
+		tut_lbl = label("", 17, Color("#ffe8f8"))
+		tut_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tut_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		tut_lbl.custom_minimum_size = Vector2(780, 0)
+		h.add_child(tut_lbl)
+		h.add_child(btn("Skip tutorial", _tut_finish.bind(true)))
+	tut_lbl.text = "TUTORIAL %d/%d   %s" % [tut.step + 1, TUT_STEPS.size(), TUT_STEPS[tut.step][0]]
+	tut_box.visible = true
+
+
+func _tut_check() -> void:
+	var goal = TUT_STEPS[tut.step][1]
+	var ok = (goal == "crate" and Game.s.flags.has("bought_crate")) or (goal == "walk" and pl.walk_on) or (goal == "out" and pl.scene == "out")
+	if not ok:
+		return
+	Sfx.play("coin", -4)
+	tut.step += 1
+	if tut.step >= TUT_STEPS.size():
+		_tut_finish(false)
+	else:
+		_tut_show()
+
+
+func _tut_finish(skipped: bool) -> void:
+	tut = null
+	Game.s.flags.tut_done = 1
+	if tut_box:
+		tut_box.visible = false
+	if skipped:
+		return
+	talk([["Mom", "That's the canal. The Lucky 7, the old printing house and the racetrack are down the street. Your goals for the year are in the Goals tab."],
+		["You", "Got it, Mom. Let's do this."]])
+
+
 # ---------- dialogue box with a character portrait ----------
 ## Portraits load from res://art/portraits/<name>.png (e.g. mom.png, mira.png).
 ## Without a file the box simply shows no portrait.
@@ -1783,4 +1903,6 @@ func _start() -> void:
 		Music.tune(int(Game.s.radio) - Music.station, Music.STATIONS.size())
 	_radio_ui()
 	_rebuild()
+	if not Game.s.flags.has("tut") and Game.s.m == 0 and Game.s.mt < 5.0:
+		_tut_start.call_deferred()
 	_next_event()

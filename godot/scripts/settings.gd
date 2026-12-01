@@ -38,6 +38,11 @@ func set_v(k: String, v) -> void:
 func apply() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
+	# when the editor runs the game inside its own Game tab, it controls the size;
+	# resizing the window there cuts off the right side of the screen
+	if Engine.has_method("is_embedded_in_editor") and Engine.call("is_embedded_in_editor"):
+		_apply_volume()
+		return
 	if d.fullscreen:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 	else:
@@ -50,6 +55,10 @@ func apply() -> void:
 			var k = float(scr.size.y - 40) / size.y
 			size = Vector2i(int(size.x * k), int(size.y * k))
 		DisplayServer.window_set_size(size)
+	_apply_volume()
+
+
+func _apply_volume() -> void:
 	var music = get_node_or_null("/root/Music")
 	if music and music.player:
 		music.player.volume_db = linear_to_db(maxf(0.001, float(d.music_vol))) - 4.0

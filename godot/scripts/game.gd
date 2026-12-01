@@ -474,6 +474,7 @@ func buy_crate(id: String, n: int) -> bool:
 		say("Not enough cash for that.", false)
 		return false
 	s.cash -= c
+	s.flags.bought_crate = 1
 	Sfx.play("buy", -4)
 	s.stock[id] = int(s.stock.get(id, 0)) + 50 * n
 	changed.emit()
@@ -845,10 +846,10 @@ func random_event() -> void:
 
 
 # ---------- Don Vinnie's loans: the vig ----------
-const VIG := 0.02  # 2% a month on the balance (24% APR, like a credit card)
+const VIG := 0.01  # 1% a month on the balance (12% a year: half a credit card)
 
 
-## Like a credit card at 24% APR: 2% a month on the whole balance you owe.
+## 1% a month on the whole balance you owe (12% a year).
 func vig_due() -> float:
 	return ceilf(s.loan * VIG)
 
@@ -894,7 +895,7 @@ func loan_collect() -> void:
 
 func don_rescue() -> void:
 	var need = ceilf((-s.cash + 1500 * K()) / 100.0) * 100.0
-	event("A visit from Don Vinnie", "The bank is about to change your locks. A long black hover-car pulls up outside, and Don Vinnie steps out. \"I like your shop, kid. Let me help. %s. Two percent a month, Sal comes by to collect.\"" % money(need), [
+	event("A visit from Don Vinnie", "The bank is about to change your locks. A long black hover-car pulls up outside, and Don Vinnie steps out. \"I like your shop, kid. Let me help. %s. One percent a month. Better than those damn credit card companies, right buddy? Sal comes by to collect.\"" % money(need), [
 		["Take the Don's money (%s)" % money(need), func():
 			s.cash += need
 			s.loan += need

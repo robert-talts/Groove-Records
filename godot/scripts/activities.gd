@@ -458,6 +458,12 @@ func pk_act(p: String) -> void:
 
 # ---------- Don Vinnie ----------
 func open_boss() -> void:
+	if not G.s.flags.has("met_don"):
+		G.s.flags.met_don = 1
+		m.talk([["Don Vinnie", "So you're the kid with the record shop. Sit. Nobody stands in my booth."],
+			["You", "Thanks, Mr. Vinnie. Nice place."],
+			["Don Vinnie", "If you ever need cash, I lend to friends. One percent a month. Better than those damn credit card companies, right buddy?"]], open_boss)
+		return
 	var lines = ["\"You run that little record shop on the canal? Nice place. Be a shame if somebody... scratched the records.\"",
 		"\"Sit. Relax. Nobody leaves the Lucky 7 unhappy. Broke, sometimes. But happy.\"",
 		"\"My mother loved Chrome Funk. You got any Lady Hydraulic? On vinyl? We should talk.\""]
@@ -465,7 +471,7 @@ func open_boss() -> void:
 	m.popup("Don Vinnie \"The Needle\"", func(v):
 		v.add_child(m.label(line, 17))
 		var owed = G.s.loan
-		v.add_child(m.label("You owe the Don %s. The vig is %s a month (2%%, about 24%% a year), and Sal collects it at the end of every month. Miss it and the Don gets... creative." % [money(owed), money(G.vig_due())] if owed > 0 else "\"Need cash? I lend to friends. Two percent a month. Sal comes by to collect. Simple.\"", 15, Color("#93a8cc")))
+		v.add_child(m.label("You owe the Don %s. The vig is %s a month (1%%, about 12%% a year), and Sal collects it at the end of every month. Miss it and the Don gets... creative." % [money(owed), money(G.vig_due())] if owed > 0 else "\"Need cash? I lend to friends. One percent a month. Better than those damn credit card companies, right buddy? Sal comes by to collect.\"", 15, Color("#93a8cc")))
 		var bs = []
 		var cap = 60000 * K()
 		for amt in [1000, 5000, 20000]:
@@ -703,7 +709,18 @@ func hearts(a: float) -> String:
 	return h
 
 
+const FIRST_MEET := {
+	"mira": [["Mira", "Hey, you're the record shop! I've walked past it a hundred times. Do you actually have Holowave on vinyl?"], ["You", "Come by and see. I'll pull something special."]],
+	"nova": [["Nova-9", "GREETINGS. I AM NOVA-9. I AM CALCULATING THE EMOTIONAL VALUE OF ANALOG AUDIO."], ["You", "And? What did you get?"], ["Nova-9", "RESULT: UNEXPECTEDLY HIGH."]],
+	"zara": [["Zara", "On my planet music is a smell. Here it is... wiggly air. I like the wiggly air."], ["You", "Wait till you hear Lunar Dub."]],
+}
+
+
 func open_rom(id: String) -> void:
+	if FIRST_MEET.has(id) and not G.s.flags.has("met_" + id):
+		G.s.flags["met_" + id] = 1
+		m.talk(FIRST_MEET[id], open_rom.bind(id))
+		return
 	var c = char_data(id)
 	var r = rom(id)
 	var sg = stage(r)
