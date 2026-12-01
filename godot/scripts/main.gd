@@ -92,6 +92,7 @@ var casino
 var club
 var club_tab: Button
 var club_prev_station := -1
+var thump_t := 0.0
 var hboat
 var act
 var speed := 1.0
@@ -229,6 +230,13 @@ func _process(dt: float) -> void:
 	cutscene.visible = story != null and cutscene.art != "open"
 	if cutscene.visible:
 		shop.visible = false; street.visible = false; casino.visible = false; hboat.visible = false; club.visible = false
+	if pl.scene == "out" and not title_mode and cine == null:
+		var dd = absf(pl.pos.x - street.CLUBDOOR)
+		if dd < 150:
+			thump_t -= dt
+			if thump_t <= 0:
+				thump_t = 60.0 / 124.0
+				Sfx.play("thump", -4.0 - dd / 10.0)
 	if smoke_t > 0:
 		smoke_t -= dt
 		if randf() < dt * 9:
@@ -532,6 +540,7 @@ func _spot(id: String) -> void:
 
 
 func _go_out() -> void:
+	Sfx.play("chime", -4, 0.94)
 	pl.scene = "out"; pl.pos = Vector2(street.DOORX, 104); pl.path = []; pl.seat = -1
 	Game.say("You step out onto the canal.", false)
 	var key = "cine" + str(Game.s.m)
@@ -541,11 +550,13 @@ func _go_out() -> void:
 
 
 func _go_in() -> void:
+	Sfx.play("chime", -2)
 	_dismount()
 	pl.scene = "in"; pl.pos = Vector2(238, 100); pl.path = []
 
 
 func _go_casino() -> void:
+	Sfx.play("door")
 	pl.scene = "casino"; pl.pos = Vector2(20, 118); pl.path = []
 	if not Game.s.flags.has("cas"):
 		Game.s.flags.cas = 1
@@ -554,6 +565,7 @@ func _go_casino() -> void:
 
 # ---------- the club ----------
 func _go_club() -> void:
+	Sfx.play("door")
 	_dismount()
 	pl.scene = "club"; pl.pos = Vector2(16, 120); pl.path = []
 	var C: Dictionary = Game.s.club
@@ -616,6 +628,7 @@ func _club_bar() -> void:
 	var C: Dictionary = Game.s.club
 	if C.owned:
 		Game.say("You pour yourself one on the house. %d beers left behind the bar." % int(C.beer), false)
+		Sfx.play("clink")
 		return
 	var c = roundf(Game.BEER_PRICE * Game.K())
 	if Game.s.cash < c:
@@ -623,6 +636,7 @@ func _club_bar() -> void:
 		return
 	Game.s.cash -= c
 	Game.say("You grab a cold beer (%s) and lean on the bar." % Game.money(c), false)
+	Sfx.play("clink")
 
 
 func _leave_casino() -> void:
@@ -630,6 +644,7 @@ func _leave_casino() -> void:
 
 
 func enter_hboat() -> void:
+	Sfx.play("door", -4, 1.2)
 	pl.scene = "hboat"; pl.pos = Vector2(228, 122); pl.path = []; street.fishing = null
 	Game.say("You step aboard. Home sweet home.", false)
 
@@ -651,6 +666,7 @@ func _stop_drive() -> void:
 
 func _mount(k: String) -> void:
 	pl.ride = k; pl.pos = Vector2(street.park[k], 129); pl.path = []; pl.face = 3; pl.dance = false
+	Sfx.play({"moto": "moto", "skate": "board", "bike": "bike_bell"}.get(k, "board"), -2)
 	Game.say("VRRRM. The motorcycle roars to life." if k == "moto" else "You kick off on your skateboard." if k == "skate" else "You hop on your bike. Ring ring!", false)
 
 
@@ -817,6 +833,7 @@ func btn(t: String, cb: Callable, disabled := false) -> Button:
 	b.text = t
 	b.disabled = disabled
 	b.custom_minimum_size = Vector2(0, 40)
+	b.pressed.connect(func(): Sfx.play("click", -8))
 	b.pressed.connect(cb)
 	return b
 
@@ -1489,6 +1506,15 @@ func _settings() -> void:
 		sl.value_changed.connect(func(x): Settings.set_v("music_vol", x))
 		mrow.add_child(sl)
 		v.add_child(mrow)
+		var frow = HBoxContainer.new()
+		frow.add_child(label("Sound effects  ", 16))
+		var sl2 = HSlider.new()
+		sl2.min_value = 0; sl2.max_value = 1; sl2.step = 0.05
+		sl2.value = float(S.get("sfx_vol", 0.8))
+		sl2.custom_minimum_size = Vector2(320, 32)
+		sl2.value_changed.connect(func(x): Settings.set_v("sfx_vol", x); Sfx.play("click"))
+		frow.add_child(sl2)
+		v.add_child(frow)
 		v.add_child(label("Controller: left stick or d-pad moves, A uses, Y walk mode, B bike/boat, X smoke, LB dance, Start pauses.", 14, Color("#93a8cc")))
 		v.add_child(btn("Done", func():
 			close_popup()

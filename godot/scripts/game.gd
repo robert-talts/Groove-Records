@@ -376,6 +376,7 @@ func club_restock(crates: int) -> bool:
 	if s.cash < c:
 		return false
 	s.cash -= c
+	Sfx.play("clink")
 	s.club.beer = int(s.club.beer) + BEER_CRATE * crates
 	changed.emit()
 	return true
@@ -438,6 +439,7 @@ func buy_crate(id: String, n: int) -> bool:
 		say("Not enough cash for that.", false)
 		return false
 	s.cash -= c
+	Sfx.play("buy", -4)
 	s.stock[id] = int(s.stock.get(id, 0)) + 50 * n
 	changed.emit()
 	return true
@@ -461,6 +463,7 @@ func buy_upgrade(id: String) -> void:
 	if s.cash < c or up(id) >= int(u.get("max", 1)):
 		return
 	s.cash -= c
+	Sfx.play("buy")
 	s.up[id] = up(id) + 1
 	if id == "bins":
 		s.slots.append(null)
@@ -554,6 +557,7 @@ func throw_party(kind: String, gid := "") -> void:
 	if s.cash < cost:
 		return say("Not enough cash for that party.", false)
 	s.cash -= cost
+	Sfx.play("pop")
 	s.done["p" + str(s.m)] = 1
 	party = {"kind": kind, "t": 28.0 if kind == "store" else 32.0, "g": gid, "rev": 0.0, "sold": 0, "guests": 0}
 	party.dur = party.t

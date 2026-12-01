@@ -87,6 +87,7 @@ func open_blackjack() -> void:
 
 
 func bj_act(p: String) -> void:
+	Sfx.play("card")
 	if p.begins_with("bet"):
 		var b = float(p.substr(3))
 		G.s.cash -= b
@@ -171,6 +172,7 @@ func spin(b: float) -> void:
 	var fin = [roll(), roll(), roll()]
 	for n in range(1, 13):
 		await get_tree().create_timer(0.09).timeout
+		Sfx.play("tick", -8, 0.9 + n * 0.04)
 		if slot == null:
 			return
 		for i in 3:
@@ -182,6 +184,9 @@ func spin(b: float) -> void:
 	G.s.cash += pay
 	if mult >= 25:
 		m.punch(0.07); m.shake_screen(0.3)
+		Sfx.play("jackpot")
+	elif mult > 0:
+		Sfx.play("coin")
 	slot.msg = ("JACKPOT! " if mult >= 25 else "") + ("You win %s!" % money(pay) if pay > 0 else "Nothing. The machine blinks smugly.")
 	open_slots()
 
@@ -624,6 +629,7 @@ func open_vend(i: int) -> void:
 
 func vend_buy(id: String, c: float) -> void:
 	G.s.cash -= c
+	Sfx.play("vend")
 	m.close_popup()
 	match id:
 		"cigs":
@@ -848,6 +854,7 @@ func _race_go(amt: float, view, msg: Label) -> void:
 	view.call_out.connect(func(tx): if is_instance_valid(msg): msg.text = tx)
 	view.done.connect(func(w): _race_end(w, view))
 	view.go()
+	Sfx.play("bell")
 
 
 func _race_end(w: int, view) -> void:
@@ -858,6 +865,7 @@ func _race_end(w: int, view) -> void:
 		race.x = view.x.duplicate()
 	race.win = w
 	var h = race.field[w]
+	Sfx.play("cheer", -4)
 	if w == race.pick:
 		var pay = race.bet * (h.odds + 1)
 		G.s.cash += pay

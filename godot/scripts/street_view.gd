@@ -100,6 +100,7 @@ func sim(dt: float) -> void:
 		fishing.t -= dt
 		if fishing.st == "wait" and fishing.t <= 0:
 			fishing.st = "bite"; fishing.t = 1.3
+			Sfx.play("bloop")
 		elif fishing.st == "bite" and fishing.t <= 0:
 			fishing.st = "wait"; fishing.t = 3 + randf() * 5
 			Game.say("It got away...", false)
@@ -193,6 +194,7 @@ func click(p: Vector2) -> Dictionary:
 func start_fish() -> void:
 	fishing = {"st": "wait", "t": 2 + randf() * 5, "bx": clampf(pl.pos.x + (-8 if pl.face == 2 else 8), PX0 + 8, SW - 8)}
 	Game.say("You cast your line into the canal.", false)
+	Sfx.play("splash", -6, 1.2)
 
 
 const FISH := [["an old boot", 0, 10, "#6a4424"], ["a canal herring", 8, 30, "#c8d0dc"], ["a neon eel", 20, 22, "#4ff3ff"], ["a mutant carp", 35, 18, "#ff8a3d"],
@@ -212,6 +214,7 @@ func catch_fish() -> void:
 			break
 	var v = roundf(f[1] * Game.K())
 	Game.s.cash += v
+	Sfx.play("splash")
 	Game.s.fish_n += 1
 	if f[1] >= 100:
 		get_tree().current_scene.punch(0.06)

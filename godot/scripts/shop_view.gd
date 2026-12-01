@@ -98,6 +98,7 @@ func browse(c: Dictionary) -> String:
 
 func pay(c: Dictionary) -> void:
 	Game.s.cash += c.amt
+	Sfx.play("till", -9, randf_range(0.97, 1.03), 1.2)
 	Game.s.mon.rev += c.amt
 	Game.s.mon.sold += c.qty
 	Game.s.total_sold += c.qty
