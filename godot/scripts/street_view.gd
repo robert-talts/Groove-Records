@@ -440,7 +440,7 @@ func _draw() -> void:
 		draw_rect(Rect2(0, 0, VW, 100), Color(1.0, 0.55, 0.78, 0.09))
 		draw_rect(Rect2(0, 135, VW, 9), Color(0.3, 0.95, 0.9, 0.12))
 	if paint_intro > 0:
-		_paint_wash(paint_intro / 2.6)
+		_paint_wash(paint_intro / WASH_T)
 	screen_fx(0.35, VW)
 
 
@@ -571,23 +571,118 @@ func _starry_sky(n: float) -> void:
 	draw_circle(Vector2(mx - 2.0, my - 1.0), 4.2, Color(PAINT_SKY[0], a))
 
 
-## Stepping out at night: the whole view dissolves into swirling brushstrokes that settle away.
+## Stepping out at night: a Starry Night painting of the canal fills the view for a moment,
+## then dissolves into the live street. Thick strokes flow round the big swirls, stars burn
+## in rings of yellow, a crescent moon glows, a cypress flickers up the left side, and the
+## canal houses sit below with their windows lit.
+const WASH_T := 3.4
+const STARRY := ["#0e1a4a", "#1a3a8a", "#2a5ab8", "#4a86d8", "#8ac0f0", "#cfe6f0"]
+
+
 func _paint_wash(k: float) -> void:
 	paint_intro = maxf(0.0, paint_intro - get_process_delta_time())
-	var a = clampf(k * 1.4, 0.0, 1.0)
-	draw_rect(Rect2(0, 0, VW, 144), Color(0.08, 0.12, 0.35, 0.55 * a))
-	var spin = (1.0 - k) * 2.5
-	for c in 7:
-		var cx = fmod(c * 61.0 + 20.0, VW)
-		var cy = 20.0 + (c * 37) % 100
-		var rmax = 26.0 + (c % 3) * 10.0
-		for i in 60:
-			var q = float(i) / 60.0
-			var ang = q * TAU * 2.5 + spin + c
-			var r = 2.0 + q * rmax
-			var p0 = Vector2(cx + cos(ang) * r, cy + sin(ang) * r * 0.8)
-			var tang = Vector2(-sin(ang), cos(ang) * 0.8) * 3.0
-			draw_line(p0, p0 + tang, Color(PAINT_SKY[(i + c) % 5], a * (0.6 + 0.4 * q)), 1.6)
+	var el = (1.0 - k) * WASH_T  # seconds since stepping out
+	var a = 1.0 if el < 1.4 else clampf(1.0 - (el - 1.4) / 2.0, 0.0, 1.0)
+	if a <= 0:
+		return
+	var W = VW
+	draw_rect(Rect2(0, 0, W, 144), Color(STARRY[0], a))
+	# the sky: a field of short thick strokes flowing round three swirls
+	var vort = [[W * 0.42, 38.0, 30.0, 1.0], [W * 0.62, 28.0, 16.0, -1.0], [W * 0.22, 22.0, 12.0, 1.0]]
+	var stars = []
+	for i in 11:
+		stars.append(Vector2(fmod(i * 61.0 + 23.0, W), 8.0 + (i * 17) % 52))
+	var gy = 0.0
+	while gy < 92.0:
+		var gx = fmod(gy * 1.7, 4.0)
+		while gx < W:
+			var px = gx + (_hash1(int(gx), int(gy)) - 0.5) * 2.0
+			var py = gy + (_hash1(int(gy), int(gx)) - 0.5) * 2.0
+			# base flow: long waves drifting right, bent round each swirl
+			var ang = sin(px * 0.035 + py * 0.08) * 0.35
+			var near = 0.0
+			for v in vort:
+				var d = Vector2(px - v[0], (py - v[1]) * 1.3)
+				var r = d.length()
+				var w = 1.0 / (1.0 + pow(r / v[2], 2.0))
+				ang = lerp_angle(ang, atan2(d.y, d.x) + PI / 2.0 * v[3] + el * 0.4 * v[3], w)
+				near = maxf(near, w)
+			var col: Color = Color(STARRY[1 + int(_hash1(int(px), int(py * 3.0)) * 3.0 + near * 2.0) % 5])
+			for sp in stars:
+				var sd = Vector2(px, py).distance_to(sp)
+				if sd < 9.0:
+					col = col.lerp(Color("#f4e070"), (1.0 - sd / 9.0) * 0.9)
+			var dir = Vector2(cos(ang), sin(ang)) * 2.4
+			draw_line(Vector2(px, py) - dir * 0.5, Vector2(px, py) + dir * 0.5, Color(col, a), 1.6)
+			gx += 4.0
+		gy += 3.0
+	# stars: burning cores in rings of yellow and white
+	for i in stars.size():
+		var sp: Vector2 = stars[i]
+		var pul = 0.8 + 0.2 * sin(el * 3.0 + i)
+		for ring in 3:
+			draw_arc(sp, (2.0 + ring * 2.2) * pul, 0, TAU, 14, Color(1.0, 0.94 - ring * 0.08, 0.5, (0.9 - ring * 0.25) * a), 1.4)
+		draw_circle(sp, 1.6, Color(1, 1, 0.85, a))
+	# the crescent moon, wrapped in orange halos
+	var mc = Vector2(W * 0.86, 16.0)
+	for ring in 4:
+		draw_arc(mc, 8.0 + ring * 3.0, 0, TAU, 26, Color(1.0, 0.78, 0.25, (0.9 - ring * 0.2) * a), 2.0)
+	draw_circle(mc, 7.0, Color(1.0, 0.86, 0.35, a))
+	draw_circle(mc + Vector2(-3.0, -1.5), 6.0, Color(STARRY[1], a))
+	# canal-house gables below the sky, windows glowing yellow
+	var hx = 0.0
+	var hi = 0
+	while hx < W:
+		var hw = 14.0 + (hi * 7) % 9
+		var top = 78.0 + (hi * 5) % 10
+		var body = Color("#16224a").lerp(Color("#22305a"), float(hi % 3) / 3.0)
+		draw_colored_polygon(PackedVector2Array([Vector2(hx, 118), Vector2(hx, top), Vector2(hx + hw / 2.0, top - 7), Vector2(hx + hw, top), Vector2(hx + hw, 118)]), Color(body, a))
+		draw_line(Vector2(hx, top), Vector2(hx + hw / 2.0, top - 7), Color("#3a5aa0", a * 0.8), 1.0)
+		for wy in range(int(top) + 4, 112, 7):
+			for wx in [hx + 3, hx + hw - 6]:
+				if _hash1(int(wx), wy) > 0.35:
+					draw_rect(Rect2(wx, wy, 3, 3), Color("#f4c040", a))
+		hx += hw + 1.0
+		hi += 1
+	# the canal: horizontal strokes with gold reflections under the windows
+	draw_rect(Rect2(0, 118, W, 26), Color(STARRY[1], a))
+	var cy = 120.0
+	while cy < 144.0:
+		var cx2 = fmod(cy * 3.1 + el * 6.0, 6.0) - 6.0
+		while cx2 < W:
+			var gold = _hash1(int(cx2 / 5.0), 3) > 0.7
+			var cc = Color("#f4c040") if gold else Color(STARRY[2 + int(_hash1(int(cx2), int(cy)) * 3.0) % 3])
+			draw_line(Vector2(cx2, cy), Vector2(cx2 + 4.0, cy + sin(cx2 * 0.2 + el * 2.0) * 0.5), Color(cc, a * (0.9 if gold else 0.8)), 1.4)
+			cx2 += 6.0
+		cy += 2.5
+	# the cypress: a dark flame licking up the left side, swaying, with curling strokes inside
+	var left = PackedVector2Array()
+	var right = PackedVector2Array()
+	var mid = []
+	for k2 in 31:
+		var q = float(k2) / 30.0
+		var yy = 146.0 - q * 136.0
+		var wdt = 15.0 * pow(1.0 - q, 0.75) * (0.8 + 0.2 * sin(q * 19.0 + el * 2.0)) + 1.0
+		var cxm = 24.0 + sin(q * 3.2 + el * 1.2) * q * 6.0
+		left.append(Vector2(cxm - wdt, yy))
+		right.insert(0, Vector2(cxm + wdt * (0.85 + 0.15 * sin(q * 11.0)), yy))
+		mid.append([cxm, yy, wdt])
+	var poly = left + right
+	draw_colored_polygon(poly, Color("#0a1e12", a))
+	for k2 in 70:
+		var m2 = mid[int(_hash1(k2, 1) * 29.0)]
+		var off = (_hash1(k2, 2) - 0.5) * 1.6 * m2[2]
+		var p0 = Vector2(m2[0] + off, m2[1] + 3.0)
+		var p1 = Vector2(m2[0] + off * 0.55 + sin(el * 2.0 + k2) * 1.2, m2[1] - 5.0)
+		var pm = (p0 + p1) / 2.0 + Vector2(-off * 0.25, 0)
+		var gc = [Color("#1e4a2a"), Color("#2e6a3a"), Color("#12301c"), Color("#3a7a3e")][k2 % 4]
+		draw_polyline(PackedVector2Array([p0, pm, p1]), Color(gc, a), 1.4)
+
+
+func _hash1(x: int, y: int) -> float:
+	var h = (x * 73856093) ^ (y * 19349663)
+	h = (h ^ (h >> 13)) * 1274126177
+	return float(abs(h) % 1000) / 1000.0
 
 
 ## Rings of painted light around a street lamp, and streaky gold reflections on the canal.

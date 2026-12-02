@@ -1103,6 +1103,18 @@ func load_game(i := 0) -> bool:
 	for key in nc.keys():
 		if not d.club.has(key):
 			d.club[key] = nc[key]
+	# fill in anything missing one level down too (pets, research, yearly stats, staff...)
+	for key in ["pets", "res", "yr", "staff", "mon"]:
+		if typeof(d[key]) != TYPE_DICTIONARY:
+			d[key] = base[key]
+			continue
+		for k2 in base[key]:
+			if not d[key].has(k2):
+				d[key][k2] = base[key][k2]
+			elif typeof(base[key][k2]) == TYPE_DICTIONARY and typeof(d[key][k2]) == TYPE_DICTIONARY:
+				for k3 in base[key][k2]:
+					if not d[key][k2].has(k3):
+						d[key][k2][k3] = base[key][k2][k3]
 	s = d
 	party = null
 	changed.emit()

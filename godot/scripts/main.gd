@@ -726,7 +726,7 @@ func _go_out() -> void:
 	pl.scene = "out"; pl.pos = Vector2(street.DOORX, 104); pl.path = []; pl.seat = -1
 	Game.say("You step out onto the canal.", false)
 	if Settings.d.get("vangogh", true) and Game.dayf() > 0.74 and Game.party == null:
-		street.paint_intro = 2.6
+		street.paint_intro = street.WASH_T
 	var key = "cine" + str(Game.s.m)
 	if Settings.d.get("canal_cine", true) and not Game.s.done.has(key):
 		Game.s.done[key] = 1
