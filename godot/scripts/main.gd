@@ -150,7 +150,7 @@ var tut_lbl: Label
 const TUT_STEPS := [
 	["Customers flip through your crates, so keep them full. Open the Stock tab and buy +1 crate.", "crate"],
 	["A shopper with a gold ? block wants a recommendation. Click the block and pick the genre that fits. Get it right and they buy.", "ans"],
-	["Click anywhere on the shop floor to step out from behind the counter and walk around. Click the counter to go back to serving.", "walk"],
+	["Click anywhere on the shop floor (or use WASD / the arrow keys) to step out from behind the counter and walk around. Click the counter to go back to serving.", "walk"],
 	["Walk out of the door on the right, onto the canal street.", "out"],
 	["Canal regulars with a gold ! over their heads have favours to ask. Walk up to one and click them.", "quest"],
 ]
@@ -172,7 +172,21 @@ const CINE_SHOTS := [[-290, -200, "The robot chess park"], [540, 640, "De Wallen
 	[380, 470, "Houseboats on the canal"], [120, 220, "Stroopwafels and neon"]]
 
 
+## Movement keys: the arrow keys, WASD, and whatever the controller uses for the ui_ directions.
+func _setup_move_keys() -> void:
+	for pair in [["move_left", "ui_left", KEY_A], ["move_right", "ui_right", KEY_D], ["move_up", "ui_up", KEY_W], ["move_down", "ui_down", KEY_S]]:
+		if InputMap.has_action(pair[0]):
+			continue
+		InputMap.add_action(pair[0], 0.3)
+		for ev in InputMap.action_get_events(pair[1]):
+			InputMap.action_add_event(pair[0], ev)
+		var kk = InputEventKey.new()
+		kk.physical_keycode = pair[2]
+		InputMap.action_add_event(pair[0], kk)
+
+
 func _ready() -> void:
+	_setup_move_keys()
 	world = Node2D.new()
 	world.scale = Vector2(SCALE, SCALE)
 	world.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -322,6 +336,9 @@ func _process(dt: float) -> void:
 		# the clock stops behind popups and conversations, but the street keeps living:
 		# cyclists, walkers and boats carry on while you bet on the races or chat
 		street.sim(dt)
+	if not pl.walk_on and overlay == null and convo == null and not title_mode and story == null and cine == null and pl.scene == "in" \
+			and Vector2(Input.get_axis("move_left", "move_right"), Input.get_axis("move_up", "move_down")) != Vector2.ZERO:
+		_toggle_walk()  # a movement key steps you out from behind the counter, like a click does
 	if pl.walk_on and overlay == null:
 		if pl.get("stun", 0.0) > 0:
 			pl.stun -= dt
@@ -511,7 +528,7 @@ func _update_player(dt: float) -> void:
 		Game.s.hbx = pl.pos.x - 21
 	var base = 45.0 if pl.drive else 140.0 if pl.ride == "moto" else 75.0 if pl.ride == "bike" else 58.0 if pl.ride == "skate" else 34.0
 	var sp = base * (1.6 if Game.volt > 0 and pl.ride == "" and not pl.drive else 1.0) * dt
-	var k = Vector2(Input.get_axis("ui_left", "ui_right"), Input.get_axis("ui_up", "ui_down"))
+	var k = Vector2(Input.get_axis("move_left", "move_right"), Input.get_axis("move_up", "move_down"))
 	if k != Vector2.ZERO:
 		pl.path = []; pl.act = {}; pl.seat = -1; street.fishing = null; pl.dance = false; pl.couch = false
 		pl.face = (2 if k.x < 0 else 3) if absf(k.x) > absf(k.y) else (1 if k.y < 0 else 0)
@@ -971,8 +988,8 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e is InputEventKey and e.pressed and not e.echo:
 		match e.keycode:
 			KEY_SPACE: _set_speed(0.0 if not paused else speed)
-			KEY_W: _toggle_walk()
-			KEY_D: _toggle_dance()
+			KEY_Q: _toggle_walk()
+			KEY_F: _toggle_dance()
 			KEY_F11: Settings.set_v("fullscreen", not bool(Settings.d.fullscreen))
 			KEY_EQUAL, KEY_KP_ADD: _set_zoom(0.5)
 			KEY_MINUS, KEY_KP_SUBTRACT: _set_zoom(-0.5)
@@ -1081,7 +1098,7 @@ func _toggle_walk() -> void:
 		Game.say("Out from behind the counter: nobody gets served until you click the counter to go back!" if Game.staff("clerk") == 0 else "Out from behind the counter: your clerk bots cover the register.", false)
 
 
-## Dance on the spot (D key / left shoulder). Works anywhere you can walk.
+## Dance on the spot (F key / left shoulder). Works anywhere you can walk.
 func _toggle_dance() -> void:
 	if not pl.walk_on or overlay != null or title_mode:
 		return
@@ -1850,7 +1867,7 @@ func _title() -> void:
 		c.add_child(b)
 		col.add_child(c)
 	title_box.add_child(col)
-	var hint = label("Mouse, keyboard (arrows, E, W, B, Space) or a controller", 14, Color("#93a8cc"))
+	var hint = label("Mouse, keyboard (WASD or arrows, E, Q, B, Space) or a controller", 14, Color("#93a8cc"))
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title_box.add_child(hint)
 	logo.pivot_offset = Vector2(640, 40)

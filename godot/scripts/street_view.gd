@@ -530,40 +530,61 @@ const PAINT_SKY := ["#2a4aa8", "#3a6ad0", "#6a9ae8", "#a8d0ff", "#f4e690"]
 
 
 ## A sky of swirling brushstrokes, haloed stars and a glowing crescent moon.
+## How far the painted sky drifts as you walk (0 = pinned to the screen, 1 = moves with the street),
+## and how wide the painted panorama is before it repeats.
+const SKY_PARALLAX := 0.12
+const SKY_PW := 760.0
+
+
+## Where a point of the sky panorama lands on screen right now (x), or -999 when off screen.
+func _sky_x(px: float, margin := 30.0) -> float:
+	var x = fposmod(px - cam_x * SKY_PARALLAX, SKY_PW)
+	if x > VW + margin:
+		x -= SKY_PW
+	return x if x > -margin and x < VW + margin else -999.0
+
+
 func _starry_sky(n: float) -> void:
 	var a = n
-	# long wavy strokes across the whole sky
+	var off = cam_x * SKY_PARALLAX
+	# long wavy strokes across the whole sky, drifting slowly past as you walk
 	for row in 7:
 		var yy = 3.0 + row * 4.0
-		var x = -fmod(tp * 2.0 + row * 13.0, 8.0)
+		var x = -fmod(off + tp * 2.0 + row * 13.0, 8.0)
 		while x < VW:
-			var wob = sin(x * 0.07 + row + tp * 0.4) * 1.5
-			var c = Color(PAINT_SKY[(row + int(x / 8)) % 4])
-			draw_line(Vector2(x, yy + wob), Vector2(x + 5, yy + sin((x + 5) * 0.07 + row + tp * 0.4) * 1.5), Color(c, 0.8 * a), 1.4)
+			var wx = x + off  # the stroke's place in the panorama, so its wobble stays put on it
+			var wob = sin(wx * 0.07 + row + tp * 0.4) * 1.5
+			var c = Color(PAINT_SKY[(row + int(wx / 8)) % 4])
+			draw_line(Vector2(x, yy + wob), Vector2(x + 5, yy + sin((wx + 5) * 0.07 + row + tp * 0.4) * 1.5), Color(c, 0.8 * a), 1.4)
 			x += 7.0
-	# spiral swirls that slowly turn
-	for sw in SWIRLS:
-		var cx = VW * sw[0]
-		var cy = sw[1]
-		var rmax = sw[2]
+	# spiral swirls spread across the panorama, each its own size, slowly turning
+	for i in 7:
+		var cx = _sky_x(40.0 + i * 108.0 + (i * 37) % 40, 30.0)
+		if cx < -900:
+			continue
+		var cy = 10.0 + (i * 23) % 16
+		var rmax = 9.0 + (i * 7) % 11
 		for k in 48:
 			var q = float(k) / 48.0
-			var ang = q * TAU * 2.2 + tp * 0.35
+			var ang = q * TAU * 2.2 + tp * 0.35 * (1.0 if i % 2 == 0 else -1.0)
 			var r = 1.0 + q * rmax
 			var p0 = Vector2(cx + cos(ang) * r, cy + sin(ang) * r * 0.7)
 			var tang = Vector2(-sin(ang), cos(ang) * 0.7) * 2.2
 			var c = Color(PAINT_SKY[2 + int(q * 6) % 3])
 			draw_line(p0, p0 + tang, Color(c, 0.95 * a), 1.4)
-	# stars with rings of light around them
-	for i in 9:
-		var sx = fmod(i * 47.0 + 11.0, VW)
-		var sy = 4.0 + (i * 13) % 22
+	# stars with rings of light around them, scattered along the panorama
+	for i in 26:
+		var sx = _sky_x(fmod(i * 97.0 + 11.0, SKY_PW), 10.0)
+		if sx < -900:
+			continue
+		var sy = 4.0 + (i * 13) % 24
 		var tw = 0.6 + 0.4 * sin(tp * 1.7 + i)
 		for ring in 3:
 			draw_arc(Vector2(sx, sy), 1.5 + ring * 1.8, 0, TAU, 12, Color(1.0, 0.92, 0.45, (0.8 - ring * 0.22) * a * tw), 1.0)
 		R(sx - 0.5, sy - 0.5, 2, 2, Color(1, 1, 0.85, a))
-	# the moon: a crescent wrapped in orange halos
-	var mx = VW * 0.88
+	# the moon: far away, so it barely moves, a crescent wrapped in orange halos
+	var mx = VW * 0.82 - cam_x * 0.02
+	mx = fposmod(mx + 40.0, VW + 80.0) - 40.0
 	var my = 11.0
 	for ring in 4:
 		draw_arc(Vector2(mx, my), 6.0 + ring * 2.6, 0, TAU, 24, Color(1.0, 0.8, 0.3, (0.85 - ring * 0.18) * a), 1.4)
