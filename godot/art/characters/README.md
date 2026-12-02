@@ -21,6 +21,7 @@ each character gets its own head per direction and a recoloured outfit.
 
     python3 tools/make_npcs.py art/characters/shopkeeper.png art/characters/people.png
 
-Order: punk, collector, raver, suit, beanie, longhair, oldman, afro, then Doug the
-bouncer (always last). An artist can repaint the sheet directly in the same layout;
+Order: punk, collector, raver, suit, beanie, longhair, oldman, afro (the random
+townsfolk, 0-7), Doug (8), then the casino crowd: the boss (9), Don Vinnie (10), a
+goon (11), the slick one with a cigar (12) and the card dealer (13). An artist can repaint the sheet directly in the same layout;
 taller frames work too (frame height = sheet height / 4).

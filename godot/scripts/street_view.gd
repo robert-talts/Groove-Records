@@ -1414,7 +1414,7 @@ func _club_door_people(night: bool) -> void:
 	if true:
 		pet_sprite("doug", "idle", D + 20, 105, 1)
 		if fmod(tp + 1.0, 5.0) < 0.25:
-			R(D + 15, 85, 1, 1, Color(1, 1, 1, 0.95)); R(D + 22, 85, 1, 1, Color(1, 1, 1, 0.95))
+			R(D + 14, 85, 1, 1, Color(1, 1, 1, 0.95)); R(D + 23, 85, 1, 1, Color(1, 1, 1, 0.95))
 	else:
 		person({"kind": "cyborg", "shirt": "#141414", "skin": "#e0ac69", "hair": "#3a2a1e"}, D + 20, 105)
 		R(D + 17, 92, 6, 2, C("#0a0a12")); R(D + 16, 96, 8, 4, C("#141414"))

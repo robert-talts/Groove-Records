@@ -23,6 +23,20 @@ func _process(dt: float) -> void:
 	queue_redraw()
 
 
+## The casino crowd, from the townsfolk sheet: 9 the boss, 10 Don Vinnie, 11 a goon,
+## 12 the slick one with the cigar, 13 the dealer. Falls back to the old look without the sheet.
+func _mafia(pp: int, x: float, y: float, face := 0) -> void:
+	if people_tex() == null:
+		_mob(x, y, "#e0ac69", pp == 10)
+		return
+	person({"kind": "human", "spr": 1, "pp": pp, "face": face}, x, y)
+	# the slick one's cigar smoke curls up
+	if pp == 12:
+		for k in 2:
+			var q = fmod(tp * 0.6 + k * 0.5, 1.0)
+			draw_circle(Vector2(x + 5 + sin(q * 6.0 + k) * 1.5, y - 9 - q * 10.0), 0.8 + q * 1.5, Color(0.85, 0.85, 0.9, 0.45 * (1.0 - q)))
+
+
 func _mob(x: float, y: float, skin: String, white := false) -> void:
 	person({"kind": "cyborg", "shirt": "#e8e4dc" if white else "#1c1c24", "skin": skin, "hair": "#141414"}, x, y)
 	var hc = C("#e8e4dc") if white else C("#141414")
@@ -64,14 +78,15 @@ func _draw() -> void:
 			R(56 + k * 3, 113, 2, 3, C("#f4f1e8"))])
 	items.append([121, func():
 		R(124, 108, 72, 3, C("#3a1e10")); R(126, 111, 68, 10, C("#0e6a3a")); R(124, 121, 72, 2, C("#3a1e10")); text(160, 119, "PAYS 3 TO 2", 3, C("#e0c060"))])
-	for m in [[38, 113, "#e0ac69"], [90, 113, "#f1c27d"], [52, 108, "#c68642"], [76, 108, "#ffdbac"]]:
-		items.append([m[1], _mob.bind(m[0], m[1], m[2])])
-	items.append([106, func(): person({"kind": "robot", "shell": "#c8a040", "glow": "#ff3a3a"}, 160, 106)])
+	# round the poker table: the slick one, the boss, a goon and another boss type
+	for m in [[38, 113, 12, 3], [90, 113, 9, 2], [52, 108, 11, 0], [76, 108, 9, 0]]:
+		items.append([m[1], _mafia.bind(m[2], m[0], m[1], m[3])])
+	items.append([106, _mafia.bind(13, 160, 106, 0)])
 	items.append([101, func():
-		_mob(224, 98, "#f1c27d", true)
+		_mafia(10, 224, 98, 0)
 		R(206, 96, 36, 5, C("#2a1a10")); R(206, 96, 36, 1, C("#c8a040"))])
-	items.append([116, _mob.bind(198, 116, "#5c3a1e")])
-	items.append([116, _mob.bind(250, 116, "#8d5524")])
+	items.append([116, _mafia.bind(11, 198, 116, 0)])
+	items.append([116, _mafia.bind(11, 250, 116, 0)])
 	if pl.walk_on:
 		items.append([pl.pos.y, func(): hero(pl, pl.pos.x, pl.pos.y, pl.face if pl.moving else 0)])
 	items.sort_custom(func(a, b): return a[0] < b[0])
