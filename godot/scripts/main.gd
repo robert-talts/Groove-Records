@@ -1230,6 +1230,73 @@ func rob_event() -> void:
 	Game.event("Robbery!", "A man in a ski mask walks up to the counter and pulls a gun. \"The cash. Now. Nobody gets hurt.\"", o)
 
 
+## The franchise globe: spin it, click a city, open or grow a branch from the side panel.
+const Globe := preload("res://scripts/globe.gd")
+var globe_info: VBoxContainer
+var globe_sel := ""
+
+
+func _world_map() -> void:
+	popup("World map · Groove Records worldwide", func(v):
+		var h = HBoxContainer.new()
+		h.add_theme_constant_override("separation", 18)
+		var g = Globe.new()
+		g.sel = globe_sel
+		g.picked.connect(func(id): globe_sel = id; _globe_info())
+		h.add_child(g)
+		globe_info = VBoxContainer.new()
+		globe_info.custom_minimum_size = Vector2(330, 0)
+		globe_info.add_theme_constant_override("separation", 8)
+		h.add_child(globe_info)
+		v.add_child(h)
+		_globe_info()
+		v.add_child(btn("Close", close_popup)))
+	if overlay:
+		overlay.custom_minimum_size = Vector2(1180, 0)
+
+
+func _globe_info() -> void:
+	if globe_info == null or not is_instance_valid(globe_info):
+		return
+	for c in globe_info.get_children():
+		c.queue_free()
+	var y = Game.year()
+	var k = Game.K()
+	var total = 0.0
+	for id in Game.s.br:
+		total += float(Game.s.br_last.get(id, 0.0))
+	globe_info.add_child(label("Branches: %d · last month %s" % [Game.s.br.values().filter(func(x): return int(x) > 0).size(), Game.money(total)], 15, Color("#93a8cc")))
+	var city = null
+	for c in Game.CITIES:
+		if c.id == globe_sel:
+			city = c
+	if city == null:
+		globe_info.add_child(label("Click a glowing city on the globe, or one of the colonies in orbit.", 17))
+		return
+	var lv = int(Game.s.br.get(city.id, 0))
+	var need = mini(80, 40 + Game.s.br.size() * 5)
+	var t = label(city.n, 13, Color("#4ff3ff"))
+	t.add_theme_font_override("font", PIX_FONT)
+	globe_info.add_child(t)
+	globe_info.add_child(label(["No branch yet", "Shop", "Megastore", "Flagship"][lv], 17, Color("#5dff9a") if lv else Color("#93a8cc")))
+	var genres = ", ".join(city.g.map(func(x): return Game.genre(x).n))
+	globe_info.add_child(label("Loves %s" % genres, 16))
+	globe_info.add_child(label("City fit %d%%" % int(Game.fit(city, y) * 100), 16))
+	if lv:
+		globe_info.add_child(label("Last month %s%s" % [Game.money(Game.s.br_last.get(city.id, 0)), " · manager hired" if Game.s.mgr.has(city.id) else ""], 16))
+	else:
+		globe_info.add_child(label("Estimated %s a month" % Game.money(Game.br_est(city, 1, y)), 16))
+	if lv < 3:
+		var cost = Game.branch_cost(city, lv)
+		var b = btn(("Expand for " if lv else "Open a branch for ") + Game.money(cost), func(): Game.open_branch(city.id); _globe_info())
+		b.disabled = Game.s.cash < cost or (lv == 0 and Game.s.rep < need)
+		globe_info.add_child(b)
+		if lv == 0 and Game.s.rep < need:
+			globe_info.add_child(label("Needs rep %d." % need, 14, Color("#ff8a6a")))
+	if lv > 0 and not Game.s.mgr.has(city.id):
+		globe_info.add_child(btn("Hire a manager (%s a month)" % Game.money(300 * k * Game.BILL), func(): Game.hire_mgr(city.id); _globe_info()))
+
+
 ## Walk the dog: he follows you on a leash out on the canal street.
 func _toggle_dog_walk() -> void:
 	pl.dog = not pl.get("dog", false)
@@ -1577,13 +1644,16 @@ func _rebuild() -> void:
 			var nv = Game.s.vends.size()
 			_note("Street vending machines: you own %d of 6, earning about %s a month. Walk up to them on the canal street to buy one." % [nv, Game.money(Game.vend_income())])
 			var need = mini(80, 40 + Game.s.br.size() * 5)
+			var wm = btn("Open the world map", _world_map)
+			wm.icon = UiArt.icon("chain", Color("#4ff3ff"), 2)
+			content.add_child(wm)
 			_note("Branches send profit every month based on your rep and each city's favourite genres. Managers add 25%%. %s" % ("You need rep %d to open your next branch." % need if Game.s.rep < need else ""))
 			for c in Game.CITIES:
 				var lv = int(Game.s.br.get(c.id, 0))
 				var cost = Game.branch_cost(c, lv)
 				var bs = []
 				if lv > 0 and not Game.s.mgr.has(c.id):
-					bs.append(btn("Manager %s/mo" % Game.money(300 * k), Game.hire_mgr.bind(c.id)))
+					bs.append(btn("Manager %s/mo" % Game.money(300 * k * Game.BILL), Game.hire_mgr.bind(c.id)))
 				if lv < 3:
 					bs.append(btn(("Expand " if lv else "Open ") + Game.money(cost), Game.open_branch.bind(c.id), Game.s.cash < cost or (lv == 0 and Game.s.rep < need)))
 				var genres = ", ".join(c.g.map(func(x): return Game.genre(x).n))
