@@ -119,6 +119,10 @@ var ui_t := 0.0
 var events := []
 var post_rect: ColorRect
 var water_rect: ColorRect
+var hl: CanvasLayer
+var hud_panel: PanelContainer
+var side: Node2D
+var world_base := Vector2.ZERO
 var fx_on := true
 var fx_btn: Button
 var theme: Theme
@@ -165,6 +169,10 @@ func _ready() -> void:
 	world.scale = Vector2(SCALE, SCALE)
 	world.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_child(world)
+	# on screens wider than the game, the rooms sit in the middle with this backdrop around them
+	side = Node2D.new()
+	side.draw.connect(_draw_side)
+	world.add_child(side)
 	shop = ShopView.new(); shop.pl = pl; world.add_child(shop)
 	street = StreetView.new(); street.pl = pl; world.add_child(street)
 	casino = CasinoView.new(); casino.pl = pl; world.add_child(casino)
@@ -177,7 +185,7 @@ func _ready() -> void:
 	fx_layer.draw.connect(_draw_fx)
 	world.add_child(fx_layer)
 	act = Activities.new(); act.m = self; add_child(act)
-	var hl = CanvasLayer.new()
+	hl = CanvasLayer.new()
 	hl.layer = 1
 	add_child(hl)
 	water_rect = _shader_rect(WATER_SHADER, Rect2(0, 675, 1280, 45))
@@ -200,11 +208,53 @@ func _ready() -> void:
 	Input.set_custom_mouse_cursor(UiArt.cursor(), Input.CURSOR_ARROW, Vector2(0, 0))
 	theme = _make_theme()
 	_build_ui()
+	get_viewport().size_changed.connect(_relayout)
+	_relayout()
 	Game.toast.connect(_on_toast)
 	Game.changed.connect(_rebuild)
 	Game.ask.connect(func(e): events.append(e); _next_event())
 	Game.robbery.connect(_start_robbery)
 	_title()
+
+
+## Fit the layout to the window: the street shows more of the canal on wide screens, the
+## control panel spans the full width, and menus and popups stay centred.
+func _relayout() -> void:
+	var vs = get_viewport().get_visible_rect().size
+	var vwl = maxf(256.0, floorf(vs.x / SCALE))
+	Pix.VW = vwl
+	Pix.ROOM_OX = floorf((vwl - 256.0) / 2.0)
+	var ox = floorf((vs.x - 1280.0) / 2.0)
+	var oy = floorf(maxf(0.0, vs.y - 1080.0) / 2.0)
+	world_base = Vector2(0, oy)
+	ui.offset = Vector2(ox, oy)
+	hl.offset = Vector2(0, oy)
+	if hud_panel:
+		hud_panel.position = Vector2(-ox, 720)
+		hud_panel.size = Vector2(vs.x, 360)
+	for r in [water_rect, post_rect, fade_rect]:
+		r.size.x = vs.x
+	if street:
+		street.cam_f = clampf(street.cam_f, street.PX0, street.SW - Pix.VW)
+	side.queue_redraw()
+
+
+## Dark wall with a neon trim either side of an indoor room on wide screens.
+func _draw_side() -> void:
+	var w = Pix.VW
+	var ox = Pix.ROOM_OX
+	if ox <= 0:
+		return
+	side.draw_rect(Rect2(0, 0, w, 144), Color("#07080f"))
+	for x in range(0, int(w), 8):
+		side.draw_rect(Rect2(x, 0, 1.0 / 3.0, 144), Color(0.12, 0.14, 0.22, 0.5))
+	for yy in range(6, 144, 12):
+		side.draw_rect(Rect2(0, yy, w, 1.0 / 3.0), Color(0.12, 0.14, 0.22, 0.35))
+	var neon = Color("#4ff3ff")
+	side.draw_rect(Rect2(ox - 2, 0, 1, 144), Color(neon.r, neon.g, neon.b, 0.55))
+	side.draw_rect(Rect2(ox + 257, 0, 1, 144), Color(neon.r, neon.g, neon.b, 0.55))
+	side.draw_rect(Rect2(ox - 4, 0, 2, 144), Color(neon.r, neon.g, neon.b, 0.12))
+	side.draw_rect(Rect2(ox + 258, 0, 2, 144), Color(neon.r, neon.g, neon.b, 0.12))
 
 
 # ---------- loop ----------
@@ -279,7 +329,12 @@ func _process(dt: float) -> void:
 	post_rect.material.set_shader_parameter("cell", SCALE * minf(win.x / 1280.0, win.y / 1080.0))
 	water_rect.visible = S.reflections and pl.scene == "out"
 	var view = cutscene if cutscene.visible else {"in": shop, "out": street, "casino": casino, "hboat": hboat, "club": club}[pl.scene]
-	lighting.sync(view.lights(), Vector2(-street.cam_x, 0) if pl.scene == "out" else Vector2.ZERO, view.ambient(), S.lights)
+	var room_off = Vector2(0 if pl.scene == "out" and not cutscene.visible else Pix.ROOM_OX, 0)
+	for v in [shop, casino, club, hboat, cutscene]:
+		v.position.x = Pix.ROOM_OX
+	fx_layer.position = room_off
+	side.visible = room_off.x > 0
+	lighting.sync(view.lights(), Vector2(-street.cam_x, 0) if pl.scene == "out" and not cutscene.visible else room_off, view.ambient(), S.lights)
 	if pl.scene != last_scene:
 		if last_scene != "":
 			fade_rect.color.a = 1.0
@@ -289,7 +344,7 @@ func _process(dt: float) -> void:
 	if shake > 0:
 		shake -= dt
 		wp = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake * 14
-	world.position = wp
+	world.position = world_base + wp
 	var party_now = Game.party != null
 	if party_now and not had_party:
 		shake_screen(0.25)
@@ -790,7 +845,9 @@ func _unhandled_input(e: InputEvent) -> void:
 		pl.path = []; pl.act = {}
 		return
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
-		var p: Vector2 = e.position / SCALE
+		var p: Vector2 = (e.position - world_base) / SCALE
+		if pl.scene != "out":
+			p.x -= Pix.ROOM_OX
 		if p.y > 144:
 			return
 		if pl.scene == "in":
@@ -1104,6 +1161,7 @@ func _build_ui() -> void:
 	toasts.theme = theme
 	ui.add_child(toasts)
 	var panel = PanelContainer.new()
+	hud_panel = panel
 	panel.position = Vector2(0, 720)
 	panel.size = Vector2(1280, 360)
 	var sb = UiArt.frame(Color("#0e1222"), Color("#4ff3ff"), Color("#2a3556"), 3)
@@ -1980,8 +2038,9 @@ func _cine_start() -> void:
 		for y in [0, 650]:
 			var bar = ColorRect.new()
 			bar.color = Color("#030308")
-			bar.position = Vector2(0, y)
-			bar.size = Vector2(1280, 70)
+			# extra wide so the letterbox bars also cover the sides on wide screens
+			bar.position = Vector2(-1400, y)
+			bar.size = Vector2(4080, 70)
 			bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			cine_ui.add_child(bar)
 		cine_cap = label("", 13, Color("#ffd27a"))
@@ -2008,7 +2067,7 @@ func _cine_shot() -> void:
 		cine_art.texture = sh.img
 	else:
 		pl.pos = Vector2(sh.a, 112)
-		street.cam_f = clampf(sh.a - 128, street.PX0, street.SW - 256)
+		street.cam_f = clampf(sh.a - Pix.VW / 2.0, street.PX0, street.SW - Pix.VW)
 
 
 func _cine_tick(dt: float) -> void:
@@ -2036,7 +2095,7 @@ func _cine_end() -> void:
 		return
 	pl.pos = cine.pos
 	pl.walk_on = cine.walk
-	street.cam_f = clampf(pl.pos.x - 128, street.PX0, street.SW - 256)
+	street.cam_f = clampf(pl.pos.x - Pix.VW / 2.0, street.PX0, street.SW - Pix.VW)
 	cine = null
 	cine_ui.visible = false
 	toasts.visible = true

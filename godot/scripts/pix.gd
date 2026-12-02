@@ -14,6 +14,10 @@ var tp = 0.0  # animation clock
 
 
 static var _art := {}
+## Width of the visible world in pixels (256 on a 1280-wide screen, more on wide screens),
+## and how far the fixed 256-wide rooms are shifted right to sit in the middle.
+static var VW := 256.0
+static var ROOM_OX := 0.0
 
 
 ## Optional artist art: returns the texture if the file exists, else null (cached).
@@ -318,7 +322,7 @@ func vgrad(x: float, y: float, w: float, h: float, c0: Color, c1: Color) -> void
 
 
 ## Dark corners and faint scanlines over the whole 256x144 screen.
-func screen_fx(dark := 0.35) -> void:
+func screen_fx(dark := 0.35, w := 256.0) -> void:
 	if _vig == null:
 		var g = Gradient.new()
 		g.set_color(0, Color(0, 0, 0.04, 0))
@@ -331,10 +335,10 @@ func screen_fx(dark := 0.35) -> void:
 		_vig.fill_to = Vector2(1.05, 1.05)
 		_vig.width = 128
 		_vig.height = 72
-	draw_texture_rect(_vig, Rect2(0, 0, 256, 144), false, Color(1, 1, 1, dark))
+	draw_texture_rect(_vig, Rect2(0, 0, w, 144), false, Color(1, 1, 1, dark))
 	if Settings.d.scanlines:
 		for yy in 144:
-			draw_rect(Rect2(0, yy + T * 2, 256, T), Color(0, 0, 0, 0.1))
+			draw_rect(Rect2(0, yy + T * 2, w, T), Color(0, 0, 0, 0.1))
 
 
 ## An album cover with one of 12 designs (and sometimes vinyl peeking out).

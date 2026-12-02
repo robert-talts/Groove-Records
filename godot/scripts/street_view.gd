@@ -74,7 +74,7 @@ func sim(dt: float) -> void:
 		crash_t -= dt
 		if crash_t <= 0:
 			crash_t = 4 + randf() * 12
-			var vis = bikes.filter(func(b): return not b.crash and absf(b.x - (cam_x + 128)) < 115)
+			var vis = bikes.filter(func(b): return not b.crash and absf(b.x - (cam_x + VW / 2.0)) < VW / 2.0 - 13.0)
 			if vis.size() > 0:
 				var b = vis.pick_random()
 				b.crash = true; b.rx = b.x; b.ry = 127.0; b.vx = b.d * 22; b.vy = -34.0
@@ -237,21 +237,21 @@ func _draw() -> void:
 	var night = f > 0.72
 	var dusk = f > 0.6
 	var focus = pl.pos.x - (21 if pl.drive else 0)
-	var target = clampf(focus - 128, PX0, SW - 256)
+	var target = clampf(focus - VW / 2.0, PX0, SW - VW)
 	cam_f = target if absf(cam_f - target) > 160 else lerpf(cam_f, target, 0.12)
 	cam_x = roundf(cam_f * 3.0) / 3.0
 	var sky = C("#78c8ff").lerp(C("#ff6eaa"), clampf((f - 0.55) * 4.0, 0, 1)).lerp(C("#14103c"), clampf((f - 0.8) * 5.0, 0, 1))
-	R(0, 0, 256, 100, sky)
+	R(0, 0, VW, 100, sky)
 	if night:
-		for i in 14:
-			R((i * 37) % 256, (i * 11) % 22 + 2, 1, 1, Color.WHITE)
+		for i in int(14 * VW / 256.0):
+			R((i * 37) % int(VW), (i * 11) % 22 + 2, 1, 1, Color.WHITE)
 	_skyline(f, night)
 	_birds(night)
 	draw_set_transform(Vector2(-cam_x, 0))
 	set_meta("tx", Vector2(-cam_x, 0))
 	_park(night)
 	for h in houses:
-		if h.x + h.w < cam_x - 20 or h.x > cam_x + 280:
+		if h.x + h.w < cam_x - 20 or h.x > cam_x + VW + 24:
 			continue
 		_house(h, night, dusk)
 	signs = []
@@ -280,7 +280,7 @@ func _draw() -> void:
 		for q in [[392, "#ff4f6a"], [404, "#ffe24f"], [416, "#c6ff4f"]]:
 			R(q[0] + o, 127, 3, 3, C("#3a8a4a")); R(q[0] + o, 126, 2, 1, C(q[1]))
 	for x in TREES:
-		if x > cam_x - 30 and x < cam_x + 290:
+		if x > cam_x - 30 and x < cam_x + VW + 34:
 			_tree(x, night)
 	for x in LAMPS:
 		if not obj("lamp", Rect2(x - 2, 76, 5, 48)):
@@ -343,22 +343,22 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO)
 	set_meta("tx", Vector2.ZERO)
 	if rainy() and _winter():
-		draw_rect(Rect2(0, 0, 256, 144), Color(0.75, 0.8, 0.95, 0.06))
-		for i in 40:
-			var sxx = roundf(fmod(i * 53 + sin(tp * 0.8 + i) * 6 + tp * 6, 256))
+		draw_rect(Rect2(0, 0, VW, 144), Color(0.75, 0.8, 0.95, 0.06))
+		for i in int(40 * VW / 256.0):
+			var sxx = roundf(fmod(i * 53 + sin(tp * 0.8 + i) * 6 + tp * 6, VW))
 			R(sxx, roundf(fmod(i * 97 + tp * (14 + i % 5 * 3), 150) - 4), 1, 1, Color(1, 1, 1, 0.6))
 	elif rainy():
-		draw_rect(Rect2(0, 0, 256, 144), Color(0.1, 0.14, 0.24, 0.18))
-		for i in 60:
-			Rf(fmod(i * 53 + tp * 20, 256), fmod(i * 97 + tp * 120, 150) - 6, T, 3, Color(0.7, 0.82, 1, 0.45))
+		draw_rect(Rect2(0, 0, VW, 144), Color(0.1, 0.14, 0.24, 0.18))
+		for i in int(60 * VW / 256.0):
+			Rf(fmod(i * 53 + tp * 20, VW), fmod(i * 97 + tp * 120, 150) - 6, T, 3, Color(0.7, 0.82, 1, 0.45))
 		for i in 14:
 			var q = fmod(tp * 1.7 + i * 0.37, 1.0)
-			var sx = fmod(i * 41 + int(tp * 1.7 + i * 0.37) * 23, 256)
+			var sx = fmod(i * 41 + int(tp * 1.7 + i * 0.37) * 23, VW)
 			var sy = 103 + (i * 7) % 20 if i % 2 else 136 + (i * 5) % 7
 			draw_arc(Vector2(sx, sy), 0.5 + q * 2.5, PI, TAU, 8, Color(0.8, 0.9, 1, 0.5 * (1 - q)), T)
 	if f > 0.6:
-		draw_rect(Rect2(0, 0, 256, 144), Color(0.04, 0.02, 0.16, minf(1, (f - 0.6) / 0.3) * 0.3))
-	screen_fx(0.35)
+		draw_rect(Rect2(0, 0, VW, 144), Color(0.04, 0.02, 0.16, minf(1, (f - 0.6) / 0.3) * 0.3))
+	screen_fx(0.35, VW)
 
 
 ## spring, summer, autumn or winter from the month.
@@ -1049,10 +1049,10 @@ func lights() -> Array:
 	var night = clampf((f - 0.6) / 0.35, 0, 1)
 	var L = []
 	for x in LAMPS:
-		if absf(x - cam_x - 128) < 170:
+		if absf(x - cam_x - VW / 2.0) < VW / 2.0 + 42.0:
 			L.append([x, 84, 40, C("#ffe9a8"), 0.95 * night])
 	for sg in signs:
-		if absf(sg[0] - cam_x - 128) < 170:
+		if absf(sg[0] - cam_x - VW / 2.0) < VW / 2.0 + 42.0:
 			L.append([sg[0], sg[1], 26, sg[2], 0.35 + 0.45 * night])
 	L.append([299, 50, 46, C("#ff4fd8") if Game.up("neon") > 0 else C("#4ff3ff"), 0.45 + 0.4 * night])
 	L.append([284, 82, 34, C("#ff4fd8") if Game.party != null else C("#ffc878"), 0.3 + 0.5 * night])
