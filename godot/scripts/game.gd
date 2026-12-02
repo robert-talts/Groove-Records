@@ -301,7 +301,7 @@ func fit(c: Dictionary, y: float) -> float:
 
 
 func br_est(c: Dictionary, lv: int, y: float) -> float:
-	return lv * (650 * cpi(y) * (0.5 + s.rep / 100.0) * fit(c, y) * (1.2 if perk("franchise") else 1.0) * (1.25 if s.mgr.has(c.id) else 1.0) * (1.15 if rd("fos") else 1.0)) - lv * 260 * cpi(y)
+	return lv * (480 * cpi(y) * (0.5 + s.rep / 100.0) * fit(c, y) * (1.2 if perk("franchise") else 1.0) * (1.25 if s.mgr.has(c.id) else 1.0) * (1.15 if rd("fos") else 1.0)) - lv * 260 * cpi(y)
 
 
 func vend_price(i: int) -> float:
