@@ -176,7 +176,7 @@ func shopkeeper(x: float, y: float, row: int, moving: bool, walk: float) -> void
 const PET_COL := {
 	"dog": {"B": "#c8873e", "D": "#8a5524", "L": "#f2dcb0", "k": "#1a1210", "c": "#ff4fd8", "t": "#ff8a9a"},
 	"cat": {"B": "#e8913e", "D": "#a8561e", "S": "#b8682a", "W": "#f6ead6", "k": "#3a1a14", "g": "#5dff9a"},
-	# Doug Heffernan, the bouncer: a big guy in shades with his arms crossed
+	# Doug Hefferman, the bouncer: a big guy in shades with his arms crossed
 	"doug": {"H": "#7a4a26", "h": "#5a341a", "F": "#e8b88a", "f": "#c89468", "s": "#b08a68", "m": "#9a5a4a", "G": "#101018",
 		"g": "#8fd8ff", "E": "#c8d0dc", "T": "#1c1c26", "t": "#0e0e16", "W": "#e8e4dc", "P": "#2a2c3e", "p": "#1c1e2c", "B": "#16110c"},
 }

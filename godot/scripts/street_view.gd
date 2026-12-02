@@ -1409,10 +1409,10 @@ func _club_front(night: bool) -> void:
 	signs.append([x + w / 2, 60, C("#ff4fd8")]); signs.append([D, 74, C("#ff4fd8")])
 
 
-## Doug Heffernan on the door all day; at night a queue of clubbers, some smoking.
+## Doug Hefferman on the door all day; at night a queue of clubbers, some smoking.
 func _club_door_people(night: bool) -> void:
 	var D = CLUBDOOR
-	# Doug Heffernan: townsfolk-sized, brown hair, shades and earpiece, all in black (sheet index 8);
+	# Doug Hefferman: townsfolk-sized, brown hair, shades and earpiece, all in black (sheet index 8);
 	# now and then his shades catch the light
 	if people_tex() != null:
 		person({"kind": "human", "spr": 1, "pp": PP_BOUNCER, "face": 0}, D + 20, 105)

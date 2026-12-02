@@ -779,14 +779,14 @@ func _spot(id: String) -> void:
 	elif id == "club":
 		_go_club()
 	elif id == "bouncer":
-		var lines = [["Doug Heffernan", "Name's Doug. Doug Heffernan. Best job I ever had: I get to wear sunglasses at night."],
-			["Doug Heffernan", "No sneakers, no robots without ID, no... eh, who am I kidding. Go on in."],
-			["Doug Heffernan", "My wife thinks I'm at bowling. Don't tell her."],
-			["Doug Heffernan", "Hey, you seen my pal Richie around? Big guy, fireman. Said he'd swing by and get me in for free at my own door."],
-			["Doug Heffernan", "I was a bouncer back in the day, too. Then life happened. Now I'm back. Came full circle. Like a pretzel."],
-			["Doug Heffernan", "You know what this door needs? A little snack table. For me. For security reasons."]]
+		var lines = [["Doug Hefferman", "Name's Doug. Doug Hefferman. Best job I ever had: I get to wear sunglasses at night."],
+			["Doug Hefferman", "No sneakers, no robots without ID, no... eh, who am I kidding. Go on in."],
+			["Doug Hefferman", "My wife thinks I'm at bowling. Don't tell her."],
+			["Doug Hefferman", "Hey, you seen my pal Richie around? Big guy, fireman. Said he'd swing by and get me in for free at my own door."],
+			["Doug Hefferman", "I was a bouncer back in the day, too. Then life happened. Now I'm back. Came full circle. Like a pretzel."],
+			["Doug Hefferman", "You know what this door needs? A little snack table. For me. For security reasons."]]
 		if Game.s.club.owned:
-			lines.append(["Doug Heffernan", "Evening, boss. Line's round the block. You want me to let your friends skip it?"])
+			lines.append(["Doug Hefferman", "Evening, boss. Line's round the block. You want me to let your friends skip it?"])
 		talk([lines.pick_random()])
 	elif id == "races":
 		act.open_races()

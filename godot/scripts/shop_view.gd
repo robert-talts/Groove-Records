@@ -6,7 +6,13 @@ const DOOR := Vector2(238, 93)
 const FLOOR := Rect2(72, 133, 60, 10)  # the light-up dance floor
 # the gravity lounge: two staggered rows in the open floor at the bottom right, clear of the crates,
 # the dance floor and the walk to the door
-const LOUNGE := [Vector2(198, 116), Vector2(216, 118), Vector2(234, 116), Vector2(206, 133), Vector2(226, 134)]
+const LOUNGE := [Vector2(198, 112), Vector2(216, 114), Vector2(234, 112), Vector2(206, 133), Vector2(226, 134)]
+# walkways round the lounge, so nobody cuts through a chair: an aisle down its left side, a lane
+# above it (to the door), one between the two rows and one along the front of the bottom row
+const AISLE_X := 188.0
+const LANE_TOP := 102.0
+const LANE_MID := 124.5
+const LANE_FRONT := 142.0
 
 var pl: Dictionary  # shared player state (set by Main)
 var force_ask := false
@@ -229,7 +235,48 @@ func pay(c: Dictionary) -> void:
 
 
 func leave(c: Dictionary, bub := "") -> void:
-	c.st = "out"; c.tx = DOOR.x; c.ty = DOOR.y; c.bub = bub; c.bt = 1.8; c.seat = -1
+	c.st = "out"; c.tx = DOOR.x; c.ty = DOOR.y; c.bub = bub; c.bt = 1.8; c.seat = -1; c.wps = []
+
+
+## Send a shopper to chair i along the walkways: over to the aisle, along the lane in front of
+## that row, then a step back into the seat.
+func seat_route(c: Dictionary, i: int) -> void:
+	var b: Vector2 = LOUNGE[i]
+	var lane = LANE_MID if i < 3 else LANE_FRONT
+	var wps = []
+	if c.x > AISLE_X:
+		wps.append(Vector2(c.x, minf(c.y, LANE_TOP)))
+		wps.append(Vector2(AISLE_X, LANE_TOP))
+	wps.append(Vector2(AISLE_X, lane))
+	wps.append(Vector2(b.x + 6, lane))
+	wps.append(Vector2(b.x + 6, b.y + 5))
+	c.seat = i
+	c.st = "to_seat"
+	_next_wp(c, wps)
+
+
+## Get up: step out in front of the chair, along the lane to the aisle, up to the top lane, out.
+func leave_seat(c: Dictionary) -> void:
+	var i = int(c.seat)
+	var b: Vector2 = LOUNGE[i]
+	var lane = LANE_MID if i < 3 else LANE_FRONT
+	leave(c)
+	_next_wp(c, [Vector2(b.x + 6, lane), Vector2(AISLE_X, lane), Vector2(AISLE_X, LANE_TOP), DOOR])
+
+
+func _next_wp(c: Dictionary, wps: Array) -> void:
+	var p: Vector2 = wps.pop_front()
+	c.tx = p.x; c.ty = p.y
+	c.wps = wps
+
+
+## Reached the current target: move on to the next waypoint if there is one. True when done.
+func _arrived(c: Dictionary) -> bool:
+	var wps: Array = c.get("wps", [])
+	if wps.is_empty():
+		return true
+	_next_wp(c, wps)
+	return false
 
 
 func free_chair() -> int:
@@ -370,7 +417,7 @@ func sim(dt: float) -> void:
 						elif dancers() < (3 if Game.staff("dj") > 0 else 2) and randf() < 0.75:
 							_to_floor(c)
 						elif ch >= 0 and randf() < 0.6:
-							c.seat = ch; c.st = "to_seat"; c.tx = LOUNGE[ch].x + 6; c.ty = LOUNGE[ch].y + 5
+							seat_route(c, ch)
 						else:
 							leave(c)
 			"pull":
@@ -381,7 +428,7 @@ func sim(dt: float) -> void:
 				if c.t <= 0:
 					leave(c)
 			"to_seat":
-				if at:
+				if at and _arrived(c):
 					c.st = "seat"; c.t = 7.0 + randf() * 8.0
 			"to_dance":
 				if at:
@@ -391,7 +438,7 @@ func sim(dt: float) -> void:
 					leave(c, "h")
 			"seat":
 				if c.t <= 0:
-					leave(c)
+					leave_seat(c)
 			"q":
 				c.wait += dt
 				if queue[0] != c and c.wait > 30.0 * (1.5 if Game.perk("patient") else 1.0):
@@ -403,7 +450,7 @@ func sim(dt: float) -> void:
 					Game.s.rep -= 0.4; Game.s.mon.angry += 1; c.carry = 0
 					leave(c, "x")
 			"out":
-				if at:
+				if at and _arrived(c):
 					c.dead = true
 	if not queue.is_empty():
 		var h: Dictionary = queue[0]
@@ -417,7 +464,7 @@ func sim(dt: float) -> void:
 				if dancers() < 2 and randf() < 0.45:
 					_to_floor(h); h.bub = "h"; h.bt = 1.5
 				elif ch >= 0 and randf() < 0.4:
-					h.seat = ch; h.st = "to_seat"; h.tx = LOUNGE[ch].x + 6; h.ty = LOUNGE[ch].y + 5; h.bub = "h"; h.bt = 1.5
+					seat_route(h, ch); h.bub = "h"; h.bt = 1.5
 				else:
 					leave(h, "h")
 				serve_t = 0.0
@@ -447,7 +494,7 @@ func _process(dt: float) -> void:
 	floats = floats.filter(func(f): return f.life > 0)
 	for c in cust:
 		if c.st == "seat" and int(c.x * 7 + c.y * 3) % 10 < 7 and randf() < dt * 2.2:
-			puffs.append({"x": LOUNGE[c.seat].x + 9, "y": LOUNGE[c.seat].y - 9 + sit_drop() * 0.5, "vx": randf_range(-2, 2), "life": 3.0, "r": 0.8})
+			puffs.append({"x": LOUNGE[c.seat].x + 9, "y": LOUNGE[c.seat].y - 5, "vx": randf_range(-2, 2), "life": 3.0, "r": 0.8})
 	for q in puffs:
 		q.life -= dt; q.y -= 5 * dt; q.x += q.vx * dt; q.r += dt * 1.7
 	puffs = puffs.filter(func(q): return q.life > 0)
@@ -787,13 +834,26 @@ func _cust(c: Dictionary) -> void:
 		var h = roundf(sin(tp * 2.0 + c.seat) * 0.6)
 		# sunk into the seat: drawn lower, so the chair's deep front hides the legs and hips and
 		# only the head and shoulders show above it
+		var smoker = int(c.x * 7 + c.y * 3) % 10 < 7
+		var drag = smoker and fmod(tp * 0.5 + c.seat * 0.37, 3.0) < 0.6
+		# townsfolk have real seated frames (tools/make_sit.py): leaning back, or taking a drag
+		var st = load_art("res://art/characters/people_sit.png")
+		var pp = int(c.get("pp", 0))
+		if c.kind == "human" and st != null and (pp + 1) * 32 <= st.get_width():
+			var fh2 = st.get_height()
+			var top = roundf(b.y + 3 + h) - (fh2 - 1)
+			draw_texture_rect_region(st, Rect2(roundf(b.x + 6) - 8, top, 16, fh2), Rect2(pp * 32 + (16 if drag else 0), 0, 16, fh2))
+			if smoker and not drag:
+				# the cigarette rests in the hand on the armrest, smouldering
+				R(b.x + 11, b.y + 1 + h, 2, 1, C("#f4f1e8"))
+				R(b.x + 13, b.y + 1 + h, 1, 1, C("#ff8a3d") if int(tp * 3 + c.seat) % 2 else C("#ffd27a"))
+			return
 		_clip_person(c, b.x + 6, b.y + 5 + sit_drop() + h, b.y + 2 + h)
-		if int(c.x * 7 + c.y * 3) % 10 < 7:
+		if smoker:
 			# a cigarette in hand, raised to the lips now and then, its tip glowing
 			var t = people_tex()
 			var fh = t.get_height() / 4.0 if t != null else 16.0
 			var feet = b.y + 5 + sit_drop() + h
-			var drag = fmod(tp * 0.5 + c.seat * 0.37, 3.0) < 0.6
 			var cy = feet - fh * (0.62 if drag else 0.45)
 			var cx = b.x + 6 + (2 if drag else 4)
 			R(cx, cy, 2, 1, C("#f4f1e8"))
