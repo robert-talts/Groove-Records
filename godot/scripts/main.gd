@@ -1141,15 +1141,15 @@ func _build_ui() -> void:
 	hud.add_child(smoke_btn)
 	music_btn = btn("Music: off", func(): Music.set_on(not Music.on))
 	hud.add_child(music_btn)
-	fx_btn = btn("Settings", _settings)
-	hud.add_child(fx_btn)
-	hud.add_child(btn("Save", func(): Game.save_game(); Game.say("Game saved.", false)))
-	hud.add_child(btn("Menu", _title))
 	radio_row = HBoxContainer.new()
 	radio_row.add_theme_constant_override("separation", 10)
 	radio_row.add_child(btn("< Station", func(): _tune(-1)))
 	radio_lbl = label("", 16, Color("#ff4fd8"))
 	radio_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# long song names get trimmed instead of pushing the panel off the right edge
+	radio_lbl.clip_text = true
+	radio_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	radio_lbl.custom_minimum_size = Vector2(100, 0)
 	radio_row.add_child(radio_lbl)
 	radio_row.add_child(btn("Station >", func(): _tune(1)))
 	hp_btn = btn("Headphones", _cycle_hp)
@@ -1164,6 +1164,14 @@ func _build_ui() -> void:
 		tabs.add_child(tb)
 		if t == "club":
 			club_tab = tb
+	# Settings, Save and Menu sit at the end of the tab row, where there's room for them
+	var tab_gap = Control.new()
+	tab_gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tabs.add_child(tab_gap)
+	fx_btn = btn("Settings", _settings)
+	tabs.add_child(fx_btn)
+	tabs.add_child(btn("Save", func(): Game.save_game(); Game.say("Game saved.", false)))
+	tabs.add_child(btn("Menu", _title))
 	var scroll = ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(1180, 180)
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
