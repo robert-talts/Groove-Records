@@ -504,10 +504,12 @@ var ch = null
 
 func open_chess(i: int) -> void:
 	if i == 0:
-		G.say("\"QUIET PLEASE. MOVE 4,812 IS CRITICAL.\"", false)
+		m.talk([["Chess bot", ["QUIET PLEASE. MOVE 4,812 IS CRITICAL.", "DO NOT TOUCH THE BOARD. I AM WINNING. PROBABLY.", "I HAVE BEEN THINKING ABOUT THIS MOVE SINCE 2061."].pick_random()]])
 		return
 	if ch == null or ch.i != i:
-		ch = {"i": i, "bot": BOTS[i], "st": "stake", "b": [], "sel": -1, "ply": 0, "last": [], "msg": "%s whirs and gestures at the empty stool. \"CARE FOR A GAME, HUMAN?\"" % BOTS[i].n}
+		ch = {"i": i, "bot": BOTS[i], "st": "stake", "b": [], "sel": -1, "ply": 0, "last": [], "msg": "%s gestures at the empty stool." % BOTS[i].n}
+		m.talk([[BOTS[i].n, ["CARE FOR A GAME, HUMAN?", "SIT. LOSE GRACEFULLY. IT IS GOOD FOR YOU.", "MY LAST OPPONENT WAS A TOASTER. YOU WILL DO."].pick_random()]], open_chess.bind(i))
+		return
 	# mid-game, update the board in place instead of rebuilding (and re-animating) the whole popup
 	if ch.st == "play" and ch.get("ui_st", "") == "play" and m.overlay != null and is_instance_valid(ch.get("bd")) and ch.bd.is_inside_tree():
 		_chess_fill(ch.bd)
@@ -654,6 +656,11 @@ func chess_sq(q: int) -> void:
 
 # ---------- coffeeshop, vending, smoking ----------
 func open_coffee() -> void:
+	var dk = "cofhi%d_%d" % [G.s.m, G.day_i()]
+	if not G.s.done.has(dk):
+		G.s.done[dk] = 1
+		m.talk([["Barista", ["Welcome to the Green Canal. The usual? Or something... greener?", "Hey, record person! Your playlist made it in here, you know. People ask about it.", "Rainy day, slow Lunar Dub, strong coffee. Sit, stay a while."].pick_random()]], open_coffee)
+		return
 	var c = 8 * K()
 	m.popup("The Green Canal", func(v):
 		v.add_child(m.label("A cosy coffeeshop: lava lamps, slow Lunar Dub, and a menu longer than your record catalogue. You have %d joint(s)." % int(G.s.joints), 17))
@@ -792,9 +799,13 @@ func open_rom(id: String) -> void:
 	var k = K()
 	var has_gift = G.s.slots.has(c.likes) and int(G.s.stock.get(c.likes, 0)) > 0
 	var line = c.lines[sg].pick_random()
+	if not r.get("_said", false):
+		r["_said"] = true
+		m.talk([[c.name, line]], open_rom.bind(id))
+		return
+	r.erase("_said")
 	m.popup(c.name, func(v):
 		v.add_child(m.label("%s · %s · %s" % [c.role, G.dialogue.stages[sg], hearts(r.a)], 14, Color("#ff4fd8")))
-		v.add_child(m.label(line, 17))
 		var col = VBoxContainer.new()
 		col.add_child(m.btn("Chat" + (" (you talked this month)" if r.chat == G.s.m else ""), rom_chat.bind(id), r.chat == G.s.m))
 		col.add_child(m.btn("Give a record: %s%s" % [G.genre(c.likes).n, "" if has_gift else " (stock it first)"], rom_gift.bind(id, "rec"), r.gift == G.s.m or not has_gift))

@@ -90,6 +90,8 @@ func _draw() -> void:
 		R(118, 90, 16, 6, C("#1a1a24")); R(119, 91, 14, 1, C("#2a2a38")); R(131, 93, 1, 1, C("#5dff9a") if int(tp * 2) % 2 else C("#1a5a3a"))
 		R(120, 102, 6, 3, C("#2a2a38")); R(121, 103, 1, 1, C("#ff4fd8")); R(124, 103, 1, 1, C("#4ff3ff"))
 		draw_line(Vector2(123, 102), Vector2(124, 96), C("#141418"), T)
+	if Game.up("hb_lava") > 0:
+		_lava_lamp(199, 88)
 	if Game.up("hb_synth") > 0:
 		R(206, 96, 22, 4, C("#1a1626")); R(207, 96, 20, 2, C("#ecebf2"))
 		for k in 6:
@@ -135,15 +137,43 @@ func _tv(x: float, y: float) -> void:
 		Rf(x, y + k, 32, T, Color(0, 0, 0, 0.15))
 
 
+## The couch faces the TV, so from here you see its back; sitting on it, you face the screen too.
 func _couch(sitting: bool) -> void:
 	var cc = C("#3a5a8a")
 	var dk = C("#2a4268")
-	R(96, 112, 50, 9, dk); R(97, 113, 48, 7, cc)
+	var hi = C("#5a7aaa")
 	if sitting:
-		shopkeeper(121, 123, 0, false, 0)
-	R(94, 119, 54, 8, cc); R(94, 119, 54, 1, C("#5a7aaa")); R(94, 127, 54, 2, dk)
-	R(92, 115, 5, 14, dk); R(145, 115, 5, 14, dk); R(92, 115, 5, 1, C("#5a7aaa")); R(145, 115, 5, 1, C("#5a7aaa"))
-	R(100, 117, 9, 3, C("#ff4fd8")); R(134, 117, 9, 3, C("#c6ff4f"))
+		# drawn before the backrest so only your head and shoulders show over it
+		shopkeeper(121, 125, 1, false, 0)
+	R(93, 115, 56, 2, hi)
+	R(94, 117, 54, 10, cc)
+	R(112, 118, 1, 9, dk); R(130, 118, 1, 9, dk)
+	R(94, 125, 54, 2, dk)
+	R(90, 117, 5, 11, dk); R(147, 117, 5, 11, dk); R(90, 117, 5, 1, hi); R(147, 117, 5, 1, hi)
+	R(95, 127, 2, 2, C("#1a1210")); R(145, 127, 2, 2, C("#1a1210"))
+
+
+## A pixel lava lamp on the galley counter: blobs rise, stretch, split and merge in glowing goo.
+func _lava_lamp(x: float, base_y: float) -> void:
+	var glass_top = base_y - 17
+	# the base and the cap
+	R(x - 3, base_y - 3, 7, 3, C("#9aa6b8")); R(x - 4, base_y - 1, 9, 1, C("#6a7488"))
+	R(x - 1, glass_top - 2, 3, 2, C("#9aa6b8"))
+	# the glass: a tapered column of warm liquid
+	for k in 14:
+		var y = glass_top + k
+		var hw = 1.0 + k / 13.0 * 2.0
+		R(x - hw, y, hw * 2 + 1, 1, Color("#7a1a6a").lerp(Color("#c8306a"), k / 13.0))
+	# the blobs
+	for i in 3:
+		var phase = tp * (0.35 + i * 0.12) + i * 2.1
+		var by = base_y - 5 - (sin(phase) * 0.5 + 0.5) * 10.0
+		var r = 1.2 + 0.6 * sin(phase * 1.7 + i)
+		var bx = x + 0.5 + sin(phase * 0.8 + i) * 0.8
+		draw_circle(Vector2(bx, by), r, C("#ffb24f"))
+		draw_circle(Vector2(bx, by - r * 0.6), r * 0.7, C("#ffd27a"))
+	Rf(x - 1, glass_top + 1, T, 12, Color(1, 1, 1, 0.35))
+	glow(x + 0.5, base_y - 9, 14, C("#ff6eaa"), 0.35)
 
 
 func lights() -> Array:
@@ -152,6 +182,8 @@ func lights() -> Array:
 		L.append([wx + 22, 30, 26, C("#8cd2ff"), 0.35])
 	if Game.up("hb_tv") > 0:
 		L.append([126, 60, 30, C("#ff4fd8") if channel == 0 else C("#4ff3ff"), 0.5])
+	if Game.up("hb_lava") > 0:
+		L.append([199, 78, 26, C("#ff6eaa"), 0.6])
 	if music:
 		L.append([91, 92, 18, C("#4ff3ff"), 0.6])
 	return L

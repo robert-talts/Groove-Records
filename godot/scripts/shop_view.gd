@@ -239,7 +239,50 @@ func step(c: Dictionary, dt: float) -> bool:
 	return false
 
 
+# ---------- special visitors: one-off guests who walk up to the counter and talk ----------
+## [id, earliest month, look, name, lines]. Main applies what each visit does when it ends.
+const VIPS := [
+	["mayor", 0, {"kind": "human", "pp": 3}, "Mayor van Dijk", ["Ah, the new owner! Mayor van Dijk. I knew your mother, you know. Half the canal did.", "Amsterdam needs places like this, where people still touch music. Welcome, and good luck. You'll need a little of it."]],
+	["henk", 3, {"kind": "human", "pp": 6}, "Henk", ["So you're the kid. Your mother and I used to argue about B-sides in this very spot. I always lost.", "I found a box of her old records in my attic. They belong here. Take them."]],
+	["mira", 2, {"kind": "human", "pp": 5}, "Mira", ["Hi! I make the coffee at the Green Canal, two bridges down. Everyone keeps saying I have to see this place.", "Okay, wow. It smells like old paper and synthwave in here. I love it."]],
+	["critic", 4, {"kind": "robot", "shell": "#c8d0dc", "glow": "#ff3a5a"}, "CRITIC-9000", ["GREETINGS. I AM CRITIC-9000. I REVIEW RECORD SHOPS FOR THE CANAL GAZETTE.", "SCANNING AMBIENCE. SCANNING CRATES. SCANNING YOUR FACE. ONE MOMENT."]],
+	["inspector", 6, {"kind": "human", "pp": 3}, "City inspector", ["City inspection. Fire code, crowd limits, the usual. Don't mind me.", "Hmm. Let's see what we've got here."]],
+	["kosmo", 8, {"kind": "human", "pp": 7}, "DJ Kosmo", ["Yo! DJ Kosmo. I play the Lunar Dome every weekend. I'm digging for something nobody else has.", "This place is the real deal. I'm telling everyone."]],
+]
+
+
+func vip_def(id: String) -> Array:
+	for v in VIPS:
+		if v[0] == id:
+			return v
+	return []
+
+
+## Now and then, while you're in the shop, a special visitor walks in (each one only once).
+func _maybe_vip(dt: float) -> void:
+	if Game.party != null or cust.any(func(c): return c.has("vip") and c.st != "out") or not Game.s.flags.has("tut_done"):
+		return
+	var dk = "vipday%d_%d" % [Game.s.m, Game.day_i()]
+	if Game.s.done.has(dk) or randf() > dt / 75.0:
+		return
+	for v in VIPS:
+		if Game.s.flags.has("vip_" + v[0]) or int(Game.s.m) < v[1]:
+			continue
+		Game.s.flags["vip_" + v[0]] = 1
+		Game.s.done[dk] = 1
+		var c = {"vip": v[0], "g": Game.GENRES[0], "spr": 1, "x": DOOR.x, "y": DOOR.y, "tx": 84.0, "ty": 104.0, "st": "vip_in", "t": 0.0,
+			"walk": 0.0, "moving": false, "face": 0, "wait": 0.0, "carry": 0, "bub": "", "bt": 0.0, "seat": -1, "ask": false, "asked": true}
+		c.merge(v[2], true)
+		if not c.has("shell"):
+			c.shell = "#c8d0dc"; c.glow = "#4ff3ff"
+		cust.append(c)
+		Sfx.play("chime", -6)
+		return
+
+
 func sim(dt: float) -> void:
+	if pl.get("scene", "") == "in":
+		_maybe_vip(dt)
 	var df = 1.0 - 0.6 * cos(TAU * Game.dayf())
 	# a normal day brings a steady trickle; a party or release night packs the place out
 	var rate = 3.2 if Game.party != null else 0.5
@@ -260,6 +303,18 @@ func sim(dt: float) -> void:
 			"in":
 				if at:
 					c.st = "dig"; c.t = (0.8 if c.get("quick", false) else 3.0 + randf() * 2.0); c.face = dig_face()
+			"vip_in":
+				if at:
+					c.st = "vip_wait"; c.face = 2
+			"vip_wait":
+				# up at the counter: start talking as soon as nothing else is on screen
+				c.face = 2
+				var mn = get_tree().current_scene
+				if mn != null and mn.convo == null and mn.overlay == null and mn.story == null:
+					c.st = "vip_talking"
+					mn.vip_talk(c)
+			"vip_talking":
+				c.face = 2
 			"ask":
 				# waiting for an answer; after a while they give up (a clerk bot may step in)
 				c.face = 0
@@ -747,6 +802,9 @@ func _clip_person(c: Dictionary, x: float, yy: float, cut: float) -> void:
 
 
 func _bubble(c: Dictionary) -> void:
+	if c.has("vip") and c.st != "out":
+		var bob = roundf(sin(tp * 4.0) * 0.8)
+		text(roundf(c.x), roundf(c.y) - 20 + bob, "*", 7, C("#ffd24f"))
 	if c.bt <= 0 or c.bub == "":
 		return
 	var x = roundf(c.x) - 4

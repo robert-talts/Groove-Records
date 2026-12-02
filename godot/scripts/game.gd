@@ -20,6 +20,8 @@ const NIGHT := BILL / DAYS
 ## Price of things you buy (upgrades, branches, the club, vending machines), so progress
 ## is spread across the twenty years now that months are longer.
 const PRICE := 3.0
+## A branch manager's monthly wage (before the BILL scaling), 20% lower than it was.
+const MGR_WAGE := 240
 const END_M := 240
 const SAVE_PATH := "user://groove_save.json"
 
@@ -65,16 +67,17 @@ const UPGRADES := [
 	{"id": "hboat", "n": "Houseboat", "d": "Moored outside. Go aboard and live in it, or steer it along the canal.", "c": 9000, "v": 3},
 	{"id": "hb_tv", "n": "Houseboat: big screen", "d": "A wall screen in the cabin, looping music videos and the canal cam.", "c": 900, "v": 0, "need": "hboat"},
 	{"id": "hb_couch", "n": "Houseboat: couch", "d": "A comfy couch to sink into in front of the screen.", "c": 500, "v": 0, "need": "hboat"},
-	{"id": "hb_console", "n": "Houseboat: game console", "d": "Plug in and play Neon Snake on the big screen.", "c": 700, "v": 0, "need": "hb_tv"},
+	{"id": "hb_console", "n": "Houseboat: game console", "d": "Four games on the big screen: Neon Snake, Space Debris, Groove Maze and Neon Raid.", "c": 700, "v": 0, "need": "hb_tv"},
 	{"id": "hb_synth", "n": "Houseboat: synth", "d": "A keyboard with drum kits. Play your own tunes in the cabin.", "c": 1200, "v": 0, "need": "hboat"},
 	{"id": "hb_guitar", "n": "Houseboat: guitar", "d": "An acoustic guitar on a stand. Strum chords with the mouse or keyboard.", "c": 600, "v": 0, "need": "hboat"},
+	{"id": "hb_lava", "n": "Houseboat: lava lamp", "d": "A tall neon lava lamp. The blobs rise, split and merge, and the cabin glows.", "c": 350, "v": 0, "need": "hboat"},
 ]
 
 const STAFF := [
-	{"id": "clerk", "n": "Clerk bot", "d": "Covers the register and speeds up checkout.", "w": 220, "max": 3},
-	{"id": "buyer", "n": "Buyer AI", "d": "Auto-orders a crate whenever a bin drops below 20.", "w": 260, "max": 1},
-	{"id": "guard", "n": "Security mech", "d": "Handles trouble at the counter.", "w": 200, "max": 1},
-	{"id": "dj", "n": "DJ Fox", "d": "Fox-head DJ behind his own decks. +8 vibe, and shoppers dance.", "w": 180, "max": 1},
+	{"id": "clerk", "n": "Clerk bot", "d": "Covers the register and speeds up checkout.", "w": 176, "max": 3},
+	{"id": "buyer", "n": "Buyer AI", "d": "Auto-orders a crate whenever a bin drops below 20.", "w": 208, "max": 1},
+	{"id": "guard", "n": "Security mech", "d": "Handles trouble at the counter.", "w": 160, "max": 1},
+	{"id": "dj", "n": "DJ Fox", "d": "Fox-head DJ behind his own decks. +8 vibe, and shoppers dance.", "w": 144, "max": 1},
 ]
 
 const RESEARCH := [
@@ -361,9 +364,9 @@ const CLUB_PRICE := 50000.0
 const CLUB_RENT := 600.0
 const CLUB_CAP := 600
 const CLUB_STAFF := [
-	{"id": "bar", "n": "Bartender", "w": 180.0, "d": "Pours up to 150 beers a night. No bartenders, no beer sales."},
-	{"id": "bouncer", "n": "Bouncer", "w": 200.0, "d": "Each one keeps order for 150 guests. Without them, fights break out."},
-	{"id": "dj", "n": "Resident DJ", "w": 350.0, "d": "Draws a bigger crowd every night and lifts the club's rep."},
+	{"id": "bar", "n": "Bartender", "w": 144.0, "d": "Pours up to 150 beers a night. No bartenders, no beer sales."},
+	{"id": "bouncer", "n": "Bouncer", "w": 160.0, "d": "Each one keeps order for 150 guests. Without them, fights break out."},
+	{"id": "dj", "n": "Resident DJ", "w": 280.0, "d": "Draws a bigger crowd every night and lifts the club's rep."},
 ]
 const CLUB_ENTRY := [["Cheap", 8.0, 1.3], ["Fair", 15.0, 1.0], ["Pricey", 25.0, 0.7]]
 const BEER_CRATE := 48
@@ -720,7 +723,7 @@ func daily_bills() -> void:
 	var wages = 0.0
 	for st in STAFF:
 		wages += staff(st.id) * st.w
-	wages = (wages + s.mgr.size() * 300) * k * (0.8 if perk("union") else 1.0) * BILL * part
+	wages = (wages + s.mgr.size() * MGR_WAGE) * k * (0.8 if perk("union") else 1.0) * BILL * part
 	var vinc = vend_income() * randf_range(0.8, 1.2) * part
 	var br_net = 0.0
 	for c in CITIES:

@@ -1289,9 +1289,11 @@ func _club_front(night: bool) -> void:
 ## Doug Heffernan on the door all day; at night a queue of clubbers, some smoking.
 func _club_door_people(night: bool) -> void:
 	var D = CLUBDOOR
-	# Doug: big guy, black tee, shades, earpiece
-	if people_tex():
-		person({"kind": "human", "spr": 1, "pp": PP_BOUNCER}, D + 20, 105)
+	# Doug: big guy, black SECURITY tee, shades, earpiece, arms crossed; his shades catch the light
+	if true:
+		pet_sprite("doug", "idle", D + 20, 105, 1)
+		if fmod(tp + 1.0, 5.0) < 0.25:
+			R(D + 15, 85, 1, 1, Color(1, 1, 1, 0.95)); R(D + 22, 85, 1, 1, Color(1, 1, 1, 0.95))
 	else:
 		person({"kind": "cyborg", "shirt": "#141414", "skin": "#e0ac69", "hair": "#3a2a1e"}, D + 20, 105)
 		R(D + 17, 92, 6, 2, C("#0a0a12")); R(D + 16, 96, 8, 4, C("#141414"))

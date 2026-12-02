@@ -686,9 +686,14 @@ func _arrive_with(a: Dictionary) -> void:
 			Game.say("You make a cup of synth-caf in your tiny galley.", false)
 			give("mug")
 		"tv":
+			if Game.up("hb_couch") > 0:
+				pl.couch = true
 			hboat.channel = (hboat.channel + 1) % 3
 			Game.say(["Music videos.", "The canal cam: live from outside your window.", "Robo-race replays."][hboat.channel], false)
-		"console": toys.open_snake()
+		"console":
+			if Game.up("hb_couch") > 0:
+				pl.couch = true
+			toys.open_console()
 		"synth": toys.open_synth()
 		"guitar": toys.open_guitar()
 		"couch":
@@ -707,11 +712,12 @@ func _spot(id: String) -> void:
 	elif id == "club":
 		_go_club()
 	elif id == "bouncer":
-		var lines = [["Doug Heffernan", "Name's Doug. Doug Heffernan. I used to deliver packages. This pays better and I get to wear sunglasses at night."],
+		var lines = [["Doug Heffernan", "Name's Doug. Doug Heffernan. Best job I ever had: I get to wear sunglasses at night."],
 			["Doug Heffernan", "No sneakers, no robots without ID, no... eh, who am I kidding. Go on in."],
 			["Doug Heffernan", "My wife thinks I'm at bowling. Don't tell her."],
 			["Doug Heffernan", "Hey, you seen my pal Richie around? Big guy, fireman. Said he'd swing by and get me in for free at my own door."],
-			["Doug Heffernan", "Funny thing, I was a bouncer before I ever drove a delivery truck. Came full circle. Like a pretzel."]]
+			["Doug Heffernan", "I was a bouncer back in the day, too. Then life happened. Now I'm back. Came full circle. Like a pretzel."],
+			["Doug Heffernan", "You know what this door needs? A little snack table. For me. For security reasons."]]
 		if Game.s.club.owned:
 			lines.append(["Doug Heffernan", "Evening, boss. Line's round the block. You want me to let your friends skip it?"])
 		talk([lines.pick_random()])
@@ -726,8 +732,11 @@ func _spot(id: String) -> void:
 	elif id == "cart":
 		if Game.s.cash >= 3 * k:
 			Game.s.cash -= 3 * k
-			Game.say("Best. Stroopwafel. Ever." if Game.high > 0 else "A warm stroopwafel. Caramel everywhere. Worth it.", false)
 			give("waffle", 18.0)
+			talk([["Stroopwafel Saskia", ["Fresh off the iron, schatje. Mind the caramel.", "One stroopwafel, extra warm. Put it over your coffee, it melts just right.", "My grandmother sold these on this exact spot. The cart's just hovering a bit more now."].pick_random()],
+				["You", "Best. Stroopwafel. Ever." if Game.high > 0 else "Caramel everywhere. Worth it."]])
+		else:
+			talk([["Stroopwafel Saskia", "No euros, no waffles, schatje. Come back when the shop's had a good day."]])
 	elif id == "bench":
 		Game.say("You sit and watch the boats drift by.", false)
 	elif id == "board":
@@ -764,7 +773,7 @@ func _go_casino() -> void:
 	pl.scene = "casino"; pl.pos = Vector2(20, 118); pl.path = []
 	if not Game.s.flags.has("cas"):
 		Game.s.flags.cas = 1
-		Game.say("The bouncer looks you up and down. \"Boss says you're alright. Go on in.\"", false)
+		talk([["Casino bouncer", "*looks you up and down* Boss says you're alright. Go on in. And keep your hands where the cameras can see 'em."]])
 
 
 # ---------- the club ----------
@@ -837,8 +846,13 @@ func give(item: String, secs := 30.0) -> void:
 
 func _dealer_offer() -> void:
 	var c = roundf(20 * Game.K())
+	talk([["Guy in a hoodie", ["Psst. Hey. You going to the rave tonight?", "Psst. Over here. Don't look at the drone.", "Yo, record man. You look like you need the colours turned up."].pick_random()],
+		["Guy in a hoodie", "Space E. Fresh off the orbital shuttle. Makes the lasers sing, man. %s." % Game.money(c)]], _dealer_choice.bind(c))
+
+
+func _dealer_choice(c: float) -> void:
 	popup("A guy in a hoodie", func(v):
-		v.add_child(label("\"Psst. Space E. Fresh off the orbital shuttle. Makes the lasers sing, man. %s.\"" % Game.money(c), 18))
+		v.add_child(label("He holds out a tiny glowing capsule.", 18))
 		var h = HBoxContainer.new()
 		h.add_child(btn("Buy one and take it (%s)" % Game.money(c), func():
 			Game.s.cash -= c
@@ -1299,6 +1313,14 @@ func _globe_info() -> void:
 	t.add_theme_font_override("font", PIX_FONT)
 	globe_info.add_child(t)
 	globe_info.add_child(label(["No branch yet", "Shop", "Megastore", "Flagship"][lv], 17, Color("#5dff9a") if lv else Color("#93a8cc")))
+	# a little postcard of the branch: click it to see it big
+	var pc = CityView.new()
+	pc.city = city.id
+	pc.level = lv
+	pc.custom_minimum_size = Vector2(320, 180)
+	pc.tooltip_text = "Click to visit"
+	pc.clicked.connect(_city_postcard.bind(city.id))
+	globe_info.add_child(pc)
 	var genres = ", ".join(city.g.map(func(x): return Game.genre(x).n))
 	globe_info.add_child(label("Loves %s" % genres, 16))
 	globe_info.add_child(label("City fit %d%%" % int(Game.fit(city, y) * 100), 16))
@@ -1314,7 +1336,92 @@ func _globe_info() -> void:
 		if lv == 0 and Game.s.rep < need:
 			globe_info.add_child(label("Needs rep %d." % need, 14, Color("#ff8a6a")))
 	if lv > 0 and not Game.s.mgr.has(city.id):
-		globe_info.add_child(btn("Hire a manager (%s a month)" % Game.money(300 * k * Game.BILL), func(): Game.hire_mgr(city.id); _globe_info()))
+		globe_info.add_child(btn("Hire a manager (%s a month)" % Game.money(Game.MGR_WAGE * k * Game.BILL), func(): Game.hire_mgr(city.id); _globe_info()))
+
+
+## A special visitor at the counter: their lines in the dialogue box, then what the visit does.
+func vip_talk(c: Dictionary) -> void:
+	var v = shop.vip_def(c.vip)
+	var lines = []
+	for l in v[4]:
+		lines.append([v[3], l])
+	talk(lines, _vip_after.bind(c))
+
+
+func _vip_after(c: Dictionary) -> void:
+	var k = Game.K()
+	var done = func(): shop.leave(c, "h")
+	match c.vip:
+		"mayor":
+			Game.s.rep = minf(100.0, Game.s.rep + 2.0)
+			talk([["You", "Thank you, Mayor. I'll do her proud."], ["Mayor van Dijk", "See that you do. And pay your taxes on time!"]], done)
+		"henk":
+			var gid = Game.s.slots.filter(func(x): return x != null)
+			var g = gid[0] if gid.size() > 0 else "rock"
+			Game.s.stock[g] = int(Game.s.stock.get(g, 0)) + 40
+			Game.say("Henk's box: 40 of Mom's old %s records added to the crate." % Game.genre(g).n)
+			done.call()
+		"mira":
+			popup("Mira", func(pv):
+				pv.add_child(label("Mira smiles and flips through the Lunar Dub crate. \"I should get back before the coffee line riots.\"", 17))
+				pv.add_child(btn("Come by the Green Canal later? I'd love a coffee.", func():
+					close_popup()
+					Game.s.flags["met_mira"] = 1
+					var r = act.rom("mira")
+					r.a = float(r.a) + 15.0
+					talk([["Mira", "It's a date. Well. A coffee. We'll see!"]], done)))
+				pv.add_child(btn("Nice to meet you. Enjoy the records!", func():
+					close_popup()
+					Game.s.flags["met_mira"] = 1
+					talk([["Mira", "You too! See you around the canal."]], done))))
+		"critic":
+			var v = Game.vibe()
+			if v >= 30:
+				Game.s.rep = minf(100.0, Game.s.rep + 6.0)
+				talk([["CRITIC-9000", "REVIEW COMPLETE. FOUR AND A HALF STARS. THE AMBIENCE IS... DELIGHTFUL. I HAVE NEVER SAID THAT BEFORE."]], done)
+			else:
+				Game.s.rep = maxf(0.0, Game.s.rep - 5.0)
+				talk([["CRITIC-9000", "REVIEW COMPLETE. TWO STARS. CRATES ADEQUATE. VIBE: INSUFFICIENT. INVEST IN AMBIENCE."]], done)
+		"inspector":
+			var decor = 0
+			for u in ["posters", "lava", "fish", "neon", "booth", "stereo"]:
+				decor += Game.up(u)
+			if decor >= 4 and Game.vibe() < 40:
+				var fine = roundf(250 * k)
+				Game.s.cash -= fine
+				talk([["City inspector", "Too much clutter for the crowd you draw, and that gravity lounge is a fire hazard. That's a %s fine." % Game.money(fine)]], done)
+			else:
+				talk([["City inspector", "Clean exits, sensible wiring. You pass. Your mother ran a tidy shop too."]], done)
+		"kosmo":
+			Game.s.rep = minf(100.0, Game.s.rep + 4.0)
+			talk([["DJ Kosmo", "I'm shouting you out on my set tonight. Expect some new faces."]], done)
+		_:
+			done.call()
+
+
+const CityView := preload("res://scripts/city_view.gd")
+
+
+## A big postcard of a branch city: your storefront in its own skyline.
+func _city_postcard(id: String) -> void:
+	var city = null
+	for c in Game.CITIES:
+		if c.id == id:
+			city = c
+	if city == null:
+		return
+	var lv = int(Game.s.br.get(id, 0))
+	popup(city.n + ("" if lv == 0 else " · " + ["", "Shop", "Megastore", "Flagship"][lv]), func(v):
+		var pc = CityView.new()
+		pc.city = id
+		pc.level = lv
+		pc.custom_minimum_size = Vector2(1024, 576)
+		v.add_child(pc)
+		var genres = ", ".join(city.g.map(func(x): return Game.genre(x).n))
+		v.add_child(label(("Last month %s. " % Game.money(Game.s.br_last.get(id, 0)) if lv else "No branch here yet. ") + "Locals love %s." % genres, 16, Color("#93a8cc")))
+		v.add_child(btn("Back to the world map", func(): globe_sel = id; _world_map())))
+	if overlay:
+		overlay.custom_minimum_size = Vector2(1080, 0)
 
 
 ## Walk the dog: he follows you on a leash out on the canal street.
@@ -1426,7 +1533,7 @@ func _build_ui() -> void:
 	Music.track_changed.connect(_dj_chatter)
 	var tabs = HBoxContainer.new()
 	v.add_child(tabs)
-	for t in ["stock", "shop", "staff", "pets", "party", "chain", "goals", "research", "charts", "club"]:
+	for t in ["stock", "shop", "staff", "pets", "party", "chain", "goals", "research", "charts", "club", "houseboat"]:
 		var tb = btn(t.capitalize(), func(): tab = t; _rebuild())
 		tb.icon = UiArt.icon(t, Color("#4ff3ff"), 2)
 		tabs.add_child(tb)
@@ -1623,7 +1730,7 @@ func _rebuild() -> void:
 				content.add_child(dr)
 			_note("Vibe %d. More vibe brings more shoppers." % Game.vibe())
 			for u in Game.UPGRADES:
-				if u.has("need") and Game.up(u.need) == 0:
+				if (u.has("need") and Game.up(u.need) == 0) or String(u.id).begins_with("hb_"):
 					continue
 				var n = Game.up(u.id)
 				var mx = int(u.get("max", 1))
@@ -1673,11 +1780,23 @@ func _rebuild() -> void:
 				var cost = Game.branch_cost(c, lv)
 				var bs = []
 				if lv > 0 and not Game.s.mgr.has(c.id):
-					bs.append(btn("Manager %s/mo" % Game.money(300 * k * Game.BILL), Game.hire_mgr.bind(c.id)))
+					bs.append(btn("Manager %s/mo" % Game.money(Game.MGR_WAGE * k * Game.BILL), Game.hire_mgr.bind(c.id)))
 				if lv < 3:
 					bs.append(btn(("Expand " if lv else "Open ") + Game.money(cost), Game.open_branch.bind(c.id), Game.s.cash < cost or (lv == 0 and Game.s.rep < need)))
 				var genres = ", ".join(c.g.map(func(x): return Game.genre(x).n))
 				_row(Color("#2f8a5a") if lv else Color("#1e2742"), c.n + (" · " + ["", "Shop", "Megastore", "Flagship"][lv] if lv else ""), "Loves %s · city fit %d%% · %s" % [genres, int(Game.fit(c, y) * 100), ("last month " + Game.money(Game.s.br_last.get(c.id, 0))) if lv else ("est. %s/mo" % Game.money(Game.br_est(c, 1, y)))], bs)
+		"houseboat":
+			if Game.up("hboat") == 0:
+				_note("Buy the houseboat in the Shop tab first. Then kit out the cabin from here.")
+			else:
+				_note("Things for your houseboat cabin. Go aboard from the canal street and click them to use them.")
+				for u in Game.UPGRADES:
+					if not String(u.id).begins_with("hb_") or (u.has("need") and Game.up(u.need) == 0):
+						continue
+					var owned = Game.up(u.id) > 0
+					var c = Game.up_cost(u)
+					_row(Color("#2f8a5a") if owned else Color("#1e2742"), String(u.n).replace("Houseboat: ", "").capitalize(), u.d,
+						[label("Owned", 16, Color("#5dff9a"))] if owned else [btn("Buy " + Game.money(c), Game.buy_upgrade.bind(u.id), Game.s.cash < c)])
 		"goals":
 			content.add_child(label("%d goals" % (2070 + Game.s.m / 12), 16, Color("#c6ff4f")))
 			for g in Game.s.goals:

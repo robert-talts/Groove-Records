@@ -176,8 +176,11 @@ func shopkeeper(x: float, y: float, row: int, moving: bool, walk: float) -> void
 const PET_COL := {
 	"dog": {"B": "#c8873e", "D": "#8a5524", "L": "#f2dcb0", "k": "#1a1210", "c": "#ff4fd8", "t": "#ff8a9a"},
 	"cat": {"B": "#e8913e", "D": "#a8561e", "S": "#b8682a", "W": "#f6ead6", "k": "#3a1a14", "g": "#5dff9a"},
+	# Doug Heffernan, the bouncer: a big guy in shades with his arms crossed
+	"doug": {"H": "#4a2e1c", "h": "#2e1c10", "F": "#e8b88a", "f": "#c89468", "s": "#b08a68", "m": "#9a5a4a", "G": "#101018",
+		"g": "#8fd8ff", "E": "#c8d0dc", "T": "#1c1c26", "t": "#0e0e16", "W": "#e8e4dc", "P": "#2a2c3e", "p": "#1c1e2c", "B": "#16110c"},
 }
-const PET_OUT := {"dog": "#3a2414", "cat": "#3a1e10"}
+const PET_OUT := {"dog": "#3a2414", "cat": "#3a1e10", "doug": "#14100e"}
 const PET_ART := {
 	"dog_walk1": [
 		"..........DD.DD.",
@@ -305,13 +308,40 @@ const PET_ART := {
 		"..BB..BB.BBWkW",
 		"..DD...DD.DWWW"],
 }
+const DOUG_ART := {"doug_idle": [
+	"......HHHHHHHH......",
+	".....HhHHHHHhHH.....",
+	"....HHHHhHHHHHHH....",
+	"....HhFFFFFFFFhH....",
+	"...EFhhhFFFFhhhF....",
+	"...EGGGGGFFGGGGG....",
+	"...EGgGGGFFGgGGG....",
+	"...EfFFFFfFFFFFf....",
+	"....fFsFFfffFFsf....",
+	"....ssFsFmmFsFss....",
+	".....ssFssssFss.....",
+	"......sfFFFFfs......",
+	"..TTTTTEfFFfTTTTTT..",
+	".TTTTTTTTffTTTTTTTT.",
+	".TTWTWTWTWTWTWTWTTT.",
+	".TFFFFFFFFFFFFFFFFT.",
+	".TfFFFFfFFFFfFFFFfT.",
+	".TTTFFTTTTTTTTFFTTT.",
+	"..tTTTTTTTTTTTTTTt..",
+	"...BBBBBBWWBBBBBB...",
+	"...PPPPPPPpPPPPPP...",
+	"...PPPPPP..PPPPPP...",
+	"...PpPPPP..PPPPpP...",
+	"...PPPPPp..pPPPPP...",
+	"..BBBBBBB..BBBBBBB..",
+	"..BBEBBBB..BBBBEBB.."]}
 static var _pet_tex := {}
 
 
 func _pet_texture(name: String, kind: String) -> ImageTexture:
 	if _pet_tex.has(name):
 		return _pet_tex[name]
-	var rows: Array = PET_ART[name]
+	var rows: Array = PET_ART[name] if PET_ART.has(name) else DOUG_ART[name]
 	var w = 0
 	for r in rows:
 		w = maxi(w, r.length())
@@ -345,7 +375,7 @@ func pet_sprite(kind: String, pose: String, x: float, y: float, dir: int, walk :
 	var name = kind + "_" + pose
 	if pose == "walk":
 		name = kind + ("_walk1" if int(walk * 8.0) % 2 == 0 else "_walk2")
-	if not PET_ART.has(name):
+	if not PET_ART.has(name) and not DOUG_ART.has(name):
 		name = kind + "_sit"
 	var t = _pet_texture(name, kind)
 	var w = t.get_width()

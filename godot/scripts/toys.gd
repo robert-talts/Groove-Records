@@ -440,6 +440,43 @@ class GuitarStrings extends Control:
 		draw_string(ThemeDB.fallback_font, Vector2(12, size.y - 4), "Chord: " + toys.chord, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("#ffd27a"))
 
 
+# ---------- the games console ----------
+const Arcade := preload("res://scripts/arcade.gd")
+
+
+func open_console() -> void:
+	m.popup("Game console", func(v):
+		v.add_child(m.label("Pick a game. Arrow keys or WASD to move, Space to fire.", 15, Color("#93a8cc")))
+		for g in [["Neon Snake", "best_snake", "snake_best"], ["Space Debris", "debris", "best_debris"], ["Groove Maze", "maze", "best_maze"], ["Neon Raid", "raid", "best_raid"]]:
+			var best = int(Game.s.flags.get(g[2], 0))
+			v.add_child(m.btn("%s   (best %d)" % [g[0], best], open_game.bind(g[1]))))
+
+
+func open_game(id: String) -> void:
+	if id == "best_snake":
+		open_snake()
+		return
+	var names = {"debris": "Space Debris", "maze": "Groove Maze", "raid": "Neon Raid"}
+	m.popup(names[id], func(v):
+		var g
+		match id:
+			"debris": g = Arcade.Debris.new()
+			"maze": g = Arcade.Maze.new()
+			_: g = Arcade.Raid.new()
+		g.toys = self
+		v.add_child(g)
+		var row = HBoxContainer.new()
+		var back = m.btn("Back to the games", open_console)
+		back.focus_mode = Control.FOCUS_NONE
+		row.add_child(back)
+		var done = m.btn("Done", m.close_popup)
+		done.focus_mode = Control.FOCUS_NONE
+		row.add_child(done)
+		v.add_child(row))
+	if m.overlay:
+		m.overlay.custom_minimum_size = Vector2(700, 0)
+
+
 # ---------- Neon Snake on the console ----------
 func open_snake() -> void:
 	m.popup("Neon Snake", func(v):
@@ -469,6 +506,7 @@ class SnakeGame extends Control:
 	var t := 0.0
 	var dead := false
 	var score := 0
+	var grow := 0
 
 	func _init() -> void:
 		custom_minimum_size = Vector2(GW * 26, GH * 26)
@@ -482,6 +520,7 @@ class SnakeGame extends Control:
 		next_dir = dir
 		dead = false
 		score = 0
+		grow = 0
 		_food()
 
 	func _food() -> void:
@@ -520,8 +559,11 @@ class SnakeGame extends Control:
 		body.push_front(h)
 		if h == food:
 			score += 1
+			grow += 3  # each record adds three segments, so you can see the snake get longer
 			Sfx.play("coin", -10, 1.0 + score * 0.02)
 			_food()
+		if grow > 0:
+			grow -= 1
 		else:
 			body.pop_back()
 
