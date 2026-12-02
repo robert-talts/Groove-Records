@@ -241,18 +241,28 @@ func leave(c: Dictionary, bub := "") -> void:
 ## Send a shopper to chair i along the walkways: over to the aisle, along the lane in front of
 ## that row, then a step back into the seat.
 func seat_route(c: Dictionary, i: int) -> void:
-	var b: Vector2 = LOUNGE[i]
-	var lane = LANE_MID if i < 3 else LANE_FRONT
-	var wps = []
-	if c.x > AISLE_X:
-		wps.append(Vector2(c.x, minf(c.y, LANE_TOP)))
-		wps.append(Vector2(AISLE_X, LANE_TOP))
-	wps.append(Vector2(AISLE_X, lane))
-	wps.append(Vector2(b.x + 6, lane))
-	wps.append(Vector2(b.x + 6, b.y + 5))
+	var wps = seat_via(Vector2(c.x, c.y), i)
+	wps.append(seat_front(i))
 	c.seat = i
 	c.st = "to_seat"
 	_next_wp(c, wps)
+
+
+## The walkway points from p to the lane in front of chair i (not including the final spot).
+func seat_via(p: Vector2, i: int) -> Array:
+	var lane = LANE_MID if i < 3 else LANE_FRONT
+	var wps = []
+	if p.x > AISLE_X:
+		wps.append(Vector2(p.x, minf(p.y, LANE_TOP)))
+		wps.append(Vector2(AISLE_X, LANE_TOP))
+	wps.append(Vector2(AISLE_X, lane))
+	return wps
+
+
+## The spot just in front of chair i, where you turn round before sitting back into it.
+func seat_front(i: int) -> Vector2:
+	var b: Vector2 = LOUNGE[i]
+	return Vector2(b.x + 6, LANE_MID if i < 3 else LANE_FRONT)
 
 
 ## Get up: step out in front of the chair, along the lane to the aisle, up to the top lane, out.
@@ -429,6 +439,14 @@ func sim(dt: float) -> void:
 					leave(c)
 			"to_seat":
 				if at and _arrived(c):
+					# in front of the chair: turn to face the room, a beat, then sit back into it
+					c.st = "sitdown"; c.t = 0.25; c.face = 0; c.moving = false
+			"sitdown":
+				c.face = 0
+				if c.t <= 0:
+					var sb: Vector2 = LOUNGE[c.seat]
+					c.x = sb.x + 6; c.y = sb.y + 5
+					c.tx = c.x; c.ty = c.y
 					c.st = "seat"; c.t = 7.0 + randf() * 8.0
 			"to_dance":
 				if at:
@@ -511,7 +529,7 @@ func click(p: Vector2) -> Dictionary:
 		for i in LOUNGE.size():
 			var b: Vector2 = LOUNGE[i]
 			if p.x >= b.x - 2 and p.x <= b.x + 14 and p.y >= b.y - 8 and p.y <= b.y + 8:
-				return {"to": Vector2(b.x + 6, b.y + 5), "act": "sit", "i": i}
+				return {"to": seat_front(i), "act": "sit", "i": i, "via": seat_via(pl.pos, i)}
 	if on_floor(p):
 		return {"to": Vector2(clampf(p.x, FLOOR.position.x + 4, FLOOR.end.x - 4), clampf(p.y, FLOOR.position.y + 4, 142)), "act": "dance"}
 	for i in Game.s.slots.size():
@@ -660,9 +678,9 @@ func _draw() -> void:
 		items.append([robber.y, _draw_robber])
 	for c in cust:
 		# a shopper sitting down (or about to) is drawn between the chair back and its front
-		var near_seat = c.st == "seat" or (c.st == "to_seat" and c.seat >= 0 and Vector2(c.x, c.y).distance_to(LOUNGE[c.seat] + Vector2(6, 5)) < 6)
+		var near_seat = c.st == "seat"
 		items.append([LOUNGE[c.seat].y + 4 if near_seat else c.y, _cust.bind(c)])
-	if pl.walk_on and pl.scene == "in":
+	if pl.walk_on and pl.scene == "in" and pl.get("seat", -1) < 0:
 		items.append([pl.pos.y, _player])
 	items.sort_custom(func(a, b): return a[0] < b[0])
 	for it in items:

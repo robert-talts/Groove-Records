@@ -258,7 +258,8 @@ func _relayout() -> void:
 	ui.offset = Vector2(ox, oy)
 	hl.offset = Vector2(0, oy)
 	if zoom_box:
-		zoom_box.position = Vector2(vs.x - ox - 118, 664)
+		# top right, under the message log, so it never covers the lounge or the street
+		zoom_box.position = Vector2(vs.x - ox - 118, 128)
 	if kmh_box:
 		kmh_box.position = Vector2(vs.x - ox - 196, 600)
 	if hud_panel:
@@ -669,12 +670,13 @@ func _walk_to(r: Dictionary) -> void:
 	if pl.scene == "in":
 		var from_lane: bool = pl.pos.y < 99
 		var to_lane = t.y < 99 and t.x < 64
+		var via: Array = r.get("via", [])
 		if from_lane and not to_lane:
-			pl.path = [Vector2(64, 96), Vector2(66, 100), t]
+			pl.path = [Vector2(64, 96), Vector2(66, 100)] + via + [t]
 		elif not from_lane and to_lane:
 			pl.path = [Vector2(66, 100), Vector2(64, 96), Vector2(clampf(t.x, 8, 60), 96)]
 		else:
-			pl.path = [t]
+			pl.path = via + [t]
 	else:
 		pl.path = [t]
 
