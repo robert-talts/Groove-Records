@@ -119,7 +119,7 @@ const PRICES := [
 	{"n": "Premium", "mult": 1.2, "buy": 0.82, "vis": 0.9},
 ]
 
-const VENDS := [[62, "Corner by the hotel", 45], [214, "Outside the Mart", 55], [352, "Next to your shop", 65], [470, "By the bench", 50], [880, "Coffeeshop corner", 80], [1120, "Outside the Lucky 7", 95]]
+const VENDS := [[62, "Corner by the hotel", 45], [214, "Outside the Mart", 55], [352, "Next to your shop", 65], [470, "By the bench", 50], [880, "Coffeeshop corner", 80], [1120, "Outside the Huis van Geluk", 95]]
 const MON := ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 const RANKS := [[0, "Garage Hopeful"], [3, "Underground Upstart"], [7, "Scene Staple"], [12, "Cult Favourite"],
 	[18, "Regional Sensation"], [25, "National Headliner"], [33, "Galactic Superstar"], [42, "Hall of Famer"]]
@@ -792,7 +792,7 @@ func month_end() -> void:
 		if s.debt >= 3:
 			don_rescue()
 		else:
-			say("You're in the red. %d month(s) before the bank takes the keys. Don Vinnie at the Lucky 7 is always \"happy to help\"." % (3 - s.debt))
+			say("You're in the red. %d month(s) before the bank takes the keys. Don Vinnie at the Huis van Geluk is always \"happy to help\"." % (3 - s.debt))
 	else:
 		s.debt = 0
 	s.m += 1
@@ -990,7 +990,7 @@ func loan_collect() -> void:
 	if s.cash >= due:
 		s.cash -= due
 		s.loan_paid = float(s.get("loan_paid", 0.0)) + due
-		say("Sal from the Lucky 7 collects the vig: %s. You still owe the Don %s." % [money(due), money(s.loan)], false)
+		say("Sal from the Huis van Geluk collects the vig: %s. You still owe the Don %s." % [money(due), money(s.loan)], false)
 		return
 	# can't pay: the vig gets added to the debt, plus a strike
 	s.loan += due
@@ -1023,7 +1023,7 @@ func don_rescue() -> void:
 			s.loan += need
 			s.loan_base = float(s.get("loan_base", 0.0)) + need
 			s.debt = 0
-			return "You're back in the black. You owe Don Vinnie %s (%s vig a month). Repay him at the Lucky 7." % [money(s.loan), money(vig_due())]],
+			return "You're back in the black. You owe Don Vinnie %s (%s vig a month). Repay him at the Huis van Geluk." % [money(s.loan), money(vig_due())]],
 		["Refuse, and let the bank take the shop", func():
 			s.over = true
 			return "\"Your funeral,\" says the Don. The bank changes the locks. Game over."]])

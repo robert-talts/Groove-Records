@@ -168,7 +168,7 @@ var cine_cap: Label
 var cine_art: TextureRect
 ## Canal cutscene shots: [camera from, camera to, caption]. Replaced by artist
 ## paintings automatically when res://art/cutscenes/canal_1.png (2, 3...) exist.
-const CINE_SHOTS := [[-290, -200, "The robot chess park"], [540, 640, "De Wallen"], [930, 1010, "The Lucky 7"], [1240, 1320, "The old printing house"], [1560, 1640, "Tulip Turf"],
+const CINE_SHOTS := [[-290, -200, "The robot chess park"], [540, 640, "De Wallen"], [930, 1010, "The Huis van Geluk"], [1240, 1320, "The old printing house"], [1560, 1640, "Tulip Turf"],
 	[380, 470, "Houseboats on the canal"], [120, 220, "Stroopwafels and neon"]]
 
 
@@ -1776,7 +1776,7 @@ func _rebuild() -> void:
 				_row(Color(Game.genre(gid).c), "Album release party: new %s album" % Game.genre(gid).n, "Its fans turn up in force and the genre stays hot all month. +8 rep.", [btn("Throw it " + Game.money(700 * k), Game.throw_party.bind("release", gid), busy or Game.s.cash < 700 * k)])
 		"chain":
 			if Game.s.loan > 0:
-				_note("Owed to Don Vinnie: %s · vig %s a month, collected by Sal at month end · %d missed payment(s). Repay him at his booth in the Lucky 7." % [Game.money(Game.s.loan), Game.money(Game.vig_due()), int(Game.s.loan_strikes)], Color("#ff5a6a"))
+				_note("Owed to Don Vinnie: %s · vig %s a month, collected by Sal at month end · %d missed payment(s). Repay him at his booth in the Huis van Geluk." % [Game.money(Game.s.loan), Game.money(Game.vig_due()), int(Game.s.loan_strikes)], Color("#ff5a6a"))
 			var nv = Game.s.vends.size()
 			_note("Street vending machines: you own %d of 6, earning about %s a month. Walk up to them on the canal street to buy one." % [nv, Game.money(Game.vend_income())])
 			var need = mini(80, 40 + Game.s.br.size() * 5)
@@ -1843,7 +1843,7 @@ func _rebuild() -> void:
 		"club":
 			var C: Dictionary = Game.s.club
 			if not C.owned:
-				_note("You don't own a club yet. Visit the old printing house past the Lucky 7.")
+				_note("You don't own a club yet. Visit the old printing house past the Huis van Geluk.")
 				return
 			var hdr = HBoxContainer.new()
 			hdr.add_child(label("%s  ·  rep %d  ·  %d beers in stock" % [C.name, int(C.rep), int(C.beer)], 16, Color("#ff4fd8")))
@@ -2332,7 +2332,7 @@ func _tut_finish(skipped: bool) -> void:
 		tut_box.visible = false
 	if skipped:
 		return
-	talk([["Mom", "That's the canal. The Lucky 7, the old printing house and the racetrack are down the street. Your goals for the year are in the Goals tab."],
+	talk([["Mom", "That's the canal. The Huis van Geluk, the old printing house and the racetrack are down the street. Your goals for the year are in the Goals tab."],
 		["Mom", "Biscuit loves a walk: click him in the shop and take him out. And if you buy a rod, the canal's full of fish. Click fast to reel, but mind the line."],
 		["Mom", "One day, when you're ready, the Chain tab has a world map. Groove Records on every continent... and the Moon. Dream big, kiddo."],
 		["You", "Got it, Mom. Let's do this."]])

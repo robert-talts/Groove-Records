@@ -1,6 +1,6 @@
 extends Pix
 ## The canal street: the robot park, houses, the shop front, the coffeeshop,
-## De Wallen, the Lucky 7, vending machines, rides, the houseboat, fishing,
+## De Wallen, the Huis van Geluk, vending machines, rides, the houseboat, fishing,
 ## romance characters, pedestrians and the bike lane.
 
 const SW := 1696.0
@@ -1357,7 +1357,7 @@ func _casino_front(night: bool) -> void:
 			for k in range(0, 8, 2):
 				Rf(wx + 1, wy + 1 + k, 8, T, Color(0, 0, 0, 0.35))
 	R(x + 12, 42, w - 24, 16, C("#05060c")); R(x + 12, 42, w - 24, T, C("#ff3a3a")); R(x + 12, 58 - T, w - 24, T, C("#ff3a3a"))
-	text(x + w / 2, 54, "LUCKY 7", 8, C("#ffd27a") if int(tp * 1.5) % 6 else C("#ff6a6a"), true, 0, C("#ff3a3a"))
+	text(x + w / 2, 54, "HUIS VAN GELUK", 8, C("#ffd27a") if int(tp * 1.5) % 6 else C("#ff6a6a"), true, w - 30, C("#ff3a3a"))
 	for k in range(0, int(w - 20), 6):
 		R(x + 10 + k, 62, 3, 4, C("#7a0a14")); R(x + 13 + k, 62, 3, 4, C("#c8a040"))
 	R(D - 9, 66, 18, 34, C("#2a1a10")); R(D - 8, 68, 16, 32, C("#5a0a14")); R(D, 68, T, 32, C("#2a0a0a")); Rf(D - 3, 83, T * 2, 2, C("#c8a040")); Rf(D + 2, 83, T * 2, 2, C("#c8a040")); R(D - 10, 65, 20, 1, C("#c8a040"))

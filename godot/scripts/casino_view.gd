@@ -1,5 +1,5 @@
 extends Pix
-## Inside the Lucky 7: poker table, blackjack table, slot machines and the Don's booth.
+## Inside the Huis van Geluk: poker table, blackjack table, slot machines and the Don's booth.
 
 var pl: Dictionary
 

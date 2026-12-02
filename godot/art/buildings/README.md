@@ -9,7 +9,7 @@ their bottom edge on the pavement line, scaled to the width listed.
 - `shop_front.png` (94 px wide): your record shop. Leave the big sign around
   y = 44 to 56 (from the top of a 100 px tall image) blank, because the game
   writes the player's shop name there.
-- `casino_front.png` (108 px wide): the Lucky 7.
+- `casino_front.png` (108 px wide): the Huis van Geluk.
 - `races_front.png` (116 px wide): Tulip Turf.
 
 Night lighting, neon glow and the canal reflection are added by the game on top.

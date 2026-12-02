@@ -149,7 +149,7 @@ func roll() -> String:
 func open_slots() -> void:
 	if slot == null:
 		slot = {"r": ["7", "7", "7"], "msg": "Pull the lever!", "spin": false}
-	m.popup("Lucky 7 slots", func(v):
+	m.popup("Huis van Geluk slots", func(v):
 		v.add_child(m.label("Cash %s · three of a kind pays: cherry 5x, lemon 8x, bell 12x, BAR 25x, 7 60x · any two cherries 2x" % money(G.s.cash), 15, Color("#93a8cc")))
 		var rs = []
 		for x in slot.r:
@@ -465,7 +465,7 @@ func open_boss() -> void:
 			["Don Vinnie", "If you ever need cash, I lend to friends. One percent a month. Better than those damn credit card companies, right buddy?"]], open_boss)
 		return
 	var lines = ["\"You run that little record shop on the canal? Nice place. Be a shame if somebody... scratched the records.\"",
-		"\"Sit. Relax. Nobody leaves the Lucky 7 unhappy. Broke, sometimes. But happy.\"",
+		"\"Sit. Relax. Nobody leaves the Huis van Geluk unhappy. Broke, sometimes. But happy.\"",
 		"\"My mother loved Chrome Funk. You got any Lady Hydraulic? On vinyl? We should talk.\""]
 	var line = lines.pick_random()
 	m.popup("Don Vinnie \"The Needle\"", func(v):
@@ -862,7 +862,7 @@ func rom_gift(id: String, what: String) -> void:
 func rom_date(id: String) -> void:
 	G.s.flags.date = 1
 	var c = char_data(id)
-	var opts = [["cafe", "Coffee at the Green Canal", 30], ["casino", "A night at the Lucky 7", 100]]
+	var opts = [["cafe", "Coffee at the Green Canal", 30], ["casino", "A night at the Huis van Geluk", 100]]
 	if G.up("hboat") > 0:
 		opts.append(["boat", "A sunset cruise on your houseboat", 0])
 	m.popup("A date with " + c.name, func(v):
