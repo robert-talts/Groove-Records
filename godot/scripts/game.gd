@@ -299,7 +299,10 @@ func buy_mult() -> float:
 
 
 func up_cost(u: Dictionary) -> float:
-	return u.c * K() * PRICE * ((1.0 + up(u.id) * 0.5) if u.id == "bins" else 1.0)
+	# extra crate slots are core shop capacity, so they keep their old price
+	if u.id == "bins":
+		return u.c * K() * (1.0 + up(u.id) * 0.5)
+	return u.c * K() * PRICE
 
 
 func rank() -> String:
@@ -712,7 +715,7 @@ func daily_bills() -> void:
 	var k = cpi(y)
 	var M: Dictionary = s.mon
 	var part = 1.0 / DAYS
-	var rent = (150.0 + up("bins") * 50.0) * k * (0.8 if perk("lease") else 1.0) * BILL * part
+	var rent = (135.0 + up("bins") * 45.0) * k * (0.8 if perk("lease") else 1.0) * BILL * part
 	var wages = 0.0
 	for st in STAFF:
 		wages += staff(st.id) * st.w

@@ -171,6 +171,194 @@ func shopkeeper(x: float, y: float, row: int, moving: bool, walk: float) -> void
 		R(ox + 4, t + 1, 8, 2, cap); Rf(ox + 8, t + 3, 7, T * 2, cap); R(ox + 8, t + 6, 2, 2, shade); Rf(ox + 5, t + 6, 3, T, shade); Rf(ox + 7, t + 9 + T, 3, T, gold)
 
 
+# ---------- pets: hand-drawn sprites, built into textures once ----------
+## Letters: B body, D dark, L light, k black, c collar, t tongue, W white, S stripe, g green eye.
+const PET_COL := {
+	"dog": {"B": "#c8873e", "D": "#8a5524", "L": "#f2dcb0", "k": "#1a1210", "c": "#ff4fd8", "t": "#ff8a9a"},
+	"cat": {"B": "#e8913e", "D": "#a8561e", "S": "#b8682a", "W": "#f6ead6", "k": "#3a1a14", "g": "#5dff9a"},
+}
+const PET_OUT := {"dog": "#3a2414", "cat": "#3a1e10"}
+const PET_ART := {
+	"dog_walk1": [
+		"..........DD.DD.",
+		"..........DBBBD.",
+		".........BBBBBBB",
+		".DD......BBkBBLL",
+		"D..D.....BBBBLLk",
+		"D..B.....BLLLLt.",
+		".BBBBBBBBBccccB.",
+		"..BBBBBBBBBBBBB.",
+		"..BBLLLLLLLLBBB.",
+		"..BB..BB...BB.B.",
+		"..BB...BB.BB..B.",
+		"..DD...DD.DD..DD"],
+	"dog_walk2": [
+		"..........DD.DD.",
+		"..........DBBBD.",
+		".........BBBBBBB",
+		".DD......BBkBBLL",
+		"D..D.....BBBBLLk",
+		"D..B.....BLLLLt.",
+		".BBBBBBBBBccccB.",
+		"..BBBBBBBBBBBBB.",
+		"..BBLLLLLLLLBBB.",
+		"...BBBB...BBBB..",
+		"...B..B...B..B..",
+		"...D..D...D..D.."],
+	"dog_sit": [
+		"..........DD.DD.",
+		"..........DBBBD.",
+		".........BBBBBBB",
+		".........BBkBBLL",
+		".........BBBBLLk",
+		".........BLLLLt.",
+		"........BBccccB.",
+		".......BBBLLLB..",
+		"......BBBBLLLB..",
+		".DD..BBBBBLLLB..",
+		"..DDBBBBBB.BB...",
+		"...DDDDDDD.DD..."],
+	"dog_sleep": [
+		"................",
+		"................",
+		"................",
+		"................",
+		"................",
+		"................",
+		"................",
+		"....BBBBB...DD.D",
+		"...BBBBBBB.DBBBD",
+		"..BBBBBBBBBBBDBL",
+		".DBBLLLLLBBBBBLk",
+		".DDDBBBBBBBBBBB."],
+	"dog_eat": [
+		"................",
+		"................",
+		"................",
+		".DD.............",
+		"D..D............",
+		"D..B..........DD",
+		".BBBBBBBBBB..DBB",
+		"..BBBBBBBBBBBBBB",
+		"..BBLLLLLLLLBBkB",
+		"...BBBB...BBBBLL",
+		"...B..B...B..BLk",
+		"...D..D...D..Dt."],
+	"cat_walk1": [
+		".........B..B.",
+		".........BBBB.",
+		"S.......BBBBBB",
+		"S.......BgBBgB",
+		"S.......BBWkWB",
+		".S......BWWWB.",
+		"..SBBSBBSBBBB.",
+		"..BBBBBBBBWWB.",
+		"..BBBBBBBBBBB.",
+		"..BB..BB.BB.B.",
+		"..DD...DD.DD.D"],
+	"cat_walk2": [
+		".........B..B.",
+		".........BBBB.",
+		"S.......BBBBBB",
+		"S.......BgBBgB",
+		"S.......BBWkWB",
+		".S......BWWWB.",
+		"..SBBSBBSBBBB.",
+		"..BBBBBBBBWWB.",
+		"..BBBBBBBBBBB.",
+		"...BBB...BBB..",
+		"...D.D...D.D.."],
+	"cat_sit": [
+		".......B..B...",
+		".......BBBB...",
+		"......BBBBBB..",
+		"......BgBBgB..",
+		"......BBWkWB..",
+		"......BWWWWB..",
+		".....BBSWWSB..",
+		".....BBBWWBB..",
+		"S...BBSBWWBB..",
+		".S.BBBBBWWBB..",
+		"..SSDDDDDDDD.."],
+	"cat_sleep": [
+		"..............",
+		"..............",
+		"..............",
+		"..............",
+		"..............",
+		"..............",
+		"...BBBB.B.B...",
+		"..BBSBBBBBBB..",
+		".BBBBSBBDBDB..",
+		".BSBBBBBWkWB..",
+		".SSSSSBBBBBB.."],
+	"cat_eat": [
+		"..............",
+		"..............",
+		"S.............",
+		"S.............",
+		"S.............",
+		".S..........B.",
+		"..SBBSBBSBB.BB",
+		"..BBBBBBBBBBBB",
+		"..BBBBBBBBBgBB",
+		"..BB..BB.BBWkW",
+		"..DD...DD.DWWW"],
+}
+static var _pet_tex := {}
+
+
+func _pet_texture(name: String, kind: String) -> ImageTexture:
+	if _pet_tex.has(name):
+		return _pet_tex[name]
+	var rows: Array = PET_ART[name]
+	var w = 0
+	for r in rows:
+		w = maxi(w, r.length())
+	var h = rows.size()
+	var img = Image.create(w + 2, h + 1, false, Image.FORMAT_RGBA8)
+	var pal: Dictionary = PET_COL[kind]
+	for y in h:
+		for x in rows[y].length():
+			var ch = rows[y][x]
+			if ch != ".":
+				img.set_pixel(x + 1, y, Color(pal.get(ch, "#ff00ff")))
+	# a dark outline around the shape (not under the feet)
+	var out = Color(PET_OUT[kind])
+	var src = img.duplicate()
+	for y in h:
+		for x in w + 2:
+			if src.get_pixel(x, y).a > 0:
+				continue
+			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var q = Vector2i(x, y) + d
+				if q.x >= 0 and q.y >= 0 and q.x < w + 2 and q.y < h and src.get_pixelv(q).a > 0:
+					img.set_pixel(x, y, out)
+					break
+	var t = ImageTexture.create_from_image(img)
+	_pet_tex[name] = t
+	return t
+
+
+## Draws a pet with its feet at (x, y). pose: walk, sit, sleep, eat. dir: 1 right, -1 left.
+func pet_sprite(kind: String, pose: String, x: float, y: float, dir: int, walk := 0.0) -> void:
+	var name = kind + "_" + pose
+	if pose == "walk":
+		name = kind + ("_walk1" if int(walk * 8.0) % 2 == 0 else "_walk2")
+	if not PET_ART.has(name):
+		name = kind + "_sit"
+	var t = _pet_texture(name, kind)
+	var w = t.get_width()
+	var h = t.get_height()
+	var ox = roundf(x - w / 2.0)
+	var oy = roundf(y - h + 1)
+	Rf(x - w * 0.35, y, w * 0.7, 1, Color(0, 0, 0, 0.3))
+	if dir >= 0:
+		draw_texture_rect(t, Rect2(ox, oy, w, h), false)
+	else:
+		draw_texture_rect(t, Rect2(ox + w, oy, -w, h), false)
+
+
 ## A dance move for time t (seconds). Cycles bounce, spin and shuffle every 8 beats.
 func dance_pose(t: float, seed: float = 0.0) -> Dictionary:
 	var beat = t * 2.0 + seed

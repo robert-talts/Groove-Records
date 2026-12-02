@@ -28,6 +28,9 @@ var crash_t := 8.0
 var park := {"bike": 292.0, "moto": 268.0, "skate": 244.0}
 const NPC_SPR := [1, 3]  # sprites 2 and 4 looked like ninjas, so random people skip them
 var fishing = null  # {st, t, bx}
+const Quests := preload("res://scripts/quests.gd")
+var paint_intro := 0.0  # seconds left of the brushstroke wash when you step out at night
+var dog := {}  # the shop dog when you take him out: {x, y, walk, dir, sniff}
 var fish_anim = null
 var floats: Array = []
 var coffee_x := 0.0
@@ -188,6 +191,16 @@ func click(p: Vector2) -> Dictionary:
 			if absf(s.x - wx) < 10 and p.y >= s.y0 and p.y <= s.y1:
 				return {"to": Vector2(s.x, 129), "act": "ride_to", "spot": s.id}
 		return {"to": Vector2(clampf(wx, PX0 + 6, SW - 6), 129), "act": ""}
+	# side quests: the canal regulars, the lost cat in the park and Yara's flyer posts
+	for n in Quests.NPCS:
+		if absf(wx - n.x) < 7 and p.y >= n.y - 18 and p.y <= n.y + 2:
+			return {"to": Vector2(n.x + (10 if pl.pos.x > n.x else -10), clampf(n.y + 1, 102, 124)), "act": "npc", "id": n.id}
+	if Quests.st("cat") == 1 and absf(wx - Quests.CAT_SPOT.x) < 10 and p.y >= 80 and p.y <= 98:
+		return {"to": Vector2(Quests.CAT_SPOT.x, 102), "act": "findcat"}
+	if Quests.st("flyers") == 1:
+		for fx in Quests.FLYER_POSTS:
+			if absf(wx - fx) < 6 and p.y >= 74 and p.y <= 112:
+				return {"to": Vector2(fx + 6, 106), "act": "flyer", "x": fx}
 	var dl = dealer_at(wx, p.y)
 	if dl != null:
 		return {"to": Vector2(dl.x + (10 if pl.pos.x > dl.x else -10), dl.y), "act": "dealer"}
@@ -257,6 +270,14 @@ func _pick_fish() -> Array:
 
 
 func _land_fish(f: Array) -> void:
+	if Quests.st("record") == 1 and randf() < 0.6:
+		# Bas's demo LP, dripping canal water
+		Quests.set_st("record", 2)
+		Sfx.play("splash")
+		fish_anim = {"t0": tp, "x0": fishing.bx, "x1": pl.pos.x + (-3 if fishing.bx < pl.pos.x else 3), "y1": pl.pos.y - 10, "c": "#1a1a22", "v": 0}
+		Game.say("You reel in... a soggy LP in a sleeve that says BAS - DEMO. Take it back to him!", false)
+		fishing = {"st": "wait", "t": 3 + randf() * 5, "bx": fishing.bx}
+		return
 	var v = roundf(f[1] * Game.K())
 	Game.s.cash += v
 	Sfx.play("splash")
@@ -285,10 +306,13 @@ func _draw() -> void:
 	R(0, 0, VW, 100, sky)
 	if hw:
 		_miami_sky(f)
-	if night:
+	var paint = clampf((f - 0.68) / 0.12, 0.0, 1.0) if Settings.d.get("vangogh", true) and Game.party == null else 0.0
+	if paint <= 0 and night:
 		for i in int(14 * VW / 256.0):
 			R((i * 37) % int(VW), (i * 11) % 22 + 2, 1, 1, Color.WHITE)
 	_skyline(f, night)
+	if paint > 0:
+		_starry_sky(paint)
 	_birds(night)
 	draw_set_transform(Vector2(-cam_x, 0))
 	set_meta("tx", Vector2(-cam_x, 0))
@@ -333,6 +357,8 @@ func _draw() -> void:
 			R(x, 78, 1, 46, C("#2a2a32")); R(x - 2, 76, 5, 2, C("#2a2a32")); R(x - 1, 78, 3, 1, C("#ffe9a8") if night else C("#9a9aa2"))
 		if night:
 			glow2(x, 80, 30, C("#ffe9a8"), 0.18)
+			if paint > 0 and x > cam_x - 30 and x < cam_x + VW + 30:
+				_lamp_halo(x, paint)
 	# De Wallen sign, cart, bench, board
 	R(606, 78, 1, 22, C("#2a2a32")); R(596, 74, 22, 5, C("#2a4a9a")); text(607, 78.4, "DE WALLEN", 3, C("#e8f4ff"))
 	var items: Array = []
@@ -364,6 +390,11 @@ func _draw() -> void:
 		items.append([float(c.y), _rom_npc.bind(c)])
 	for w in walkers:
 		items.append([w.y, _walker.bind(w)])
+	for n in Quests.NPCS:
+		if n.x > cam_x - 20 and n.x < cam_x + VW + 20:
+			items.append([n.y, _quest_npc.bind(n)])
+	if pl.get("dog", false) and pl.walk_on and pl.scene == "out" and not dog.is_empty():
+		items.append([dog.y, _walk_dog])
 	var front = not pl.drive and pl.ride == "" and pl.pos.y >= 125
 	if pl.walk_on and pl.scene == "out" and not pl.drive and not front:
 		items.append([pl.pos.y, _player])
@@ -408,6 +439,8 @@ func _draw() -> void:
 		# pastel wash over the facades and a teal sheen on the water
 		draw_rect(Rect2(0, 0, VW, 100), Color(1.0, 0.55, 0.78, 0.09))
 		draw_rect(Rect2(0, 135, VW, 9), Color(0.3, 0.95, 0.9, 0.12))
+	if paint_intro > 0:
+		_paint_wash(paint_intro / 2.6)
 	screen_fx(0.35, VW)
 
 
@@ -450,6 +483,159 @@ func _palm(x: float, night: bool) -> void:
 		draw_polyline(PackedVector2Array([top, mid, tip]), leaf, 2.0)
 		draw_polyline(PackedVector2Array([top + Vector2(0, -1), mid + Vector2(0, -1), tip]), leaf2, 1.0)
 	R(top.x - 2, top.y, 2, 2, C("#6a4428")); R(top.x + 1, top.y + 1, 2, 2, C("#6a4428"))
+
+
+## The dog trots behind you, stops to sniff lamp posts now and then, and catches up.
+func dog_follow(dt: float, p: Dictionary) -> void:
+	if dog.is_empty():
+		dog = {"x": p.pos.x, "y": p.pos.y, "walk": 0.0, "dir": 1, "sniff": 0.0}
+	var side = -1 if p.face == 3 else 1 if p.face == 2 else -1
+	var target = Vector2(p.pos.x + side * 13, clampf(p.pos.y + 3, 102, 124))
+	var d = target - Vector2(dog.x, dog.y)
+	if d.length() > 80:
+		# just came out of a door (or zoomed off on a bike): he's right there with you
+		dog.x = target.x; dog.y = target.y; dog.sniff = 0.0
+		return
+	if dog.sniff > 0:
+		dog.sniff -= dt
+		if d.length() < 26:
+			return
+	var sp = (58.0 if d.length() > 30 else 36.0) * dt
+	if p.ride != "":
+		sp *= 2.2
+	if d.length() > 2.0:
+		var n = d.normalized()
+		dog.x += n.x * minf(sp, d.length()); dog.y += n.y * minf(sp, d.length()); dog.walk += dt
+		if absf(n.x) > 0.2:
+			dog.dir = 1 if n.x > 0 else -1
+	elif randf() < dt * 0.15:
+		dog.sniff = 1.5 + randf() * 2.0
+
+
+func _walk_dog() -> void:
+	var moving = dog.sniff <= 0 and Vector2(dog.x, dog.y).distance_to(Vector2(pl.pos.x, pl.pos.y + 3)) > 15
+	var pose = "walk" if moving else ("eat" if dog.sniff > 0 else "sit")
+	pet_sprite("dog", pose, dog.x, dog.y, dog.dir, dog.walk)
+	var hand = Vector2(pl.pos.x + (4 if pl.face == 3 else -4), pl.pos.y - 7 - (5 if pl.ride != "" else 0))
+	var collar = Vector2(dog.x + dog.dir * 4, dog.y - (4 if pose == "eat" else 6))
+	var mid = (hand + collar) / 2.0 + Vector2(0, 3 if hand.distance_to(collar) < 14 else 0)
+	draw_polyline(PackedVector2Array([hand, mid, collar]), C("#ff4fd8"), T * 2)
+	if pose == "eat":
+		text(dog.x + dog.dir * 8, dog.y - 9, "?", 4, C("#e8e4dc"))
+
+
+# ---------- painted nights (after Van Gogh's Starry Night) ----------
+const SWIRLS := [[0.18, 16.0, 18.0], [0.45, 10.0, 12.0], [0.66, 20.0, 16.0], [0.95, 14.0, 10.0]]
+const PAINT_SKY := ["#2a4aa8", "#3a6ad0", "#6a9ae8", "#a8d0ff", "#f4e690"]
+
+
+## A sky of swirling brushstrokes, haloed stars and a glowing crescent moon.
+func _starry_sky(n: float) -> void:
+	var a = n
+	# long wavy strokes across the whole sky
+	for row in 7:
+		var yy = 3.0 + row * 4.0
+		var x = -fmod(tp * 2.0 + row * 13.0, 8.0)
+		while x < VW:
+			var wob = sin(x * 0.07 + row + tp * 0.4) * 1.5
+			var c = Color(PAINT_SKY[(row + int(x / 8)) % 4])
+			draw_line(Vector2(x, yy + wob), Vector2(x + 5, yy + sin((x + 5) * 0.07 + row + tp * 0.4) * 1.5), Color(c, 0.8 * a), 1.4)
+			x += 7.0
+	# spiral swirls that slowly turn
+	for sw in SWIRLS:
+		var cx = VW * sw[0]
+		var cy = sw[1]
+		var rmax = sw[2]
+		for k in 48:
+			var q = float(k) / 48.0
+			var ang = q * TAU * 2.2 + tp * 0.35
+			var r = 1.0 + q * rmax
+			var p0 = Vector2(cx + cos(ang) * r, cy + sin(ang) * r * 0.7)
+			var tang = Vector2(-sin(ang), cos(ang) * 0.7) * 2.2
+			var c = Color(PAINT_SKY[2 + int(q * 6) % 3])
+			draw_line(p0, p0 + tang, Color(c, 0.95 * a), 1.4)
+	# stars with rings of light around them
+	for i in 9:
+		var sx = fmod(i * 47.0 + 11.0, VW)
+		var sy = 4.0 + (i * 13) % 22
+		var tw = 0.6 + 0.4 * sin(tp * 1.7 + i)
+		for ring in 3:
+			draw_arc(Vector2(sx, sy), 1.5 + ring * 1.8, 0, TAU, 12, Color(1.0, 0.92, 0.45, (0.8 - ring * 0.22) * a * tw), 1.0)
+		R(sx - 0.5, sy - 0.5, 2, 2, Color(1, 1, 0.85, a))
+	# the moon: a crescent wrapped in orange halos
+	var mx = VW * 0.88
+	var my = 11.0
+	for ring in 4:
+		draw_arc(Vector2(mx, my), 6.0 + ring * 2.6, 0, TAU, 24, Color(1.0, 0.8, 0.3, (0.85 - ring * 0.18) * a), 1.4)
+	draw_circle(Vector2(mx, my), 5.0, Color(1.0, 0.9, 0.45, a))
+	draw_circle(Vector2(mx - 2.0, my - 1.0), 4.2, Color(PAINT_SKY[0], a))
+
+
+## Stepping out at night: the whole view dissolves into swirling brushstrokes that settle away.
+func _paint_wash(k: float) -> void:
+	paint_intro = maxf(0.0, paint_intro - get_process_delta_time())
+	var a = clampf(k * 1.4, 0.0, 1.0)
+	draw_rect(Rect2(0, 0, VW, 144), Color(0.08, 0.12, 0.35, 0.55 * a))
+	var spin = (1.0 - k) * 2.5
+	for c in 7:
+		var cx = fmod(c * 61.0 + 20.0, VW)
+		var cy = 20.0 + (c * 37) % 100
+		var rmax = 26.0 + (c % 3) * 10.0
+		for i in 60:
+			var q = float(i) / 60.0
+			var ang = q * TAU * 2.5 + spin + c
+			var r = 2.0 + q * rmax
+			var p0 = Vector2(cx + cos(ang) * r, cy + sin(ang) * r * 0.8)
+			var tang = Vector2(-sin(ang), cos(ang) * 0.8) * 3.0
+			draw_line(p0, p0 + tang, Color(PAINT_SKY[(i + c) % 5], a * (0.6 + 0.4 * q)), 1.6)
+
+
+## Rings of painted light around a street lamp, and streaky gold reflections on the canal.
+func _lamp_halo(x: float, n: float) -> void:
+	for ring in 3:
+		var r = 3.0 + ring * 2.5
+		for k in 10:
+			var ang = k * TAU / 10.0 + tp * (0.3 - ring * 0.1) + ring
+			var p0 = Vector2(x + cos(ang) * r, 79 + sin(ang) * r)
+			var tang = Vector2(-sin(ang), cos(ang)) * 1.6
+			draw_line(p0, p0 + tang, Color(1.0, 0.85 - ring * 0.1, 0.4, (0.95 - ring * 0.25) * n), 1.0)
+	# a column of gold strokes rippling on the water under each lamp
+	for k in 6:
+		var wy = 136.0 + k * 1.4
+		for col in 2:
+			var wx = x + (col * 4 - 2) + sin(tp * 2.0 + k * 1.3 + x + col) * (1.0 + k * 0.7)
+			var wl = 4.0 - k * 0.4
+			draw_line(Vector2(wx - wl / 2.0, wy), Vector2(wx + wl / 2.0, wy), Color(1.0, 0.8 - k * 0.06, 0.3, (0.9 - k * 0.13) * n), 1.0)
+
+
+## A canal regular with a quest marker over their head.
+func _quest_npc(n: Dictionary) -> void:
+	var face = 2 if pl.pos.x < n.x - 6 else 3 if pl.pos.x > n.x + 6 else 0
+	if absf(pl.pos.x - n.x) > 60:
+		face = 0
+	person({"kind": "human", "spr": 1, "pp": n.pp, "face": face, "moving": false}, n.x, n.y)
+	match n.id:
+		"record":
+			R(n.x + 2, n.y - 9, 5, 3, C("#c8883a")); R(n.x + 6, n.y - 12, 1, 4, C("#5a3a1e"))
+		"coffee":
+			R(n.x + 3, n.y - 13, 2, 3, C("#1a1a24")); R(n.x + 3, n.y - 13, 2, 1, C("#4ff3ff"))
+		"flyers":
+			if Quests.st("flyers") < 2:
+				R(n.x + 3, n.y - 9, 3, 4, C("#ff4fd8")); R(n.x + 3, n.y - 9, 3, 1, C("#ffe9f8"))
+	var mk = Quests.marker(n.id, get_tree().current_scene)
+	if mk != "":
+		var bob = roundf(sin(tp * 4.0 + n.x) * 1.0)
+		R(n.x - 3, n.y - 27 + bob, 7, 8, C("#5a3410")); R(n.x - 2, n.y - 26 + bob, 5, 6, C("#ffd24f") if mk == "!" else C("#5dff9a"))
+		text(n.x + 0.5, n.y - 20.6 + bob, mk, 5, C("#3a1a08"))
+	# the lost cat hiding by the pond, and flyers already stuck up
+	if n.id == "cat" and Quests.st("cat") == 1:
+		var c = Quests.CAT_SPOT
+		pet_sprite("cat", "sit", c.x, c.y, -1)
+		if int(tp * 1.5) % 4 == 0:
+			text(c.x + 6, c.y - 12, "?", 4, C("#e8e4dc"))
+	if n.id == "flyers":
+		for fx in Quests.flyers_done():
+			R(fx - 1, 92, 3, 4, C("#ff4fd8")); R(fx - 1, 92, 3, 1, C("#ffe9f8"))
 
 
 func _season() -> String:

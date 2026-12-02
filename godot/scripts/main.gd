@@ -122,6 +122,7 @@ var water_rect: ColorRect
 var hl: CanvasLayer
 var toys
 const Toys := preload("res://scripts/toys.gd")
+const Quests := preload("res://scripts/quests.gd")
 var hud_panel: PanelContainer
 var side: Node2D
 var world_base := Vector2.ZERO
@@ -339,6 +340,8 @@ func _process(dt: float) -> void:
 			if thump_t <= 0:
 				thump_t = 60.0 / 124.0
 				Sfx.play("thump", -4.0 - dd / 10.0)
+	if pl.get("dog", false) and pl.scene == "out" and pl.walk_on:
+		street.dog_follow(dt, pl)
 	if dj_t > 0:
 		dj_t -= dt
 		if dj_t <= 0:
@@ -596,6 +599,13 @@ func _arrive() -> void:
 func _arrive_with(a: Dictionary) -> void:
 	match a.get("act", ""):
 		"exit": _go_out()
+		"npc": Quests.talk(self, a.id)
+		"findcat":
+			if Quests.st("cat") == 1:
+				Quests.set_st("cat", 2)
+				Sfx.play("pop", -8)
+				Game.say("Found her! Mochi lets you scoop her up, purring. Take her back to Oma Griet.", false)
+		"flyer": Quests.post_flyer(int(a.x))
 		"till":
 			# back behind the counter: serve customers again
 			if pl.walk_on and pl.scene == "in":
@@ -715,6 +725,8 @@ func _go_out() -> void:
 	Sfx.play("chime", -4, 0.94)
 	pl.scene = "out"; pl.pos = Vector2(street.DOORX, 104); pl.path = []; pl.seat = -1
 	Game.say("You step out onto the canal.", false)
+	if Settings.d.get("vangogh", true) and Game.dayf() > 0.74 and Game.party == null:
+		street.paint_intro = 2.6
 	var key = "cine" + str(Game.s.m)
 	if Settings.d.get("canal_cine", true) and not Game.s.done.has(key):
 		Game.s.done[key] = 1
@@ -1218,6 +1230,18 @@ func rob_event() -> void:
 	Game.event("Robbery!", "A man in a ski mask walks up to the counter and pulls a gun. \"The cash. Now. Nobody gets hurt.\"", o)
 
 
+## Walk the dog: he follows you on a leash out on the canal street.
+func _toggle_dog_walk() -> void:
+	pl.dog = not pl.get("dog", false)
+	if pl.dog:
+		if not pl.walk_on:
+			_toggle_walk()
+		street.dog = {"x": pl.pos.x, "y": pl.pos.y, "walk": 0.0, "dir": 1, "sniff": 0.0}
+		Game.say("%s grabs his leash and spins in circles. Head out the door for a walk!" % Game.s.pets.dog.n, false)
+	else:
+		Game.say("Walk's over. %s trots back to his spot." % Game.s.pets.dog.n, false)
+
+
 func _pet_popup(k: String) -> void:
 	var P0 = Game.s.pets[k]
 	var h = int(P0.h)
@@ -1229,6 +1253,10 @@ func _pet_popup(k: String) -> void:
 				shop.go_bowl(k)
 			close_popup(), h > 90))
 		row.add_child(btn("Pet " + ("him" if k == "dog" else "her"), func(): Game.pat(k); close_popup()))
+		if k == "dog":
+			row.add_child(btn("Stop the walk" if pl.get("dog", false) else "Take him for a walk", func():
+				close_popup()
+				_toggle_dog_walk()))
 		row.add_child(btn("Close", close_popup))
 		v.add_child(row))
 
@@ -1875,7 +1903,7 @@ func _settings() -> void:
 	popup("Settings", func(v):
 		var S = Settings.d
 		var toggles = [["fullscreen", "Fullscreen"], ["bloom", "Neon bloom"], ["lights", "Dynamic lights"],
-			["reflections", "Canal reflections"], ["scanlines", "Scanlines"], ["shake", "Screen shake"], ["canal_cine", "Canal cutscenes"]]
+			["reflections", "Canal reflections"], ["scanlines", "Scanlines"], ["shake", "Screen shake"], ["canal_cine", "Canal cutscenes"], ["vangogh", "Painted nights"]]
 		var grid = GridContainer.new()
 		grid.columns = 2
 		grid.add_theme_constant_override("h_separation", 24)

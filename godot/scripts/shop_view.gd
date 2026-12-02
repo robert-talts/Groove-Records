@@ -1000,27 +1000,16 @@ func _pet(p: Dictionary) -> void:
 	var b2 = 1 if mv and not st2 else 2
 	var wag = int(tp * (10 if p.s == "dance" or P0.h > 60 else 4)) % 2
 	var hd = 3 if p.s == "eat" else 0
-	Rf(x - 5, p.y - T, 10, 1 + T, Color(0, 0, 0, 0.3))
-	if p.k == "dog":
-		var B = C("#b07a3a"); var D = C("#7a4a22"); var L = C("#ecd2a4")
-		if p.s == "sleep":
-			Q.call(-5, -3, 10, 3, B); Q.call(4, -4, 4, 3, B); Q.call(4, -5, 2, 2, D); Q.call(8, -1, 2, 1, L)
-		elif p.s == "sit" or p.s == "idle":
-			Q.call(-3, -4, 5, 4, B); Q.call(0, -7, 4, 5, B); Q.call(1, -5, 2, 3, L); Q.call(2, -10, 4, 4, B); Q.call(6, -8, 2, 2, L); Q.call(7, -8, 1, 1, C("#111")); Q.call(4, -9, 1, 1, C("#111")); Q.call(2, -11, 2, 2, D); Q.call(-5, -2 + wag, 2, 1, B); Q.call(2, -6, 4, 1, C("#ff4fd8"))
-		else:
-			Q.call(-4, -2, 1, a, D); Q.call(-2, -2, 1, b2, D); Q.call(2, -2, 1, b2, D); Q.call(4, -2, 1, a, D); Q.call(-5, -5, 10, 3, B); Q.call(-3, -3, 6, 1, L)
-			Q.call(4, -8 + hd, 4, 4, B); Q.call(8, -6 + hd, 2, 2, L); Q.call(9, -6 + hd, 1, 1, C("#111")); Q.call(6, -7 + hd, 1, 1, C("#111")); Q.call(4, -9 + hd, 2, 2, D); Q.call(4, -5, 1, 2, C("#ff4fd8")); Q.call(-7, -7 + wag, 2, 1, B)
-	else:
-		var Cc = C("#e0883a"); var S2 = C("#a8561e"); var W = C("#f4e6d0"); var E2 = C("#5dff9a")
-		if p.s == "sleep":
-			Q.call(-4, -3, 8, 3, Cc); Q.call(-2, -3, 1, 1, S2); Q.call(0, -3, 1, 1, S2); Q.call(2, -4, 3, 3, Cc); Q.call(2, -5, 1, 1, Cc); Q.call(4, -5, 1, 1, Cc); Q.call(-4, -1, 7, 1, S2)
-		elif p.s == "sit" or p.s == "idle":
-			Q.call(-2, -5, 4, 5, Cc); Q.call(0, -4, 2, 3, W); Q.call(-1, -8, 4, 3, Cc); Q.call(-1, -9, 1, 1, Cc); Q.call(2, -9, 1, 1, Cc); Q.call(1, -7, 1, 1, E2); Q.call(-4, -1, 3, 1, S2); Q.call(-5, -2 + wag, 1, 1, S2)
-		else:
-			Q.call(-3, -2, 1, a, Cc); Q.call(-1, -2, 1, b2, Cc); Q.call(2, -2, 1, b2, Cc); Q.call(3, -2, 1, a, Cc); Q.call(-4, -4, 8, 2, Cc); Q.call(3, -3, 1, 1, W)
-			Q.call(3, -7 + hd, 4, 3, Cc); Q.call(3, -8 + hd, 1, 1, Cc); Q.call(6, -8 + hd, 1, 1, Cc); Q.call(5, -6 + hd, 1, 1, E2); Q.call(-5, -7, 1, 3, Cc); Q.call(-6, -8 + wag, 1, 1, Cc)
+	var pose = "walk" if mv else "sleep" if p.s == "sleep" else "eat" if p.s == "eat" else "sit"
+	if p.s == "dance":
+		pose = "walk"
+	pet_sprite(p.k, pose, x, y, f, p.walk if mv else (tp if p.s == "dance" else 0.0))
+	# a wagging tail when happy: a pixel that flicks above the rump
+	if (pose == "sit" or pose == "walk") and wag == 1 and P0.h > 60:
+		var tx = x - (7 if p.k == "dog" else 6) * f
+		R(tx, y - (9 if p.k == "dog" else 8), 1, 1, C("#c8873e") if p.k == "dog" else C("#b8682a"))
 	if p.s == "sleep":
-		text(x + 2 * f, y - 7 - fmod(tp * 4, 6), "z", 5, Color(0.9, 0.95, 1, 0.8))
+		text(x + 5 * f, y - 9 - fmod(tp * 4, 6), "z", 5, Color(0.9, 0.95, 1, 0.8))
 	if P0.h < 25 and p.s != "to_bowl" and p.s != "eat" and int(tp * 2) % 2 == 0:
 		R(x - 3, y - 19, 8, 6, C("#e8f4ff")); R(x - 2, y - 16, 6, 2, C("#ff4fd8"))
 	if p.heart > 0:
