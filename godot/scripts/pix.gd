@@ -433,6 +433,11 @@ func held(kind: String, x: float, y: float, row: int, seed := 0.0) -> void:
 			R(hx, hy, 2, 4, C("#4ff3ff") if kind == "can" else C("#c6ff4f")); R(hx, hy, 2, 1, C("#c8d0dc"))
 		"snack":
 			R(hx, hy, 3, 4, C("#ff8a3d")); R(hx, hy + 2, 3, 1, C("#ffe24f"))
+		"wine":
+			R(hx, hy, 3, 2, C("#8a1a3a")); R(hx, hy, 3, 1, Color(1, 1, 1, 0.35)); R(hx + 1, hy + 2, 1, 2, C("#e8eef4")); R(hx, hy + 4, 3, 1, C("#e8eef4"))
+		"cocktail":
+			R(hx - 1, hy, 4, 1, C("#ff4fd8")); R(hx, hy + 1, 2, 1, C("#ff4fd8")); R(hx + 0.5, hy + 2, 1, 2, C("#e8eef4")); R(hx, hy + 4, 2, 1, C("#e8eef4"))
+			R(hx + 2, hy - 1, 1, 1, C("#ffd27a"))
 		"kroket":
 			R(hx, hy, 2, 4, C("#a0642a")); R(hx, hy, 2, 1, C("#c88a4a")); R(hx, hy + 3, 2, 1, C("#e8e4dc"))
 		"waffle":

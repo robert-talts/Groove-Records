@@ -150,3 +150,11 @@ func _build() -> void:
 	b = _len(0.6); _noise(b, 0.0, 0.08, 0.7, 0.7); _bell(b, 0.05, 1760.0, 0.12, 0.2); _bell(b, 0.1, 2217.0, 0.12, 0.2); bank["pop"] = _wav(b)
 	# muffled club kick heard from the street
 	b = _len(0.35); _tone(b, 0.0, 0.3, 110, 42, 0.8); bank["thump"] = _wav(b)
+	# the needle settling into the groove: a soft thump, then vinyl crackle
+	b = _len(1.2); _tone(b, 0.0, 0.1, 70, 40, 0.5); _noise(b, 0.0, 0.04, 0.35, 0.6)
+	for i in 14:
+		_noise(b, 0.08 + i * 0.075 + fmod(i * 0.37, 0.05), 0.008, 0.25 * (1.0 - i / 16.0), 0.9)
+	_noise(b, 0.05, 1.1, 0.05, 0.1, 1.0)
+	bank["needle"] = _wav(b)
+	# the needle lifting off: a little scratch
+	b = _len(0.2); _noise(b, 0.0, 0.06, 0.3, 0.85); _tone(b, 0.0, 0.05, 900, 300, 0.1); bank["lift"] = _wav(b)

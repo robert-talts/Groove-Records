@@ -6,6 +6,7 @@ signal changed
 signal toast(msg: String)
 signal ask(e: Dictionary)  # {t, x, o: [[label, Callable(returns String)]]}
 signal robbery
+signal heatwave_hits
 
 ## Time: a day is 3 minutes at 1x (morning to night), and a month is 3 days.
 const DAY := 180.0
@@ -367,6 +368,14 @@ const CLUB_STAFF := [
 	{"id": "bar", "n": "Bartender", "w": 144.0, "d": "Pours up to 150 beers a night. No bartenders, no beer sales."},
 	{"id": "bouncer", "n": "Bouncer", "w": 160.0, "d": "Each one keeps order for 150 guests. Without them, fights break out."},
 	{"id": "dj", "n": "Resident DJ", "w": 280.0, "d": "Draws a bigger crowd every night and lifts the club's rep."},
+	{"id": "mgr", "n": "Bar manager", "w": 200.0, "max": 1, "d": "Reorders beer, wine and cocktail stock after every night so the bar never runs dry. Stock is charged at cost."},
+]
+## What the bar sells: stock key, name, unit, units per order, order cost, price per drink,
+## share of the drinks people order when it's on the menu, and bartender effort per drink.
+const DRINKS := [
+	{"id": "beer", "n": "Beer", "unit": "crate", "size": 48, "cost": 60.0, "price": 5.0, "share": 0.65, "effort": 1.0},
+	{"id": "wine", "n": "Wine", "unit": "case", "size": 60, "cost": 130.0, "price": 8.0, "share": 0.15, "effort": 1.0},
+	{"id": "cock", "n": "Cocktails", "unit": "batch", "size": 40, "cost": 170.0, "price": 13.0, "share": 0.2, "effort": 2.0},
 ]
 const CLUB_ENTRY := [["Cheap", 8.0, 1.3], ["Fair", 15.0, 1.0], ["Pricey", 25.0, 0.7]]
 const BEER_CRATE := 48
@@ -382,7 +391,8 @@ const CLUB_EVENTS := [
 
 
 func new_club() -> Dictionary:
-	return {"seen": 0, "owned": false, "name": "Trouw", "entry": 1, "beer": 0, "staff": {"bar": 0, "bouncer": 0, "dj": 0}, "rep": 50.0, "last": {}, "balcony": false}
+	return {"seen": 0, "owned": false, "name": "Trouw", "entry": 1, "beer": 0, "wine": 0, "cock": 0, "menu": {"wine": false, "cock": false},
+		"staff": {"bar": 0, "bouncer": 0, "dj": 0, "mgr": 0}, "rep": 50.0, "last": {}, "balcony": false}
 
 
 const BALCONY_COST := 15000.0
@@ -420,14 +430,18 @@ func buy_club() -> bool:
 	s.club.owned = true
 	s.club.name = "De Pers"
 	s.club.beer = BEER_CRATE * 4
-	s.club.staff = {"bar": 1, "bouncer": 1, "dj": 0}
+	s.club.staff = {"bar": 1, "bouncer": 1, "dj": 0, "mgr": 0}
 	say("You bought the club for %s. It comes with one bartender, one bouncer and 4 crates of beer." % money(c))
 	changed.emit()
 	return true
 
 
 func club_hire(id: String, n: int) -> void:
-	s.club.staff[id] = clampi(int(s.club.staff.get(id, 0)) + n, 0, 6)
+	var mx = 6
+	for w in CLUB_STAFF:
+		if w.id == id:
+			mx = int(w.get("max", 6))
+	s.club.staff[id] = clampi(int(s.club.staff.get(id, 0)) + n, 0, mx)
 	changed.emit()
 
 
@@ -447,13 +461,35 @@ func book_club_event(id: String) -> bool:
 
 
 func club_restock(crates: int) -> bool:
-	var c = BEER_CRATE_COST * crates * K()
-	if s.cash < c:
+	return club_order("beer", crates)
+
+
+func drink(id: String) -> Dictionary:
+	for d in DRINKS:
+		if d.id == id:
+			return d
+	return DRINKS[0]
+
+
+## Order n crates/cases/batches of a drink for the club. Wine and cocktails go on the menu
+## the first time you order them.
+func club_order(id: String, n: int, quiet := false) -> bool:
+	var d = drink(id)
+	var c = d.cost * n * K()
+	if s.cash < c or n <= 0:
 		return false
 	s.cash -= c
-	Sfx.play("clink")
-	s.club.beer = int(s.club.beer) + BEER_CRATE * crates
-	changed.emit()
+	if not quiet:
+		Sfx.play("clink")
+	s.club[id] = int(s.club.get(id, 0)) + d.size * n
+	if id != "beer":
+		if not s.club.has("menu"):
+			s.club.menu = {}
+		if not s.club.menu.get(id, false) and not quiet:
+			say("%s is on the menu at %s now." % [d.n, s.club.name], false)
+		s.club.menu[id] = true
+	if not quiet:
+		changed.emit()
 	return true
 
 
@@ -477,20 +513,49 @@ func club_night() -> float:
 		demand *= 1.1
 	var guests = int(minf(demand, minf(cap, door_cap)))
 	var want = int(guests * (ev[4] if ev else 2.0))
-	var beers = mini(want, mini(int(st.bar) * 150, int(C.beer)))
-	C.beer = int(C.beer) - beers
-	var rev = (guests * e[1] * k + beers * BEER_PRICE * k) * NIGHT
+	# the drinks order splits across what's on the menu; anything missing goes half to beer
+	var menu: Dictionary = C.get("menu", {})
+	var wants := {}
+	var spill = 0.0
+	for d in DRINKS:
+		if d.id == "beer" or menu.get(d.id, false):
+			wants[d.id] = want * d.share
+		else:
+			spill += want * d.share * 0.5
+	wants.beer += spill
+	# bartenders pour 150 drinks a night each; a cocktail takes twice as long
+	var effort = 0.0
+	for d in DRINKS:
+		effort += wants.get(d.id, 0.0) * d.effort
+	var f = minf(1.0, int(st.bar) * 150.0 / maxf(effort, 1.0))
+	var served := {}
+	var drink_rev = 0.0
+	var want_total = 0.0
+	var served_total = 0
+	for d in DRINKS:
+		if not wants.has(d.id):
+			continue
+		var n = mini(int(wants[d.id] * f), int(C.get(d.id, 0)))
+		C[d.id] = int(C.get(d.id, 0)) - n
+		served[d.id] = n
+		drink_rev += n * d.price * k
+		want_total += wants[d.id]
+		served_total += n
+	var beers = int(served.get("beer", 0))
+	var rev = (guests * e[1] * k + drink_rev) * NIGHT
 	var wages = 0.0
 	for w in CLUB_STAFF:
-		wages += int(st[w.id]) * w.w
+		wages += int(st.get(w.id, 0)) * w.w
 	var costs = (wages + CLUB_RENT) * k * NIGHT
 	var net = rev - costs
 	s.cash += net
 	var target = 40.0 + (4.0 if C.balcony else 0.0) + int(st.dj) * 12.0 + (5.0 if int(C.entry) == 0 else -5.0 if int(C.entry) == 2 else 0.0) + (ev[5] * 3.0 if ev else 0.0)
 	var notes = []
-	if want > 0 and beers < want * 0.7:
+	if want > 0 and served_total < want_total * 0.7:
 		target -= 15.0
 		notes.append("the bar ran dry" if int(C.beer) == 0 else "the bar couldn't keep up")
+	if menu.get("wine", false) and menu.get("cock", false) and served.get("wine", 0) > 0 and served.get("cock", 0) > 0:
+		target += 4.0  # a proper bar: wine and cocktails as well as beer
 	if guests > door_cap - 5 and demand > door_cap:
 		notes.append("a queue round the block")
 	if int(st.bouncer) == 0 and guests > 40 and randf() < 0.45:
@@ -501,9 +566,29 @@ func club_night() -> float:
 		s.flags.packed = 1
 	if ev:
 		notes.push_front(ev[1])
-	C.last = {"guests": guests, "beers": beers, "rev": rev, "costs": costs, "net": net, "notes": notes}
-	if int(C.beer) < BEER_CRATE * 2:
-		say("%s is almost out of beer (%d left). Restock it in the Club tab." % [C.name, int(C.beer)], false)
+	# the bar manager tops every drink back up to what tonight's crowd got through, plus a margin
+	var restock = 0.0
+	if int(st.get("mgr", 0)) > 0:
+		for d in DRINKS:
+			if not wants.has(d.id):
+				continue
+			# enough for what actually got poured tonight, plus a 30% cushion
+			var need = maxf(served.get(d.id, 0) * 1.3, d.size * 0.5) - int(C.get(d.id, 0))
+			if need > 0:
+				var n = int(ceil(need / d.size))
+				var cash0 = s.cash
+				while n > 0 and not club_order(d.id, n, true):
+					n -= 1
+				restock += cash0 - s.cash
+		if restock > 0:
+			notes.append("the manager reordered stock for %s" % money(restock))
+	C.last = {"guests": guests, "beers": beers, "served": served, "rev": rev, "costs": costs, "net": net, "notes": notes, "restock": restock}
+	if int(st.get("mgr", 0)) == 0:
+		if int(C.beer) < BEER_CRATE * 2:
+			say("%s is almost out of beer (%d left). Restock it in the Club tab." % [C.name, int(C.beer)], false)
+		for d in DRINKS:
+			if d.id != "beer" and menu.get(d.id, false) and int(C.get(d.id, 0)) < d.size / 2:
+				say("%s is running low on %s (%d left)." % [C.name, d.n.to_lower(), int(C.get(d.id, 0))], false)
 	return net
 
 
@@ -827,6 +912,7 @@ func month_start() -> void:
 	var y2 = 2070.0 + s.m / 12.0
 	if heatwave() and not (posmod(int(s.m), 12) == 7 and int(s.m / 12) % 2 == 1):
 		say("HEATWAVE! Amsterdam hits 41 degrees. Somebody wheeled palm trees onto the canal, and the sunsets have gone full neon.")
+		heatwave_hits.emit()
 	elif heatwave():
 		say("The heatwave rolls on into August. Pastel suits and iced synth-caf everywhere.")
 	for g in GENRES:

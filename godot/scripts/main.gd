@@ -99,7 +99,7 @@ var speed := 1.0
 var paused := true
 var smoke_t := 0.0
 var puffs := []
-var pl := {"walk_on": false, "scene": "in", "pos": Vector2(26, 96), "path": [], "act": {}, "face": 0, "moving": false, "walk": 0.0, "seat": -1, "ride": "", "drive": false, "dance": false}
+var pl := {"walk_on": false, "scene": "in", "pos": Vector2(26, 96), "path": [], "act": {}, "face": 0, "moving": false, "walk": 0.0, "seat": -1, "ride": "", "drive": false, "dance": false, "spd": 0.0, "coast": Vector2.ZERO}
 
 var ui: CanvasLayer
 var lbl := {}
@@ -129,6 +129,10 @@ var world_base := Vector2.ZERO
 ## Zoom on the world view (1x, 1.5x, 2x), centred on the shopkeeper; the +/- buttons set it.
 var zoom := 1.0
 var zoom_box: HBoxContainer
+var kmh_box: PanelContainer
+var kmh_lbl: Label
+var engine
+const EngineAudio := preload("res://scripts/engine_audio.gd")
 var fx_on := true
 var fx_btn: Button
 var theme: Theme
@@ -237,6 +241,7 @@ func _ready() -> void:
 	Game.changed.connect(_rebuild)
 	Game.ask.connect(func(e): events.append(e); _next_event())
 	Game.robbery.connect(_start_robbery)
+	Game.heatwave_hits.connect(_heatwave_card)
 	_title()
 
 
@@ -254,6 +259,8 @@ func _relayout() -> void:
 	hl.offset = Vector2(0, oy)
 	if zoom_box:
 		zoom_box.position = Vector2(vs.x - ox - 118, 664)
+	if kmh_box:
+		kmh_box.position = Vector2(vs.x - ox - 196, 600)
 	if hud_panel:
 		hud_panel.position = Vector2(-ox, 720)
 		hud_panel.size = Vector2(vs.x, 360)
@@ -344,6 +351,7 @@ func _process(dt: float) -> void:
 			pl.stun -= dt
 		else:
 			_update_player(dt)
+	_vehicle_hud()
 	shop.visible = pl.scene == "in"
 	street.visible = pl.scene == "out"
 	casino.visible = pl.scene == "casino"
@@ -529,7 +537,21 @@ func _update_player(dt: float) -> void:
 	var base = 45.0 if pl.drive else 140.0 if pl.ride == "moto" else 75.0 if pl.ride == "bike" else 58.0 if pl.ride == "skate" else 34.0
 	var sp = base * (1.6 if Game.volt > 0 and pl.ride == "" and not pl.drive else 1.0) * dt
 	var k = Vector2(Input.get_axis("move_left", "move_right"), Input.get_axis("move_up", "move_down"))
+	var veh = _vehicle_kind()
+	if veh != "":
+		# vehicles build up speed and coast to a stop instead of moving at a fixed pace
+		var going = k != Vector2.ZERO or pl.path.size() > 0
+		_vehicle_speed(veh, going, dt)
+		sp *= maxf(pl.spd, 0.12)
+		if not going and pl.spd > 0.03 and pl.get("coast", Vector2.ZERO) != Vector2.ZERO:
+			var cp = pl.pos + pl.coast * base * dt * pl.spd
+			if _ok(cp):
+				pl.pos = cp
+				pl.moving = true; pl.walk += dt
+				return
+			pl.spd = 0.0
 	if k != Vector2.ZERO:
+		pl.coast = k.normalized() if veh != "" else Vector2.ZERO
 		pl.path = []; pl.act = {}; pl.seat = -1; street.fishing = null; pl.dance = false; pl.couch = false
 		pl.face = (2 if k.x < 0 else 3) if absf(k.x) > absf(k.y) else (1 if k.y < 0 else 0)
 		var np = pl.pos + k.normalized() * sp
@@ -550,6 +572,7 @@ func _update_player(dt: float) -> void:
 			_leave_hb()
 		return
 	if pl.path.size() > 0:
+		pl.coast = Vector2.ZERO  # clicked journeys stop where you clicked
 		var t: Vector2 = pl.path[0]
 		var d: Vector2 = t - pl.pos
 		if d.length() > 0.3:
@@ -566,6 +589,50 @@ func _update_player(dt: float) -> void:
 		pl.walk += dt
 	else:
 		pl.moving = false
+
+
+## What you're riding, for the engine sound and speedometer: "boat", "moto", "bike", "skate" or "".
+func _vehicle_kind() -> String:
+	if pl.scene != "out":
+		return ""
+	return "boat" if pl.drive else String(pl.ride)
+
+
+## Throttle up while moving and ease off when you let go. The skateboard only speeds up when
+## you push off with your foot (every 0.7 s while moving), then rolls and slows.
+func _vehicle_speed(veh: String, going: bool, dt: float) -> void:
+	var up = {"moto": 0.85, "boat": 0.3, "bike": 0.7}.get(veh, 0.0)
+	var down = {"moto": 0.9, "boat": 0.28, "bike": 0.6, "skate": 0.45}.get(veh, 1.0)
+	if going and veh == "skate":
+		pl.push_t = pl.get("push_t", 0.0) - dt
+		pl.spd = maxf(0.0, pl.spd - 0.12 * dt)
+		if pl.push_t <= 0.0 and pl.spd < 0.95:
+			pl.spd = minf(1.0, pl.spd + 0.32)
+			pl.push_t = 0.7
+			pl.kick = 0.3
+			engine.push()
+	elif going:
+		pl.spd = move_toward(pl.spd, 1.0, up * dt)
+	else:
+		pl.spd = move_toward(pl.spd, 0.0, down * dt)
+		pl.push_t = 0.0
+	pl.kick = maxf(0.0, pl.get("kick", 0.0) - dt)
+
+
+const TOP_KMH := {"moto": 92.0, "boat": 11.0, "bike": 24.0, "skate": 19.0}
+
+
+## Engine sound and the km/h box, every frame.
+func _vehicle_hud() -> void:
+	var veh = _vehicle_kind() if pl.walk_on and not title_mode else ""
+	if veh == "":
+		pl.spd = 0.0
+	engine.kind = veh if veh != "bike" else ""
+	engine.spd = pl.get("spd", 0.0)
+	if kmh_box:
+		kmh_box.visible = veh != "" and overlay == null and story == null and cine == null
+		if kmh_box.visible:
+			kmh_lbl.text = "%d km/h" % roundi(pl.spd * TOP_KMH.get(veh, 20.0))
 
 
 func _ok(p: Vector2) -> bool:
@@ -872,21 +939,28 @@ func _dealer_choice(c: float) -> void:
 		v.add_child(h))
 
 
+## At the bar: a beer, a glass of wine or a cocktail. On the house once the club is yours.
+const BAR_MENU := [["beer", "A cold beer", 1.0, "You grab a cold beer and lean on the bar."],
+	["wine", "A glass of red", 1.6, "A glass of house red. Surprisingly decent for a rave."],
+	["cocktail", "A Neon Negroni", 2.6, "The bartender lights the orange peel on fire. It glows pink."],
+	["cocktail", "A Canal Mule", 2.4, "Ginger, lime and something the bartender won't name. Copper mug and all."]]
+
+
 func _club_bar() -> void:
 	var C: Dictionary = Game.s.club
-	if C.owned:
-		Game.say("You pour yourself one on the house. %d beers left behind the bar." % int(C.beer), false)
-		Sfx.play("clink")
-		give("beer")
-		return
-	var c = roundf(Game.BEER_PRICE * Game.K())
-	if Game.s.cash < c:
-		Game.say("You can't afford a beer. Rough night.", false)
-		return
-	Game.s.cash -= c
-	Game.say("You grab a cold beer (%s) and lean on the bar." % Game.money(c), false)
-	Sfx.play("clink")
-	give("beer")
+	popup("The bar" if not C.owned else "Your bar at " + C.name, func(v):
+		v.add_child(label("The bartender slides a menu over. The bass rattles the glasses." if not C.owned else "Your bartender grins. \"The usual, boss? It's on the house.\"", 17))
+		var col = VBoxContainer.new()
+		for it in BAR_MENU:
+			var c = 0.0 if C.owned else roundf(Game.BEER_PRICE * Game.K() * it[2])
+			col.add_child(btn("%s (%s)" % [it[1], "free" if C.owned else Game.money(c)], func():
+				close_popup()
+				Game.s.cash -= c
+				Game.say(it[3], false)
+				Sfx.play("clink")
+				give(it[0]), Game.s.cash < c))
+		col.add_child(btn("Never mind", close_popup))
+		v.add_child(col))
 
 
 func _leave_casino() -> void:
@@ -905,7 +979,7 @@ func _leave_hb() -> void:
 
 func start_drive() -> void:
 	_dismount()
-	pl.drive = true; pl.pos = Vector2(Game.s.hbx + 21, 137); pl.path = []; street.fishing = null
+	pl.drive = true; pl.pos = Vector2(Game.s.hbx + 21, 137); pl.path = []; street.fishing = null; pl.spd = 0.0; pl.coast = Vector2.ZERO
 	Game.say("You take the wheel. The little engine putters to life.", false)
 
 
@@ -915,7 +989,7 @@ func _stop_drive() -> void:
 
 
 func _mount(k: String) -> void:
-	pl.ride = k; pl.pos = Vector2(street.park[k], 129); pl.path = []; pl.face = 3; pl.dance = false
+	pl.ride = k; pl.pos = Vector2(street.park[k], 129); pl.path = []; pl.face = 3; pl.dance = false; pl.spd = 0.0; pl.coast = Vector2.ZERO
 	Sfx.play({"moto": "moto", "skate": "board", "bike": "bike_bell"}.get(k, "board"), -2)
 	Game.say("VRRRM. The motorcycle roars to life." if k == "moto" else "You kick off on your skateboard." if k == "skate" else "You hop on your bike. Ring ring!", false)
 
@@ -1409,6 +1483,24 @@ func _vip_after(c: Dictionary) -> void:
 
 
 const CityView := preload("res://scripts/city_view.gd")
+const HeatwaveView := preload("res://scripts/heatwave_view.gd")
+
+
+## The heatwave's title card: shown when July arrives (after whatever popup is open closes).
+func _heatwave_card() -> void:
+	if overlay != null or convo != null:
+		get_tree().create_timer(1.0).timeout.connect(_heatwave_card)
+		return
+	Sfx.play("jackpot", -6)
+	popup("Heatwave", func(v):
+		var hv = HeatwaveView.new()
+		hv.custom_minimum_size = Vector2(1024, 576)
+		v.add_child(hv)
+		v.add_child(label("It's July, and the North Sea air has gone tropical. For the whole month (and August too, every other year) Amsterdam bakes at 41 degrees: palm trees on the canal, pastel suits, neon sunsets and a striped sun over the water.", 16, Color("#ffd2ec")))
+		v.add_child(label("The sunsets go neon and the canal goes full Miami. Enjoy it while it lasts, and keep the crates full.", 16, Color("#93e8ff")))
+		v.add_child(btn("Stay cool", close_popup)))
+	if overlay:
+		overlay.custom_minimum_size = Vector2(1080, 0)
 
 
 ## A big postcard of a branch city: your storefront in its own skyline.
@@ -1475,6 +1567,26 @@ func _build_ui() -> void:
 	toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	toasts.theme = theme
 	ui.add_child(toasts)
+	# the speedometer, shown while you ride or steer the boat
+	engine = EngineAudio.new()
+	add_child(engine)
+	kmh_box = PanelContainer.new()
+	var ksb = StyleBoxFlat.new()
+	ksb.bg_color = Color(0.03, 0.04, 0.08, 0.85)
+	ksb.border_color = Color("#4ff3ff")
+	ksb.set_border_width_all(2)
+	ksb.set_content_margin_all(8)
+	kmh_box.add_theme_stylebox_override("panel", ksb)
+	kmh_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	kmh_lbl = Label.new()
+	kmh_lbl.add_theme_font_override("font", PIX_FONT)
+	kmh_lbl.add_theme_font_size_override("font_size", 20)
+	kmh_lbl.add_theme_color_override("font_color", Color("#c6ff4f"))
+	kmh_lbl.custom_minimum_size = Vector2(150, 0)
+	kmh_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	kmh_box.add_child(kmh_lbl)
+	kmh_box.visible = false
+	ui.add_child(kmh_box)
 	zoom_box = HBoxContainer.new()
 	zoom_box.add_theme_constant_override("separation", 6)
 	zoom_box.theme = theme
@@ -1846,7 +1958,7 @@ func _rebuild() -> void:
 				_note("You don't own a club yet. Visit the old printing house past the Huis van Geluk.")
 				return
 			var hdr = HBoxContainer.new()
-			hdr.add_child(label("%s  ·  rep %d  ·  %d beers in stock" % [C.name, int(C.rep), int(C.beer)], 16, Color("#ff4fd8")))
+			hdr.add_child(label("%s  ·  rep %d  ·  %d beers, %d wines, %d cocktails in stock" % [C.name, int(C.rep), int(C.beer), int(C.get("wine", 0)), int(C.get("cock", 0))], 16, Color("#ff4fd8")))
 			hdr.add_child(btn("Rename", func(): _club_rename()))
 			content.add_child(hdr)
 			var er = HBoxContainer.new()
@@ -1863,9 +1975,21 @@ func _rebuild() -> void:
 				var bc = Game.balcony_cost()
 				_row(Color("#ff4fd8"), "Balcony", "A mezzanine above the floor: +150 capacity, a bigger crowd, a little rep, and somewhere for the smokers. %s" % Game.money(bc),
 					[btn("Build it", func(): Game.buy_balcony(), Game.s.cash < bc)])
-			var cc = Game.BEER_CRATE_COST * Game.K()
-			_row(Color("#c8a040"), "Beer", "%d in stock · a crate of %d costs %s · each guest drinks about 2, at %s a beer" % [int(C.beer), Game.BEER_CRATE, Game.money(cc), Game.money(Game.BEER_PRICE * Game.K())],
-				[btn("+2 crates", func(): Game.club_restock(2), Game.s.cash < cc * 2), btn("+5 crates", func(): Game.club_restock(5), Game.s.cash < cc * 5)])
+			# the bar: beer, and wine and cocktails once you order some (they go on the menu)
+			var auto = int(C.staff.get("mgr", 0)) > 0
+			for d in Game.DRINKS:
+				var cc = d.cost * Game.K()
+				var on = d.id == "beer" or C.get("menu", {}).get(d.id, false)
+				var info = "%d in stock · a %s of %d costs %s · %s a drink" % [int(C.get(d.id, 0)), d.unit, d.size, Game.money(cc), Game.money(d.price * Game.K())]
+				if not on:
+					info = "Not on the menu yet. Order a %s of %d (%s) to start selling it at %s a drink. Guests who want it settle for beer, or nothing." % [d.unit, d.size, Game.money(cc), Game.money(d.price * Game.K())]
+				elif d.id == "cock":
+					info += " · takes the bartender twice as long"
+				if auto and on:
+					info += " · the bar manager keeps it stocked"
+				var unit_pl = d.unit + ("es" if d.unit.ends_with("ch") else "s")
+				_row({"beer": Color("#c8a040"), "wine": Color("#8a1a3a"), "cock": Color("#ff4fd8")}[d.id], d.n, info,
+					[btn("+2 %s" % unit_pl, Game.club_order.bind(d.id, 2), Game.s.cash < cc * 2), btn("+5 %s" % unit_pl, Game.club_order.bind(d.id, 5), Game.s.cash < cc * 5)])
 			var booked = String(Game.s.get("club_event", ""))
 			var evrow = HBoxContainer.new()
 			evrow.add_child(label("Tonight:  ", 16))
@@ -1879,14 +2003,17 @@ func _rebuild() -> void:
 			if booked == "":
 				_note("Book a theme night for tonight (one at a time). It runs when the day ends.", Color("#93a8cc"))
 			for w in Game.CLUB_STAFF:
-				var nn = int(C.staff[w.id])
-				_row(Color("#3a5a7a"), "%s × %d" % [w.n, nn], "%s · %s a night each" % [w.d, Game.money(w.w * Game.K() * Game.NIGHT)],
-					[btn("Hire", Game.club_hire.bind(w.id, 1), nn >= 6), btn("Let go", Game.club_hire.bind(w.id, -1), nn <= 0)])
+				var nn = int(C.staff.get(w.id, 0))
+				var mx = int(w.get("max", 6))
+				_row(Color("#3a5a7a"), ("%s × %d" % [w.n, nn]) if mx > 1 else (w.n + (" (hired)" if nn > 0 else "")), "%s · %s a night%s" % [w.d, Game.money(w.w * Game.K() * Game.NIGHT), " each" if mx > 1 else ""],
+					[btn("Hire", Game.club_hire.bind(w.id, 1), nn >= mx), btn("Let go", Game.club_hire.bind(w.id, -1), nn <= 0)])
 			var L: Dictionary = C.last
 			if L.is_empty():
 				_note("Your first night as owner happens at the end of today.", Color("#4ff3ff"))
 			else:
-				_note("Last night: %d guests, %d beers · takings %s · wages & rent %s · net %s%s" % [int(L.guests), int(L.beers), Game.money(L.rev), Game.money(L.costs), Game.money(L.net),
+				var sv: Dictionary = L.get("served", {"beer": L.beers})
+				var drinks = ", ".join(Game.DRINKS.filter(func(d): return sv.has(d.id)).map(func(d): return "%d %s" % [int(sv[d.id]), {"beer": "beers", "wine": "wines", "cock": "cocktails"}[d.id]]))
+				_note("Last night: %d guests, %s · takings %s · wages & rent %s · net %s%s" % [int(L.guests), drinks, Game.money(L.rev), Game.money(L.costs), Game.money(L.net),
 					(" · " + ", ".join(L.notes)) if L.notes.size() > 0 else ""], Color("#5dff9a") if L.net >= 0 else Color("#ff8a8a"))
 		"charts":
 			content.add_child(label("What people want, " + Game.date_str(Game.s.m), 16, Color("#c6ff4f")))

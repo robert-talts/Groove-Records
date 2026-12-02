@@ -544,7 +544,29 @@ func open_chess(i: int) -> void:
 				var a = roundf(st * K())
 				bs.append(m.btn(("Rematch" if ch.st == "done" else "Play") + " for " + money(a), chess_start.bind(a), G.s.cash < a))
 			bs.append(m.btn("Stand up", func(): ch = null; m.close_popup()))
-			hrow(v, bs))
+			hrow(v, bs)
+			# or name your own stake: any amount you can cover
+			var row = HBoxContainer.new()
+			row.alignment = BoxContainer.ALIGNMENT_CENTER
+			row.add_theme_constant_override("separation", 10)
+			row.add_child(m.label("Your own wager: €", 16))
+			var le = LineEdit.new()
+			le.placeholder_text = "any amount"
+			le.custom_minimum_size = Vector2(220, 0)
+			row.add_child(le)
+			var go = func():
+				var a = roundf(float(le.text.replace(",", "").replace("€", "").strip_edges()))
+				if a <= 0:
+					ch.msg = "THE STAKE MUST BE MORE THAN NOTHING, HUMAN."
+					ch.msg_l.text = ch.msg
+				elif a > G.s.cash:
+					ch.msg = "YOU DO NOT HAVE %s. I CHECKED." % money(a)
+					ch.msg_l.text = ch.msg
+				else:
+					chess_start(a)
+			le.text_submitted.connect(func(_t): go.call())
+			row.add_child(m.btn("Play for this", go))
+			v.add_child(row))
 
 
 func _chess_fill(bd) -> void:
@@ -702,17 +724,49 @@ func open_vend(i: int) -> void:
 				G.s.vends[str(i)] = 1
 				G.say("You bought the vending machine %s. It'll pay out every month." % info[1].to_lower())
 				open_vend(i), G.s.cash < pr))
-		for it in VITEMS:
+		# the machine up close: click a row (or a button) and watch it drop into the tray
+		var vv = VendView.new()
+		vv.machine = i
+		vv.prices = VITEMS.map(func(it): return "FREE" if own else money(it[3] * K()))
+		vv.custom_minimum_size = Vector2(880, 495)
+		var try_buy = func(row: int):
+			var c = 0.0 if own else VITEMS[row][3] * K()
+			if vv.busy:
+				return
+			if G.s.cash < c:
+				vv.display = "NO $"
+				return
+			G.s.cash -= c
+			vv.vend(row)
+		vv.pick.connect(try_buy)
+		vv.dropped.connect(func(row): vend_got(VITEMS[row][0]))
+		v.add_child(vv)
+		var grid = GridContainer.new()
+		grid.columns = 2
+		for k in VITEMS.size():
+			var it = VITEMS[k]
 			var c = 0.0 if own else it[3] * K()
-			col.add_child(m.btn("%s (%s): %s" % [it[1], "free" if own else money(c), it[2]], vend_buy.bind(it[0], c), G.s.cash < c))
+			grid.add_child(m.btn("%s (%s): %s" % [it[1], "free" if own else money(c), it[2]], try_buy.bind(k), G.s.cash < c))
+		col.add_child(grid)
 		col.add_child(m.btn("Walk away", m.close_popup))
 		v.add_child(col))
+	if m.overlay:
+		m.overlay.custom_minimum_size = Vector2(940, 0)
 
 
+const VendView := preload("res://scripts/vend_view.gd")
+
+
+## Kept for old callers: pay and get the item straight away.
 func vend_buy(id: String, c: float) -> void:
 	G.s.cash -= c
-	Sfx.play("vend")
+	vend_got(id)
 	m.close_popup()
+
+
+## The item is in the tray: take it. The popup stays open so you can buy another.
+func vend_got(id: String) -> void:
+	Sfx.play("vend")
 	match id:
 		"cigs":
 			G.s.cigs += 10

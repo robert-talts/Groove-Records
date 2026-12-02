@@ -3,6 +3,13 @@ extends Pix
 
 var pl: Dictionary
 var music := false
+# the record player: platter speed 0..1, tonearm swing 0 (rest) .. 1 (over the record),
+# needle drop 0 (lifted) .. 1 (in the groove), platter angle, and how long the close-up stays up
+var spin := 0.0
+var swing := 0.0
+var drop := 0.0
+var rot := 0.0
+var zoom_t := 0.0
 
 
 var channel := 0
@@ -33,7 +40,105 @@ func click(p: Vector2) -> Dictionary:
 
 func _process(dt: float) -> void:
 	tp += dt
+	_deck_step(dt)
 	queue_redraw()
+
+
+## Start: the platter spins up, the arm swings over the lead-in and the needle lowers into the
+## groove (crackle). Stop: the needle lifts, the arm swings home and the platter winds down.
+func _deck_step(dt: float) -> void:
+	var was_down = drop >= 1.0
+	var was_up = drop > 0.0
+	if music:
+		spin = move_toward(spin, 1.0, dt * 0.8)
+		if spin > 0.55:
+			swing = move_toward(swing, 1.0, dt * 0.9)
+		if swing >= 1.0:
+			drop = move_toward(drop, 1.0, dt * 1.1)
+	else:
+		drop = move_toward(drop, 0.0, dt * 2.2)
+		if drop <= 0.0:
+			swing = move_toward(swing, 0.0, dt * 0.9)
+			spin = move_toward(spin, 0.0, dt * 0.45)
+	if drop >= 1.0 and not was_down:
+		Sfx.play("needle", -4)
+	if was_up and drop <= 0.0 and not music:
+		Sfx.play("lift", -6)
+	rot = fmod(rot + spin * dt * TAU * 0.55, TAU)
+	var busy = (music and drop < 1.0) or (not music and (swing > 0.0 or spin > 0.0))
+	zoom_t = 1.4 if busy else maxf(0.0, zoom_t - dt)
+
+
+## The record player, drawn with its top-left at (ox, oy). top_only skips the cabinet
+## (for the close-up).
+func _deck(ox: float, oy: float, top_only := false) -> void:
+	if not top_only:
+		R(ox, oy + 8, 30, 12, C("#3a2214")); R(ox + 1, oy + 9, 28, 1, C("#5a3820"))
+		R(ox + 3, oy + 12, 11, 6, C("#2a1810")); R(ox + 16, oy + 12, 11, 6, C("#2a1810"))
+		for k in 3:
+			disc(ox + 5 + k * 3, oy + 15, C("#4ff3ff"), 1.2)
+	# plinth: a lit top face and a darker front lip, with the start button and speed light
+	R(ox + 1, oy + 1, 28, 5, C("#6a4428")); R(ox + 1, oy + 6, 28, 2, C("#3a2214"))
+	R(ox + 2, oy + 6.5, 2, 1, C("#5dff9a") if spin > 0.05 else C("#1a3a24"))
+	R(ox + 5, oy + 6.5, 2, 1, C("#c8d0dc"))
+	# platter and record (seen at a low angle, so squashed), its label turning with the platter
+	var cx = ox + 12.0
+	var cy = oy + 3.5
+	draw_set_transform(Vector2(cx, cy) + get_meta("tx", Vector2.ZERO) if not top_only else Vector2.ZERO, 0, Vector2(1, 0.3))
+	if top_only:
+		draw_set_transform_matrix(get_meta("zoom_tf") * Transform2D(0, Vector2(1, 0.3), 0, Vector2(cx, cy)))
+	draw_circle(Vector2.ZERO, 10.0, C("#8a8a94"))
+	draw_circle(Vector2.ZERO, 9.2, C("#0c0c10"))
+	for r in [7.6, 6.2, 4.8]:
+		draw_arc(Vector2.ZERO, r, 0, TAU, 28, Color(1, 1, 1, 0.1), 0.35)
+	# a fixed sheen and a few groove flecks that ride round with the record
+	draw_arc(Vector2.ZERO, 7.0, -2.4, -1.6, 8, Color(1, 1, 1, 0.28), 1.2)
+	for k in 3:
+		var a = rot + k * 2.1
+		draw_circle(Vector2(cos(a), sin(a)) * (5.5 + k), 0.45, Color(1, 1, 1, 0.35))
+	draw_circle(Vector2.ZERO, 3.0, C("#ff4fd8"))
+	draw_circle(Vector2(cos(rot), sin(rot)) * 1.9, 0.7, C("#ffd27a"))
+	draw_circle(Vector2.ZERO, 0.5, C("#c8d0dc"))
+	if top_only:
+		draw_set_transform_matrix(get_meta("zoom_tf"))
+	else:
+		draw_set_transform(get_meta("tx", Vector2.ZERO))
+	# tonearm: pivot post at the back right, swinging from its rest to the lead-in groove
+	var pv = Vector2(ox + 26, oy + 1.5)
+	var a0 = Vector2(-0.6, 5.0).angle()
+	var a1 = Vector2(-7.4, 2.0).angle()
+	var e = swing * swing * (3.0 - 2.0 * swing)
+	var ang = lerpf(a0, a1, e)
+	var lift = (1.0 - drop) * 1.6
+	var head = pv + Vector2(cos(ang), sin(ang)) * Vector2(-0.6, 5.0).length() * lerpf(1.0, 1.5, e) - Vector2(0, lift)
+	draw_line(pv - Vector2(cos(ang), sin(ang)) * 2.0, pv, C("#5a5a64"), 1.4)
+	R(pv.x - 1, pv.y - 1, 2, 3, C("#2a2a32")); R(pv.x - 0.5, pv.y - 1.5, 1, 1, C("#c8d0dc"))
+	draw_line(pv - Vector2(0, lift * 0.4), head, C("#d8dce4"), 0.6)
+	R(head.x - 1.2, head.y - 0.5, 2, 1.2, C("#2a2a32"))
+	if drop > 0.0 and drop < 1.0 or (swing > 0 and drop <= 0):
+		# a soft shadow under the lifted needle shows it hovering
+		Rf(head.x - 0.6, head.y + lift + 0.4, 1.2, 0.4, Color(0, 0, 0, 0.45))
+	# the rest clip the arm sits in
+	R(ox + 26.5, oy + 6, 1, 1, C("#5a5a64"))
+
+
+## A close-up of the deck in the top-left corner while the needle moves on or off the record.
+func _deck_zoom() -> void:
+	var a = clampf(zoom_t / 0.4, 0.0, 1.0)
+	if a <= 0.0:
+		return
+	var x0 = 4.0
+	var y0 = 32.0
+	draw_rect(Rect2(x0 - 1, y0 - 1, 102, 52), Color(C("#ffd27a"), a))
+	draw_rect(Rect2(x0, y0, 100, 50), Color(C("#2a1a10"), a))
+	draw_rect(Rect2(x0 + 1, y0 + 1, 98, 48), Color(C("#4a2e1c"), a))
+	var tf = Transform2D(0, Vector2(3, 3), 0, Vector2(x0 + 6, y0 + 8))
+	set_meta("zoom_tf", tf)
+	draw_set_transform_matrix(tf)
+	_deck(0, 0, true)
+	draw_set_transform(Vector2.ZERO)
+	var lbl = "33 RPM" if spin >= 1.0 and drop >= 1.0 else ("NEEDLE DOWN" if music else "NEEDLE UP")
+	text(x0 + 50, y0 + 44, lbl, 4, Color(C("#ffd27a"), a))
 
 
 func _draw() -> void:
@@ -68,8 +173,8 @@ func _draw() -> void:
 	draw_set_transform(Vector2(128, 124 + b), 0, Vector2(46, 10)); draw_circle(Vector2.ZERO, 1, C("#7a1a3a")); draw_set_transform(Vector2(0, b))
 	# bunk, record player, galley and the deck door
 	R(8, 104, 56, 14, C("#3a2214")); R(10, 98, 52, 10, C("#e8e4dc")); R(10, 98, 16, 6, C("#ffffff")); R(26, 100, 36, 8, C("#ff4fd8"))
-	R(76, 94, 30, 12, C("#3a2214")); R(78, 92, 26, 3, C("#5a3820")); disc(91, 92, C("#4ff3ff"), 4)
-	if music:
+	_deck(76, 86)
+	if music and drop >= 1.0:
 		for i in 2:
 			text(86 + i * 8 + sin(tp * 2 + i) * 3, 80 - fmod(tp * 10 + i * 7, 14), "♪", 7, [C("#ff4fd8"), C("#4ff3ff")][i])
 	R(150, 78, 22, 28, C("#c8d0dc")); R(151, 79, 20, 12, C("#e8eef4")); R(174, 90, 30, 16, C("#5a3820")); R(176, 88, 26, 3, C("#2a2a32"))
@@ -109,6 +214,7 @@ func _draw() -> void:
 		hero(pl, pl.pos.x, pl.pos.y, pl.face if pl.moving else 0)
 	draw_set_transform(Vector2.ZERO)
 	set_meta("tx", Vector2.ZERO)
+	_deck_zoom()
 	screen_fx(0.35)
 
 
@@ -184,7 +290,7 @@ func lights() -> Array:
 		L.append([126, 60, 30, C("#ff4fd8") if channel == 0 else C("#4ff3ff"), 0.5])
 	if Game.up("hb_lava") > 0:
 		L.append([199, 78, 26, C("#ff6eaa"), 0.6])
-	if music:
+	if music and drop >= 1.0:
 		L.append([91, 92, 18, C("#4ff3ff"), 0.6])
 	return L
 

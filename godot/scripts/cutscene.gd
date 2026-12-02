@@ -7,7 +7,9 @@ const STORY := [
 	{"art": "apt", "lines": [["", "A message arrives from Mom's lawyer bot. Attached: one hologram."], ["Mom", "Hey, kiddo. It's me. If you're watching this, the shop is yours now."]]},
 	{"art": "past", "lines": [["", "Back when everyone swore vinyl was dead, Mom opened a record shop in a narrow canal house anyway."], ["", "You grew up behind that counter, sorting crates and arguing with customers about B-sides."]]},
 	{"art": "dusty", "lines": [["", "The last few years were hard on her. The shop is dusty, dark, and down to two crates of records."]]},
-	{"art": "holo", "lines": [["Mom", "Everybody streams music straight into their heads now. But people still want something they can hold."], ["Mom", "So dust off the crates, find out what people love, and keep the music playing. I love you, kiddo."]]},
+	{"art": "holo", "lines": [["Mom", "Everybody streams music straight into their heads now. But people still want something they can hold."], ["Mom", "Your grandfather was a union leader in New York City. He led the Lithographers Union, and people followed him because he looked after every one of them."],
+		["Mom", "Continue on by being a great leader like he was. Look after your people, and they'll look after the shop."],
+		["Mom", "So dust off the crates, find out what people love, and keep the music playing. I love you, kiddo."]]},
 	{"art": "open", "lines": [["", "January 2070. You flip the sign, and the neon flickers on."], ["You", "Okay, Mom. Let's do this."]]},
 ]
 

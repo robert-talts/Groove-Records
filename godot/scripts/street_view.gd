@@ -879,7 +879,7 @@ func _player() -> void:
 	if pl.ride == "skate":
 		var fd = -1 if pl.face == 2 else 1
 		_skateboard(pl.pos.x, pl.pos.y + 2)
-		var push = pl.moving and fmod(tp * 1.6, 1.0) < 0.3
+		var push = pl.get("kick", 0.0) > 0.0  # the foot goes down each time you push off
 		shopkeeper(pl.pos.x, pl.pos.y, 2 if fd < 0 else 3, push, tp)
 		return
 	if pl.ride != "":
@@ -1410,14 +1410,14 @@ func _club_front(night: bool) -> void:
 ## Doug Heffernan on the door all day; at night a queue of clubbers, some smoking.
 func _club_door_people(night: bool) -> void:
 	var D = CLUBDOOR
-	# Doug: big guy, black SECURITY tee, shades, earpiece, arms crossed; his shades catch the light
-	if true:
-		pet_sprite("doug", "idle", D + 20, 105, 1)
+	# Doug Heffernan: townsfolk-sized, brown hair, shades and earpiece, all in black (sheet index 8);
+	# now and then his shades catch the light
+	if people_tex() != null:
+		person({"kind": "human", "spr": 1, "pp": PP_BOUNCER, "face": 0}, D + 20, 105)
 		if fmod(tp + 1.0, 5.0) < 0.25:
-			R(D + 14, 85, 1, 1, Color(1, 1, 1, 0.95)); R(D + 23, 85, 1, 1, Color(1, 1, 1, 0.95))
+			R(D + 17, 94, 1, 1, Color(1, 1, 1, 0.95))
 	else:
-		person({"kind": "cyborg", "shirt": "#141414", "skin": "#e0ac69", "hair": "#3a2a1e"}, D + 20, 105)
-		R(D + 17, 92, 6, 2, C("#0a0a12")); R(D + 16, 96, 8, 4, C("#141414"))
+		pet_sprite("doug", "idle", D + 20, 105, 1)
 	if not night:
 		return
 	var looks = [["human", 1, "#ff4fd8"], ["human", 3, "#4ff3ff"], ["robot", 1, "#b48cff"], ["human", 1, "#c6ff4f"], ["cyborg", 3, "#e8e4dc"], ["human", 3, "#ff8a3d"]]
