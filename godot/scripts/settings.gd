@@ -2,7 +2,7 @@ extends Node
 ## Player settings (display, sound, effects), saved to user://settings.json. Autoloaded as "Settings".
 
 const PATH := "user://settings.json"
-var d := {"fullscreen": false, "window": 1, "music_vol": 0.8, "sfx_vol": 0.8, "bloom": true, "palette": false, "lights": true, "scanlines": true, "shake": true, "reflections": false, "canal_cine": true, "vangogh": true}
+var d := {"fullscreen": false, "window": 1, "music_vol": 0.8, "sfx_vol": 0.8, "bloom": true, "palette": false, "lights": true, "scanlines": true, "shake": true, "reflections": false, "canal_cine": true, "vangogh": true, "brightness": 1.0}
 ## Window sizes. The game stretches to any shape, so these are plain 16:9 sizes; one that is
 ## bigger than the screen is shrunk to fit, which is why only sizes that fit are offered.
 const WINDOWS := [[1280, 720], [1600, 900], [1920, 1080], [2560, 1440]]
@@ -29,6 +29,45 @@ func _ready() -> void:
 	apply.call_deferred()
 
 
+# brightness: a full-screen pass over everything (game and UI) that scales the colours
+var _bright_layer: CanvasLayer
+var _bright_rect: ColorRect
+const BRIGHT_SHADER := """
+shader_type canvas_item;
+uniform sampler2D screen_tex : hint_screen_texture, filter_nearest;
+uniform float brightness = 1.0;
+void fragment() {
+	vec3 c = texture(screen_tex, SCREEN_UV).rgb;
+	// above 1 lifts the darks more than the lights, so bright scenes don't just clip to white
+	c = brightness >= 1.0 ? mix(c * brightness, 1.0 - (1.0 - c) / brightness, 0.5) : c * brightness;
+	COLOR = vec4(clamp(c, 0.0, 1.0), 1.0);
+}
+"""
+
+
+func _apply_brightness() -> void:
+	var b = clampf(float(d.get("brightness", 1.0)), 0.4, 1.8)
+	if absf(b - 1.0) < 0.01:
+		if _bright_layer:
+			_bright_layer.visible = false
+		return
+	if _bright_layer == null:
+		_bright_layer = CanvasLayer.new()
+		_bright_layer.layer = 120
+		add_child(_bright_layer)
+		_bright_rect = ColorRect.new()
+		_bright_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_bright_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+		var sh = Shader.new()
+		sh.code = BRIGHT_SHADER
+		var mat = ShaderMaterial.new()
+		mat.shader = sh
+		_bright_rect.material = mat
+		_bright_layer.add_child(_bright_rect)
+	_bright_layer.visible = true
+	_bright_rect.material.set_shader_parameter("brightness", b)
+
+
 func get_v(k: String):
 	return d.get(k)
 
@@ -42,6 +81,7 @@ func set_v(k: String, v) -> void:
 
 
 func apply() -> void:
+	_apply_brightness()
 	if DisplayServer.get_name() == "headless":
 		return
 	# when the editor runs the game inside its own Game tab, it controls the size;
