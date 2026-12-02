@@ -61,6 +61,7 @@ The Godot version goes beyond the web version where the engine allows:
 - **Fullscreen:** press F11 (or Settings > Fullscreen).
 - **Controls:** keyboard (arrows, E/Enter use, W walk, B ride, D dance, Space pause, 1-0 tabs, Esc settings/back), mouse (right-click backs out or stops walking) and controller (A use, B back/ride, Y walk, X smoke, LB dance, RB next tab, Start pause, Select settings). The full list is in Settings.
 
+- **Seasons on the canal:** elms in fresh green with blossom in spring, deep green in summer, orange/red/gold in autumn with falling leaves and leaf litter, and bare branches in winter (with snow on them in snowy months). Bike racks full of parked bikes line the canal.
 - **Sound:** synthesised effects plus Kenney's CC0 "Interface Sounds" for clicks, purchases, errors, pop-ups, slot ticks, glass clinks and achievements. Drop a WAV/OGG named like a sound into `audio/sfx/` to replace it (see the README there).
 - **Title screen backdrop:** put `art/title/title_loop.ogv` (looping video) or `art/title/title_bg.png` there and it plays behind the logo and menu.
 

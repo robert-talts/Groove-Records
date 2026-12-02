@@ -12,6 +12,9 @@ const CLUBDOOR := 1190.0
 const RACEDOOR := 1362.0
 const CHESS_X := [-262, -205, -150, -95]
 const VEND_SPR := ["#e0c060", "#ff4fd8", "#4ff3ff", "#5dff9a", "#ff4fd8", "#e0c060"]
+## Canal elms along the pavement (they change with the seasons).
+const TREES := [20, 168, 378, 545, 650, 790, 935, 1076, 1272]
+const BIKE_RACKS := [600, 835, 1050]
 const LAMPS := [-250, -150, -40, 95, 236, 452, 580, 680, 860, 1128, 1260]
 
 var pl: Dictionary
@@ -272,10 +275,9 @@ func _draw() -> void:
 			R(384 + o + k * 9, 133, 5, 3, C("#ffd27a") if night else C("#7fa8c0"))
 		for q in [[392, "#ff4f6a"], [404, "#ffe24f"], [416, "#c6ff4f"]]:
 			R(q[0] + o, 127, 3, 3, C("#3a8a4a")); R(q[0] + o, 126, 2, 1, C(q[1]))
-	for x in [20, 200, 372, 560, 790, 905, 1076, 1288]:
-		if obj("tree", Rect2(x - 10, 72, 22, 52)):
-			continue
-		R(x, 98, 2, 26, C("#3a2a20")); R(x - 8, 76, 18, 14, C("#2f5a3a")); R(x - 5, 72, 12, 6, C("#3a6a44")); R(x - 10, 82, 6, 8, C("#2a4a30")); R(x + 6, 80, 6, 9, C("#2a4a30")); Rf(x - 6, 76, 8, T, Color(1, 1, 1, 0.15))
+	for x in TREES:
+		if x > cam_x - 30 and x < cam_x + 290:
+			_tree(x, night)
 	for x in LAMPS:
 		if not obj("lamp", Rect2(x - 2, 76, 5, 48)):
 			R(x, 78, 1, 46, C("#2a2a32")); R(x - 2, 76, 5, 2, C("#2a2a32")); R(x - 1, 78, 3, 1, C("#ffe9a8") if night else C("#9a9aa2"))
@@ -297,6 +299,8 @@ func _draw() -> void:
 		items.append([101, _vend.bind(i)])
 	for i in CHESS_X.size():
 		items.append([118, _chess_table.bind(i)])
+	for bx in BIKE_RACKS:
+		items.append([122, _bike_rack.bind(bx)])
 	for k in ["bike", "moto", "skate"]:
 		if Game.up(k) > 0 and pl.ride != k:
 			items.append([123, _vehicle.bind(k, park[k], 123.0, 1, false)])
@@ -346,6 +350,96 @@ func _draw() -> void:
 	if f > 0.6:
 		draw_rect(Rect2(0, 0, 256, 144), Color(0.04, 0.02, 0.16, minf(1, (f - 0.6) / 0.3) * 0.3))
 	screen_fx(0.35)
+
+
+## spring, summer, autumn or winter from the month.
+func _season() -> String:
+	var mo = posmod(int(Game.s.m), 12)
+	return "spring" if mo >= 2 and mo <= 4 else "summer" if mo >= 5 and mo <= 7 else "autumn" if mo >= 8 and mo <= 10 else "winter"
+
+
+## A filled pixel-art circle (row by row, so it stays crisp).
+func _pcirc(cx: float, cy: float, r: int, col: Color) -> void:
+	for dy in range(-r, r + 1):
+		var w = int(sqrt(float(r * r - dy * dy)) + 0.35)
+		R(cx - w, cy + dy, w * 2 + 1, 1, col)
+
+
+const LEAF_COLS := {
+	"spring": [["#3e7a3a", "#5fae4a", "#a8e070"]],
+	"summer": [["#24502c", "#3a7a3a", "#62a84a"]],
+	"autumn": [["#7a3010", "#d0661c", "#ffb040"], ["#621818", "#b42e28", "#e8604a"], ["#7a5a0e", "#d4aa22", "#ffe060"]],
+}
+
+
+## A canal elm that changes with the seasons; art/objects/tree_<season>.png or tree.png replaces it.
+func _tree(x: float, night: bool) -> void:
+	var season = _season()
+	if obj("tree_" + season, Rect2(x - 18, 52, 38, 72)) or obj("tree", Rect2(x - 14, 60, 30, 64)):
+		return
+	var seed = int(x) * 7 + 3
+	var sh = 1.0 if not night else 0.6
+	# shadow, trunk and roots
+	Rf(x - 9, 123, 20, 1, Color(0, 0, 0, 0.25))
+	R(x, 84, 3, 40, C("#3a2a20")); R(x + 2, 84, 1, 40, C("#2a1c14")); R(x - 1, 121, 5, 3, C("#3a2a20"))
+	R(x + 1, 98, 1, 2, C("#4a3626")); R(x, 106, 1, 3, C("#4a3626"))
+	var mo = posmod(int(Game.s.m), 12)
+	if season == "winter":
+		# bare branches with snow resting on top
+		var br = C("#4a3626")
+		var snow = C("#f0f4ff")
+		var limbs = [[0, 86, -16, 62], [2, 86, 17, 64], [1, 84, -6, 54], [2, 84, 8, 56], [0, 92, -12, 78], [2, 92, 14, 80]]
+		for L in limbs:
+			var n = 20
+			for k in n + 1:
+				var q = float(k) / n
+				var bx = roundf(x + lerpf(L[0], L[2], q))
+				var by = roundf(lerpf(L[1], L[3], q))
+				R(bx, by, 1, 1, br)
+				if k % 3 == 1 and rainy():
+					R(bx, by - 1, 1, 1, snow)
+		for t in [[-16, 62, -19, 58], [17, 64, 20, 60], [-6, 54, -8, 50], [8, 56, 10, 52], [-12, 78, -15, 76], [14, 80, 17, 78]]:
+			R(x + t[0], t[1], 1, 1, br); R(x + (t[0] + t[2]) / 2.0, (t[1] + t[3]) / 2.0, 1, 1, br); R(x + t[2], t[3], 1, 1, br)
+		if rainy():
+			R(x - 1, 121, 5, 1, snow)
+		return
+	var pals: Array = LEAF_COLS[season]
+	var pal = pals[seed % pals.size()]
+	var dk = C(pal[0]).darkened(1.0 - sh)
+	var md = C(pal[1]).darkened(1.0 - sh)
+	var hi = C(pal[2]).darkened(1.0 - sh)
+	# late autumn trees thin out
+	var blobs = [[0, 70, 12], [-10, 77, 9], [11, 76, 9], [-4, 61, 8], [6, 62, 8], [0, 81, 8], [-14, 70, 6], [15, 69, 6]]
+	if season == "autumn" and mo == 10:
+		blobs = [[0, 70, 9], [-10, 78, 6], [11, 77, 6], [2, 62, 5]]
+	for b in blobs:
+		_pcirc(x + b[0], b[1], b[2], dk)
+	for b in blobs:
+		_pcirc(x + b[0] - 1, b[1] - 1, b[2] - 2, md)
+	for b in blobs:
+		_pcirc(x + b[0] - 2, b[1] - 3, maxi(1, b[2] - 5), hi)
+	if season == "spring" and seed % 3 == 0:
+		# blossom
+		for k in 14:
+			R(x - 15 + (seed * (k + 3) * 7) % 31, 58 + (seed * (k + 5) * 13) % 28, 1, 1, C("#ffd0e4"))
+	if season == "autumn":
+		# leaf litter around the trunk, and leaves drifting down
+		for k in 12:
+			R(x - 12 + (seed * (k + 2) * 5) % 26, 122 + (k % 2), 1, 1, C(pal[(k % 2) + 1]))
+		for k in 4:
+			var q = fmod(tp * 0.22 + float(seed % 17) * 0.13 + k * 0.33, 1.0)
+			var lx = roundf(x - 10 + k * 7 + sin(tp * 1.7 + k + seed) * 3 + q * 8)
+			var ly = roundf(76 + q * 46)
+			R(lx, ly, 1 + (int(tp * 4 + k) % 2), 1, C(pal[1 + k % 2]))
+
+
+## A bike rack with a row of parked bikes, very Amsterdam.
+func _bike_rack(x: float) -> void:
+	var cols = ["#c83a3a", "#3a6aa8", "#2a2a32", "#e8e4dc", "#3a8a4a"]
+	R(x - 14, 119, 30, 1, C("#7a8494"))
+	for k in 4:
+		var bx = x - 10 + k * 7
+		_vehicle("bike", bx, 123, 1 if k % 2 == 0 else -1, false, cols[(int(x) / 7 + k) % cols.size()])
 
 
 func _winter() -> bool:

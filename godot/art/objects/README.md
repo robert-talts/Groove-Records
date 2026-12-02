@@ -22,7 +22,7 @@ scaled to fit. Transparent background, hard pixels.
 
 | File | Size | Notes |
 |---|---|---|
-| `tree.png` | 22x52 | Street tree, trunk bottom at the pavement. |
+| `tree_spring.png`, `tree_summer.png`, `tree_autumn.png`, `tree_winter.png` | 38x72 | Canal elm for each season (trunk bottom at the pavement). Falls back to `tree.png` (30x64) for all seasons. |
 | `lamp.png` | 5x48 | Street lamp. The night glow is added by the game. |
 | `cart.png` | 24x31 | Stroopwafel cart (with its umbrella). |
 | `notice_board.png` | 19x30 | Notice board on legs. |
