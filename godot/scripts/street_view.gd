@@ -13,6 +13,8 @@ const RACEDOOR := 1638.0
 const CHESS_X := [-262, -205, -150, -95]
 const VEND_SPR := ["#e0c060", "#ff4fd8", "#4ff3ff", "#5dff9a", "#ff4fd8", "#e0c060"]
 ## Canal elms along the pavement (they change with the seasons).
+const VGM_POST := 762.0   # the fingerpost to the Van Gogh Museum
+const VGM_BANNER := 940.0  # the museum's banner hung on a facade
 const TREES := [20, 168, 378, 545, 650, 790, 935, 1076, 1180, 1440, 1545]
 const BIKE_RACKS := [600, 835, 1050, 1480]
 const LAMPS := [-250, -150, -40, 95, 236, 452, 580, 680, 860, 1128, 1236, 1395, 1500]
@@ -188,7 +190,7 @@ func collide(p: Vector2, dir := 0) -> bool:
 func spots() -> Array:
 	var a = [{"id": "door", "x": DOORX, "y0": 64, "y1": 106}, {"id": "cart", "x": 130.0, "y0": 84, "y1": 116}, {"id": "bench", "x": 420.0, "y0": 100, "y1": 122},
 		{"id": "board", "x": 505.0, "y0": 80, "y1": 112}, {"id": "coffee", "x": coffee_x, "y0": 70, "y1": 106}, {"id": "casino", "x": CASDOOR, "y0": 60, "y1": 106}, {"id": "races", "x": RACEDOOR, "y0": 40, "y1": 106}, {"id": "club", "x": CLUBDOOR, "y0": 30, "y1": 106}, {"id": "bouncer", "x": CLUBDOOR + 20.0, "y0": 86, "y1": 108},
-		{"id": "automat", "x": automat_x, "y0": 70, "y1": 106}]
+		{"id": "automat", "x": automat_x, "y0": 70, "y1": 106}, {"id": "vgm", "x": VGM_POST, "y0": 84, "y1": 114}]
 	for i in Game.VENDS.size():
 		a.append({"id": "vend" + str(i), "x": Game.VENDS[i][0] + 7.0, "y0": 78, "y1": 106})
 	for i in CHESS_X.size():
@@ -348,6 +350,8 @@ func _draw() -> void:
 		if h.x + h.w < cam_x - 20 or h.x > cam_x + VW + 24:
 			continue
 		_house(h, night, dusk)
+	if absf(VGM_BANNER - cam_x - VW / 2.0) < VW:
+		_vgm_banner(night)
 	signs = []
 	_shop_front(night)
 	_ams_flag(250.0, 34.0)
@@ -411,6 +415,8 @@ func _draw() -> void:
 	items.append([104, _mob.bind(984.0, 104.0)])
 	if absf(clog_x - cam_x - VW / 2.0) < VW:
 		items.append([113, _clog])
+	if absf(VGM_POST - cam_x - VW / 2.0) < VW:
+		items.append([112, _vgm_post])
 	items.append([104.5, _club_door_people.bind(night)])
 	if night:
 		for dx in DEALERS:
@@ -1280,6 +1286,50 @@ func _clog() -> void:
 	# a painted tulip on the side
 	R(x + 18, y + 4, 1, 3, C("#2f8a3a")); R(x + 17, y + 3, 3, 2, C("#c8302a"))
 	Rf(x + 6, y + 2, 12, T, Color(1, 1, 1, 0.45))
+
+
+## An Amsterdam fingerpost: black post, white arms with red lettering, pointing the way to the
+## Van Gogh Museum (and back to Centraal).
+func _vgm_post() -> void:
+	var x = VGM_POST
+	Rf(x - 3, 112, 7, 1, Color(0, 0, 0, 0.3))
+	R(x, 82, 2, 31, C("#1a1a20")); R(x - 1, 110, 4, 3, C("#1a1a20")); R(x, 80, 2, 2, C("#c8302a"))
+	# arm pointing left: the museum
+	draw_colored_polygon(PackedVector2Array([Vector2(x - 40, 89), Vector2(x - 36, 85), Vector2(x, 85), Vector2(x, 93), Vector2(x - 36, 93)]), C("#f4f1e8"))
+	R(x - 36, 85, 36, 1, C("#c8302a")); R(x - 36, 92, 36, 1, C("#c8302a"))
+	text(x - 19, 91.2, "VAN GOGH MUSEUM", 3, C("#1a1a20"), true, 34)
+	# arm pointing right: back to the station
+	draw_colored_polygon(PackedVector2Array([Vector2(x + 2, 95), Vector2(x + 30, 95), Vector2(x + 34, 99), Vector2(x + 30, 103), Vector2(x + 2, 103)]), C("#f4f1e8"))
+	R(x + 2, 95, 28, 1, C("#c8302a")); R(x + 2, 102, 28, 1, C("#c8302a"))
+	text(x + 16, 101.2, "CENTRAAL", 3, C("#1a1a20"), true, 26)
+	# the three St Andrew's crosses of the city arms on the post
+	for k in 3:
+		R(x, 104 + k * 2, 2, 1, C("#e8e4dc"))
+
+
+## The museum's banner on a facade: The Starry Night over a strip of sunflowers, swaying a little.
+func _vgm_banner(night: bool) -> void:
+	var x = VGM_BANNER
+	var sway = roundf(sin(tp * 0.8) * 0.6)
+	R(x - 1, 22, 16, 1, C("#2a2a32")); R(x - 1, 22, 1, 2, C("#2a2a32")); R(x + 14, 22, 1, 2, C("#2a2a32"))
+	var bx = x + sway
+	R(bx, 24, 14, 32, C("#f4f1e8"))
+	# the night sky, swirls and stars
+	R(bx + 1, 25, 12, 15, C("#1a3a8a"))
+	for k in 4:
+		var a = tp * 0.6 + k * 1.6
+		R(bx + 6 + cos(a) * 3.5, 31 + sin(a) * 2.5, 2, 1, C("#7aa8ff"))
+	R(bx + 10, 26, 2, 2, C("#ffe24f")); R(bx + 3, 27, 1, 1, C("#ffe24f")); R(bx + 7, 26, 1, 1, C("#fff0a0"))
+	R(bx + 2, 35, 1, 5, C("#1a2a14")); R(bx + 1, 37, 3, 3, C("#1a2a14"))  # the cypress
+	R(bx + 4, 38, 9, 2, C("#2a3a6a"))  # the village below
+	# sunflowers
+	R(bx + 1, 41, 12, 6, C("#e8c040"))
+	for k in 3:
+		R(bx + 2 + k * 4, 42, 2, 2, C("#c87a10")); R(bx + 2 + k * 4, 42, 1, 1, C("#5a3a10"))
+	text(bx + 7, 51.5, "VAN", 3, C("#1a1a20"), true, 12)
+	text(bx + 7, 55.5, "GOGH", 3, C("#c8302a"), true, 12)
+	if night:
+		glow(bx + 7, 40, 14, C("#ffe9a8"), 0.25)
 
 
 ## A snack wall: rows of little lit windows with croquettes and fries. Walk up to buy one.
