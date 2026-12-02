@@ -2302,9 +2302,18 @@ func _settings() -> void:
 		v.add_child(label("Keyboard: arrows move · E or Enter uses · W walk mode · B bike/boat · D dance · Space pauses · 1-0 switch tabs · Esc settings or back · F11 fullscreen", 14, Color("#93a8cc")))
 		v.add_child(label("Mouse: click to walk or use things · right-click backs out of a pop-up or stops walking", 14, Color("#93a8cc")))
 		v.add_child(label("Controller: stick or d-pad moves · A uses · B back / bike · Y walk mode · X smoke · LB dance · RB next tab · Start pauses · Select settings", 14, Color("#93a8cc")))
-		v.add_child(btn("Done", func():
+		var brow = HBoxContainer.new()
+		brow.add_theme_constant_override("separation", 12)
+		brow.add_child(btn("Done", func():
 			close_popup()
-			paused = was_paused if not title_mode else true)))
+			paused = was_paused if not title_mode else true))
+		if not title_mode:
+			# saves first, so nothing is lost
+			brow.add_child(btn("Save & back to main menu", func():
+				Game.save_game()
+				close_popup()
+				_title()))
+		v.add_child(brow))
 
 
 ## The illustrated intro story, with the dialogue box.
