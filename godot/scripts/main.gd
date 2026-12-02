@@ -737,6 +737,15 @@ func _spot(id: String) -> void:
 				["You", "Best. Stroopwafel. Ever." if Game.high > 0 else "Caramel everywhere. Worth it."]])
 		else:
 			talk([["Stroopwafel Saskia", "No euros, no waffles, schatje. Come back when the shop's had a good day."]])
+	elif id == "automat":
+		var price = roundf(2 * k)
+		if Game.s.cash >= price:
+			Game.s.cash -= price
+			Sfx.play("vend", -4)
+			give("kroket", 20.0)
+			Game.say(["You drop in a coin and pull open a little window. A hot croquette. Careful, it's lava inside.", "Click, flap, croquette. The most Amsterdam meal there is.", "You pick the fries this time. Mayo, obviously."].pick_random(), false)
+		else:
+			Game.say("Not even %s for a croquette? Rough day." % Game.money(price), false)
 	elif id == "bench":
 		Game.say("You sit and watch the boats drift by.", false)
 	elif id == "board":

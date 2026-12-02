@@ -447,7 +447,7 @@ const Arcade := preload("res://scripts/arcade.gd")
 func open_console() -> void:
 	m.popup("Game console", func(v):
 		v.add_child(m.label("Pick a game. Arrow keys or WASD to move, Space to fire.", 15, Color("#93a8cc")))
-		for g in [["Neon Snake", "best_snake", "snake_best"], ["Space Debris", "debris", "best_debris"], ["Groove Maze", "maze", "best_maze"], ["Neon Raid", "raid", "best_raid"]]:
+		for g in [["Neon Snake", "best_snake", "snake_best"], ["Space Debris", "debris", "best_debris"], ["Groove Maze", "maze", "best_maze"], ["Neon Raid", "raid", "best_raid"], ["Dead Air", "deadair", "best_deadair"]]:
 			var best = int(Game.s.flags.get(g[2], 0))
 			v.add_child(m.btn("%s   (best %d)" % [g[0], best], open_game.bind(g[1]))))
 
@@ -456,12 +456,13 @@ func open_game(id: String) -> void:
 	if id == "best_snake":
 		open_snake()
 		return
-	var names = {"debris": "Space Debris", "maze": "Groove Maze", "raid": "Neon Raid"}
+	var names = {"debris": "Space Debris", "maze": "Groove Maze", "raid": "Neon Raid", "deadair": "Dead Air"}
 	m.popup(names[id], func(v):
 		var g
 		match id:
 			"debris": g = Arcade.Debris.new()
 			"maze": g = Arcade.Maze.new()
+			"deadair": g = Arcade.DeadAir.new()
 			_: g = Arcade.Raid.new()
 		g.toys = self
 		v.add_child(g)

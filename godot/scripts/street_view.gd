@@ -34,6 +34,8 @@ var dog := {}  # the shop dog when you take him out: {x, y, walk, dir, sniff}
 var fish_anim = null
 var floats: Array = []
 var coffee_x := 0.0
+var clog_x := 880.0
+var automat_x := 1140.0
 var cam_f := 0.0
 
 
@@ -60,6 +62,14 @@ func _ready() -> void:
 			coffee_x = x + w / 2.0
 		elif x >= 520 and x + w <= 700:
 			h.rld = true
+		elif x <= 420 and x + w > 420:
+			h.cheese = true
+		elif x <= 880 and x + w > 880:
+			h.souv = true
+			clog_x = x + w / 2.0
+		elif x <= 1140 and x + w > 1140:
+			h.automat = true
+			automat_x = x + w / 2.0
 		houses.append(h)
 		x += w
 		i += 1
@@ -161,7 +171,8 @@ func collide(p: Vector2, dir := 0) -> bool:
 
 func spots() -> Array:
 	var a = [{"id": "door", "x": DOORX, "y0": 64, "y1": 106}, {"id": "cart", "x": 130.0, "y0": 84, "y1": 116}, {"id": "bench", "x": 420.0, "y0": 100, "y1": 122},
-		{"id": "board", "x": 505.0, "y0": 80, "y1": 112}, {"id": "coffee", "x": coffee_x, "y0": 70, "y1": 106}, {"id": "casino", "x": CASDOOR, "y0": 60, "y1": 106}, {"id": "races", "x": RACEDOOR, "y0": 40, "y1": 106}, {"id": "club", "x": CLUBDOOR, "y0": 30, "y1": 106}, {"id": "bouncer", "x": CLUBDOOR + 20.0, "y0": 86, "y1": 108}]
+		{"id": "board", "x": 505.0, "y0": 80, "y1": 112}, {"id": "coffee", "x": coffee_x, "y0": 70, "y1": 106}, {"id": "casino", "x": CASDOOR, "y0": 60, "y1": 106}, {"id": "races", "x": RACEDOOR, "y0": 40, "y1": 106}, {"id": "club", "x": CLUBDOOR, "y0": 30, "y1": 106}, {"id": "bouncer", "x": CLUBDOOR + 20.0, "y0": 86, "y1": 108},
+		{"id": "automat", "x": automat_x, "y0": 70, "y1": 106}]
 	for i in Game.VENDS.size():
 		a.append({"id": "vend" + str(i), "x": Game.VENDS[i][0] + 7.0, "y0": 78, "y1": 106})
 	for i in CHESS_X.size():
@@ -323,6 +334,7 @@ func _draw() -> void:
 		_house(h, night, dusk)
 	signs = []
 	_shop_front(night)
+	_ams_flag(250.0, 34.0)
 	_casino_front(night)
 	_races_front(night)
 	_club_front(night)
@@ -381,6 +393,8 @@ func _draw() -> void:
 		if Game.up(k) > 0 and pl.ride != k:
 			items.append([123, _vehicle.bind(k, park[k], 123.0, 1, false)])
 	items.append([104, _mob.bind(984.0, 104.0)])
+	if absf(clog_x - cam_x - VW / 2.0) < VW:
+		items.append([113, _clog])
 	items.append([104.5, _club_door_people.bind(night)])
 	if night:
 		for dx in DEALERS:
@@ -1182,6 +1196,113 @@ func _house(h: Dictionary, night: bool, dusk: bool) -> void:
 		if spr_w(nn) <= w:
 			spr(nn, x + int(w - spr_w(nn)) / 2, 70)
 	R(x + w - 11, 85, 7, 15, C("#2a1a14")); R(x + w - 12, 84, 9, 1, tr); Rf(x + w - 6, 92, T * 2, T * 2, C("#e0c060")); R(x + w - 12, 99, 9, 1, C("#6a6a72"))
+	if h.get("cheese", false):
+		_cheese_front(x, w, night)
+	elif h.get("souv", false):
+		_souvenir_front(x, w, night)
+	elif h.get("automat", false):
+		_automat_front(x, w, night)
+
+
+# ---------- Amsterdam staples on the canal ----------
+## A cheese shop: stacked wheels of Gouda in the window, an orange-and-white awning.
+func _cheese_front(x: float, w: float, night: bool) -> void:
+	R(x + 1, 70, w - 2, 30, C("#3a2a18"))
+	R(x + 3, 71, w - 6, 8, C("#f2c230")); R(x + 3, 71, w - 6, 1, C("#fff0a0"))
+	text(x + w / 2, 77.4, "KAASHUIS", 3, C("#5a3410"), true, w - 8)
+	for k in range(0, int(w - 6), 4):
+		R(x + 3 + k, 80, 2, 3, C("#ff8a2a")); R(x + 5 + k, 80, 2, 3, C("#fff4e0"))
+	var gx = x + 3
+	var gw = w - 16
+	R(gx, 84, gw, 15, Color(1, 0.86, 0.5, 0.6) if night else Color(0.86, 0.8, 0.6, 0.55))
+	R(gx, 91, gw, 1, C("#7a5a3a"))
+	# rows of cheese wheels: yellow with a red or black wax rind
+	for row in 2:
+		var cy = 89 + row * 7
+		var k = 0
+		while gx + 2 + k * 6 + 5 < gx + gw:
+			var rind = C("#c8302a") if (k + row) % 3 else C("#2a2a32")
+			draw_circle(Vector2(gx + 4.5 + k * 6, cy), 2.6, rind)
+			draw_circle(Vector2(gx + 4.5 + k * 6, cy), 1.9, C("#f2c230"))
+			k += 1
+	R(x + w - 11, 85, 7, 15, C("#5a3410")); Rf(x + w - 6, 92, T * 2, T * 2, C("#e0c060"))
+	signs.append([x + w / 2, 75, C("#ffd27a")])
+
+
+## A souvenir shop: tulips and little windmills in the window (the giant clog sits outside).
+func _souvenir_front(x: float, w: float, night: bool) -> void:
+	R(x + 1, 70, w - 2, 30, C("#1c3a6a"))
+	R(x + 3, 71, w - 6, 8, C("#e8e4dc"))
+	text(x + w / 2, 77.4, "SOUVENIRS", 3, C("#c8302a"), true, w - 8)
+	R(x + 3, 84, w - 16, 15, Color(1, 0.86, 0.6, 0.6) if night else Color(0.7, 0.82, 0.95, 0.55))
+	for k in int((w - 16) / 6):
+		var tx = x + 5 + k * 6
+		R(tx + 1, 92, 1, 5, C("#2f8a3a"))
+		R(tx, 90, 3, 2, [C("#ff4f6a"), C("#ffe24f"), C("#ff8a2a"), C("#ff4fd8")][k % 4])
+	# a little windmill whose sails turn
+	var mx = x + w - 18
+	R(mx, 88, 3, 8, C("#8a5a36"))
+	var a = tp * 2.0
+	for s2 in 4:
+		var q = a + s2 * PI / 2.0
+		draw_line(Vector2(mx + 1.5, 88), Vector2(mx + 1.5 + cos(q) * 4.0, 88 + sin(q) * 4.0), C("#e8e4dc"), 1.0)
+	R(x + w - 11, 85, 7, 15, C("#2a1a14")); Rf(x + w - 6, 92, T * 2, T * 2, C("#e0c060"))
+	signs.append([x + w / 2, 75, C("#e8f4ff")])
+
+
+## The giant wooden clog on the pavement outside the souvenir shop.
+func _clog() -> void:
+	var x = clog_x - 14.0
+	var y = 104.0
+	Rf(x + 2, y + 9, 28, 1, Color(0, 0, 0, 0.3))
+	draw_colored_polygon(PackedVector2Array([Vector2(x, y + 9), Vector2(x, y + 3), Vector2(x + 4, y), Vector2(x + 14, y + 1), Vector2(x + 22, y + 3),
+		Vector2(x + 28, y + 5), Vector2(x + 29, y + 8), Vector2(x + 27, y + 9)]), C("#f2c230"))
+	draw_colored_polygon(PackedVector2Array([Vector2(x + 2, y + 2), Vector2(x + 5, y + 0.5), Vector2(x + 11, y + 1), Vector2(x + 10, y + 3), Vector2(x + 3, y + 3.5)]), C("#8a5a20"))
+	draw_polyline(PackedVector2Array([Vector2(x, y + 9), Vector2(x + 27, y + 9)]), C("#c89a20"), 1.0)
+	# a painted tulip on the side
+	R(x + 18, y + 4, 1, 3, C("#2f8a3a")); R(x + 17, y + 3, 3, 2, C("#c8302a"))
+	Rf(x + 6, y + 2, 12, T, Color(1, 1, 1, 0.45))
+
+
+## A snack wall: rows of little lit windows with croquettes and fries. Walk up to buy one.
+func _automat_front(x: float, w: float, night: bool) -> void:
+	R(x + 1, 70, w - 2, 30, C("#f2c230"))
+	R(x + 3, 71, w - 6, 7, C("#c8302a"))
+	text(x + w / 2, 76.6, "AUTOMAT", 3, C("#fff0a0"), true, w - 8, C("#ffe24f"))
+	var cols = int((w - 6) / 7)
+	for row in 3:
+		for k in cols:
+			var wx = x + 4 + k * 7
+			var wy = 80 + row * 6
+			R(wx, wy, 6, 5, C("#3a3a42"))
+			R(wx + 0.5, wy + 0.5, 5, 4, Color(1, 0.92, 0.7, 0.9 if night else 0.65))
+			if (k + row * 2) % 5 != 3:
+				if row == 1:
+					R(wx + 2, wy + 1, 2, 3, C("#e8c040")); R(wx + 1, wy + 2, 1, 2, C("#ffe24f")); R(wx + 4, wy + 2, 1, 2, C("#ffe24f"))
+				else:
+					R(wx + 1, wy + 2, 4, 2, C("#a0642a")); R(wx + 1, wy + 2, 4, 1, C("#c88a4a"))
+	R(x + 3, 98, w - 6, 2, C("#2a2a32"))
+	signs.append([x + w / 2, 75, C("#ffe24f")])
+
+
+## The Amsterdam flag on a pole outside the record shop: red, black, red, with the three
+## white crosses down the middle, rippling in the wind.
+func _ams_flag(x: float, y: float) -> void:
+	R(x - 15, y, 16, 1, C("#9aa6b8")); R(x, y - 1, 2, 3, C("#5a6478"))
+	draw_circle(Vector2(x - 15.5, y + 0.5), 1.0, C("#ffd24f"))
+	for col in 12:
+		var fx = x - 14 + col
+		var wave = roundf(sin(tp * 4.0 - col * 0.7) * (col / 11.0) * 1.2)
+		var top = y + 1 + wave
+		R(fx, top, 1, 3, C("#c8102e"))
+		R(fx, top + 3, 1, 4, C("#14101c"))
+		R(fx, top + 7, 1, 3, C("#c8102e"))
+		# the three white X's in the black band
+		var lx = col % 4
+		if col < 12 and (lx == 1 or lx == 2):
+			R(fx, top + 4 + (0 if lx == 1 else 1), 1, 1, C("#f4f1e8"))
+			R(fx, top + 5 - (0 if lx == 1 else 1), 1, 1, C("#f4f1e8"))
+
 
 func _shop_front(night: bool) -> void:
 	var x = 252.0
