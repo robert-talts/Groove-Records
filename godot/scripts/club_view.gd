@@ -17,7 +17,7 @@ func _ready() -> void:
 		crowd.append({"x": r.randf_range(26, 186), "y": r.randf_range(96, 142), "kind": KINDS[r.randi() % KINDS.size()],
 			"spr": [1, 3][r.randi() % 2], "shirt": SHIRT[r.randi() % SHIRT.size()], "skin": "#f1c27d",
 			"shell": ["#c8d0dc", "#7fa8c9", "#e0c060"][r.randi() % 3], "glow": ["#4ff3ff", "#ff4fd8", "#c6ff4f"][r.randi() % 3],
-			"seed": r.randf() * 20.0, "arms": r.randf() < 0.3})
+			"seed": r.randf() * 20.0, "arms": r.randf() < 0.3, "beer": r.randf() < 0.35})
 	crowd.sort_custom(func(a, b): return a.y < b.y)
 
 
@@ -78,9 +78,7 @@ func _draw() -> void:
 		draw_set_transform(Vector2(d, 64), 0, Vector2(1, 0.33))
 		draw_circle(Vector2.ZERO, 4.2, C("#0c0c10")); draw_circle(Vector2.ZERO, 1.2, C("#ff4fd8"))
 		draw_set_transform(Vector2.ZERO)
-	var dj_up = 1.0 if fmod(b, 1.0) < 0.2 else 0.0
-	person({"kind": "human", "spr": 3, "face": 0}, 128, 64 - dj_up)
-	R(124, 51 - dj_up, 2, 1, C("#c8d0dc")); R(131, 51 - dj_up, 2, 1, C("#c8d0dc"))
+	_robot_dj(128, 64, b)
 	if Game.s.club.owned and int(Game.s.club.staff.dj) == 0:
 		text(128, 44, "GUEST DJ", 3, C("#93a8cc"))
 	# the bar on the right: shelves of bottles, taps and a glowing fridge
@@ -126,6 +124,11 @@ func _draw() -> void:
 		items.append([crowd[i].y, _dancer.bind(crowd[i])])
 	if pl.walk_on:
 		items.append([pl.pos.y, func(): hero(pl, pl.pos.x, pl.pos.y, pl.face if pl.moving else 0)])
+	# two regulars leaning on the bar with a beer
+	for rg in [[186.0, 110.0, 1, "#b48cff", 1.3], [178.0, 116.0, 3, "#c6ff4f", 2.9]]:
+		items.append([rg[1], func():
+			person({"kind": "human", "spr": rg[2], "face": 3, "shirt": rg[3]}, rg[0], rg[1])
+			held("beer", rg[0], rg[1], 3, rg[4])])
 	items.sort_custom(func(a, b2): return a[0] < b2[0])
 	for it in items:
 		it[1].call()
@@ -139,9 +142,32 @@ func _draw() -> void:
 	screen_fx(0.45)
 
 
+## The resident robot DJ: chrome head, shades, gold chain, headphones, nodding on the beat.
+func _robot_dj(x: float, y: float, b: float) -> void:
+	var nod = 1.0 if fmod(b, 1.0) < 0.22 else 0.0
+	var hy = y - nod
+	var chrome = C("#c8d0dc")
+	var dark = C("#5a6478")
+	# body in a black tee, chrome arms on the decks
+	R(x - 4, y - 9, 8, 6, C("#141418")); R(x - 4, y - 9, 8, 1, C("#2a2a32"))
+	R(x - 6, y - 8, 2, 4, chrome); R(x + 4, y - 8, 2, 4, chrome)
+	var hand = 1.0 if fmod(b * 0.5, 1.0) < 0.5 else 0.0
+	R(x - 7, y - 4 - hand, 2, 1, chrome); R(x + 5, y - 4 - (1.0 - hand), 2, 1, chrome)
+	# gold chain with a little record pendant
+	R(x - 2, y - 8, 1, 1, C("#ffd24f")); R(x + 1, y - 8, 1, 1, C("#ffd24f")); R(x - 1, y - 7, 2, 1, C("#ffd24f")); R(x - 1, y - 6, 2, 2, C("#c8a040"))
+	# chrome head, black shades with a glint, antenna, headphones
+	R(x - 4, hy - 16, 8, 7, chrome); R(x - 4, hy - 16, 8, 1, C("#f0f4fa")); R(x - 4, hy - 10, 8, 1, dark)
+	R(x - 4, hy - 14, 8, 2, C("#0a0a12")); R(x - 3, hy - 14, 1, 1, C("#8fd8ff")); R(x + 1, hy - 14, 1, 1, C("#8fd8ff"))
+	R(x - 1, hy - 11, 2, 1, dark)
+	R(x - 5, hy - 17, 10, 1, C("#2a2a32")); R(x - 6, hy - 15, 2, 4, C("#ff4fd8")); R(x + 4, hy - 15, 2, 4, C("#ff4fd8"))
+	R(x, hy - 19, 1, 2, dark); R(x, hy - 20, 1, 1, C("#ff3a3a") if int(b) % 2 == 0 else C("#4ff3ff"))
+
+
 func _dancer(d: Dictionary) -> void:
 	var p = dance_pose(_beat() * 0.5, d.seed)
 	person(d.merged({"face": p.row, "moving": p.moving, "walk": p.walk}), d.x + p.dx, d.y + p.dy)
+	if d.get("beer", false) and not (d.arms and fmod(_beat() + d.seed, 2.0) < 1.0):
+		held("beer", d.x + p.dx, d.y + p.dy, p.row, d.seed)
 	if d.arms and fmod(_beat() + d.seed, 2.0) < 1.0:
 		# hands in the air
 		var hc = C("#f1c27d") if d.kind == "human" else C(d.shell)

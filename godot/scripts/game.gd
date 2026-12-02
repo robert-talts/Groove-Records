@@ -152,7 +152,7 @@ func money(n: float) -> String:
 	while t.length() > 3:
 		out = "," + t.substr(t.length() - 3) + out
 		t = t.substr(0, t.length() - 3)
-	return ("-$" if n < 0 else "$") + t + out
+	return ("-€" if n < 0 else "€") + t + out
 
 
 func date_str(m: int) -> String:

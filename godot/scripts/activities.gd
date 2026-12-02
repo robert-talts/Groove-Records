@@ -602,6 +602,13 @@ func open_coffee() -> void:
 	var c = 8 * K()
 	m.popup("The Green Canal", func(v):
 		v.add_child(m.label("A cosy coffeeshop: lava lamps, slow Lunar Dub, and a menu longer than your record catalogue. You have %d joint(s)." % int(G.s.joints), 17))
+		var cc = roundf(3 * K())
+		hrow(v, [m.btn("Buy a coffee (%s)" % money(cc), func():
+			G.s.cash -= cc
+			m.close_popup()
+			Sfx.play("clink", -6, 0.8)
+			G.say("A strong canal coffee in a chunky mug. Perfect.", false)
+			m.give("mug"), G.s.cash < cc)])
 		hrow(v, [m.btn("Buy one and smoke it (%s)" % money(c), func(): buy_joint(true), G.s.cash < c),
 			m.btn("Buy one for later (%s)" % money(c), func(): buy_joint(false), G.s.cash < c), m.btn("Leave", m.close_popup)]))
 
@@ -650,11 +657,14 @@ func vend_buy(id: String, c: float) -> void:
 			G.say("Clunk. A pack of 10 cigarettes. Tap Smoke to light one.", false)
 		"soda":
 			G.say("Neon Fizz. Your tongue is blue now.", false)
+			m.give("can")
 		"volt":
 			G.volt = 40.0
 			G.say("VOLT! Your legs feel like they have turbo mode.", false)
+			m.give("volt")
 		_:
 			G.say("Kelp crisps. Crunchy. Weirdly good.", false)
+			m.give("snack", 20.0)
 
 
 func smoke(kind := "") -> void:

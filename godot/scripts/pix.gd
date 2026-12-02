@@ -157,13 +157,46 @@ func note(x: float, y: float, c: Color) -> void:
 	R(x + 1, y, 1, 4, c); R(x + 1, y, 2, 1, c); R(x, y + 3, 2, 2, c)
 
 
+## Something held in the hand, with a sip/bite every few seconds.
+## kind: beer, mug, can, volt, snack, waffle. row is the facing (0 down, 1 up, 2 left, 3 right).
+func held(kind: String, x: float, y: float, row: int, seed := 0.0) -> void:
+	if kind == "":
+		return
+	x = roundf(x); y = roundf(y)
+	var hx = x + 4
+	var hy = y - 7
+	if row == 2:
+		hx = x - 6
+	elif row == 1:
+		hx = x + 5; hy = y - 8
+	var sip = row != 1 and fmod(tp + seed, 3.6) < 0.7
+	if sip:
+		hy = y - 11
+		hx = x + (1 if row != 2 else -3)
+	match kind:
+		"beer":
+			R(hx, hy, 2, 4, C("#e8a020")); R(hx, hy, 2, 1, C("#fff8e8")); Rf(hx, hy + 1, T, 3, Color(1, 1, 1, 0.45))
+		"mug":
+			R(hx, hy + 1, 3, 3, C("#e8e4dc")); R(hx, hy + 1, 3, 1, C("#5a3418")); R(hx + 3 if row != 2 else hx - 1, hy + 2, 1, 1, C("#e8e4dc"))
+			if int(tp * 2 + seed) % 2 == 0:
+				R(hx + 1, hy - 1, 1, 1, Color(1, 1, 1, 0.5))
+		"can", "volt":
+			R(hx, hy, 2, 4, C("#4ff3ff") if kind == "can" else C("#c6ff4f")); R(hx, hy, 2, 1, C("#c8d0dc"))
+		"snack":
+			R(hx, hy, 3, 4, C("#ff8a3d")); R(hx, hy + 2, 3, 1, C("#ffe24f"))
+		"waffle":
+			R(hx, hy + 1, 3, 2, C("#c8883a")); R(hx + 1, hy + 1, 1, 2, C("#8a5420"))
+
+
 ## The player character, dancing when dance mode is on.
 func hero(p: Dictionary, x: float, y: float, row: int) -> void:
 	if not p.get("dance", false) or p.moving:
 		shopkeeper(x, y, row, p.moving, p.walk)
+		held(str(p.get("hold", "")), x, y, row)
 		return
 	var d = dance_pose(tp)
 	shopkeeper(x + d.dx, y + d.dy, d.row, d.moving, d.walk)
+	held(str(p.get("hold", "")), x + d.dx, y + d.dy, d.row)
 	for i in 2:
 		var k = fmod(tp * 0.8 + i * 0.5, 1.0)
 		var nc: Color = [C("#ff4fd8"), C("#4ff3ff")][i]

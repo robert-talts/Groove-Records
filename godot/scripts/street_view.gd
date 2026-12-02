@@ -3,19 +3,19 @@ extends Pix
 ## De Wallen, the Lucky 7, vending machines, rides, the houseboat, fishing,
 ## romance characters, pedestrians and the bike lane.
 
-const SW := 1420.0
+const SW := 1696.0
 const PX0 := -300.0
 const DOORX := 325.0
 const CASDOOR := 1010.0
-const BLOCKS := [[252, 346], [960, 1068], [1140, 1240], [1304, 1420]]
-const CLUBDOOR := 1190.0
-const RACEDOOR := 1362.0
+const BLOCKS := [[252, 346], [960, 1068], [1260, 1360], [1580, 1696]]
+const CLUBDOOR := 1310.0
+const RACEDOOR := 1638.0
 const CHESS_X := [-262, -205, -150, -95]
 const VEND_SPR := ["#e0c060", "#ff4fd8", "#4ff3ff", "#5dff9a", "#ff4fd8", "#e0c060"]
 ## Canal elms along the pavement (they change with the seasons).
-const TREES := [20, 168, 378, 545, 650, 790, 935, 1076, 1272]
-const BIKE_RACKS := [600, 835, 1050]
-const LAMPS := [-250, -150, -40, 95, 236, 452, 580, 680, 860, 1128, 1260]
+const TREES := [20, 168, 378, 545, 650, 790, 935, 1076, 1180, 1440, 1545]
+const BIKE_RACKS := [600, 835, 1050, 1480]
+const LAMPS := [-250, -150, -40, 95, 236, 452, 580, 680, 860, 1128, 1236, 1395, 1500]
 
 var pl: Dictionary
 var cam_x := 0.0
@@ -94,7 +94,8 @@ func sim(dt: float) -> void:
 		walk_t = 1.2 + randf() * 2.4
 		var d2 = 1.0 if randf() < 0.5 else -1.0
 		walkers.append({"x": PX0 - 8 if d2 > 0 else SW + 8, "y": 103.0 + randf() * 18.0, "d": d2, "v": 12.0 + randf() * 8.0, "spr": NPC_SPR.pick_random(), "walk": 0.0,
-			"kind": "alien" if randf() < 0.05 else ["human", "human", "human", "robot", "cyborg"].pick_random(), "shell": "#c8d0dc", "glow": "#ff4fd8", "skin": "#f1c27d", "shirt": "#3a5a7a"})
+			"kind": "alien" if randf() < 0.05 else ["human", "human", "human", "robot", "cyborg"].pick_random(), "shell": "#c8d0dc", "glow": "#ff4fd8", "skin": "#f1c27d", "shirt": "#3a5a7a",
+			"hold": ["", "", "", "", "mug", "mug", "can", "snack"].pick_random(), "seed": randf() * 5.0})
 	for w in walkers:
 		w.x += w.d * w.v * dt
 		w.walk += dt
@@ -467,7 +468,9 @@ func _player() -> void:
 
 
 func _walker(w: Dictionary) -> void:
-	person(w.merged({"moving": true, "face": 3 if w.d > 0 else 2}), w.x, w.y)
+	var row = 3 if w.d > 0 else 2
+	person(w.merged({"moving": true, "face": row}), w.x, w.y)
+	held(str(w.get("hold", "")), w.x, w.y, row, float(w.get("seed", 0.0)))
 
 
 func _park(night: bool) -> void:
@@ -680,7 +683,7 @@ func _casino_front(night: bool) -> void:
 
 ## The club: a hulking old printing house with its name in neon and a queue at night.
 func _club_front(night: bool) -> void:
-	var x = 1140.0
+	var x = 1260.0
 	var w = 100.0
 	var D = CLUBDOOR
 	var a = load_art("res://art/buildings/club_front.png")
@@ -725,7 +728,7 @@ func _club_front(night: bool) -> void:
 
 
 func _races_front(night: bool) -> void:
-	var x = 1304.0
+	var x = 1580.0
 	var w = 116.0
 	var D = RACEDOOR
 	var a = load_art("res://art/buildings/races_front.png")
@@ -807,7 +810,7 @@ func _vend(i: int) -> void:
 	if Game.s.vends.has(str(i)):
 		R(x + 3, 78, 8, 3, C("#05060c")); R(x + 3, 78, 8, T, C("#ff4fd8")); Rf(x + 4, 79, 6, 1, C("#ff4fd8") if int(tp * 2 + i) % 3 else C("#ffd1f4"))
 		if fmod(tp * 0.7 + i * 0.37, 3.0) < 0.4:
-			text(x + 7, 76 - fmod(tp * 0.7 + i * 0.37, 3.0) * 8, "$", 5, C("#ffe24f"))
+			text(x + 7, 76 - fmod(tp * 0.7 + i * 0.37, 3.0) * 8, "€", 5, C("#ffe24f"))
 
 func _rom_npc(c: Dictionary) -> void:
 	var dx = cos(tp * 0.25 + c.x) * 6

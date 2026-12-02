@@ -26,7 +26,7 @@ const LIST := [
 	{"id": "packed", "n": "Packed House", "d": "Get 500 guests into your club in one night."},
 	{"id": "branch", "n": "Going Global", "d": "Open your first branch."},
 	{"id": "debt_free", "n": "Square with the Don", "d": "Pay off a loan from Don Vinnie."},
-	{"id": "rich", "n": "Vinyl Millionaire", "d": "Have $1,000,000 in cash."},
+	{"id": "rich", "n": "Vinyl Millionaire", "d": "Have €1,000,000 in cash."},
 	{"id": "finish", "n": "Twenty Years of Groove", "d": "Make it to January 2090."},
 ]
 

@@ -156,7 +156,7 @@ var cine_cap: Label
 var cine_art: TextureRect
 ## Canal cutscene shots: [camera from, camera to, caption]. Replaced by artist
 ## paintings automatically when res://art/cutscenes/canal_1.png (2, 3...) exist.
-const CINE_SHOTS := [[-290, -200, "The robot chess park"], [540, 640, "De Wallen"], [930, 1010, "The Lucky 7"], [1280, 1360, "Tulip Turf"],
+const CINE_SHOTS := [[-290, -200, "The robot chess park"], [540, 640, "De Wallen"], [930, 1010, "The Lucky 7"], [1240, 1320, "The old printing house"], [1560, 1640, "Tulip Turf"],
 	[380, 470, "Houseboats on the canal"], [120, 220, "Stroopwafels and neon"]]
 
 
@@ -252,6 +252,10 @@ func _process(dt: float) -> void:
 			if thump_t <= 0:
 				thump_t = 60.0 / 124.0
 				Sfx.play("thump", -4.0 - dd / 10.0)
+	if float(pl.get("hold_t", 0.0)) > 0:
+		pl.hold_t -= dt
+		if pl.hold_t <= 0:
+			pl.hold = ""
 	if smoke_t > 0:
 		smoke_t -= dt
 		if randf() < dt * 9:
@@ -516,7 +520,9 @@ func _arrive_with(a: Dictionary) -> void:
 		"rp":
 			hboat.music = not hboat.music
 			Game.say("You drop the needle. The cabin fills with music." if hboat.music else "You lift the needle.", false)
-		"kit": Game.say("You make a cup of synth-caf in your tiny galley.", false)
+		"kit":
+			Game.say("You make a cup of synth-caf in your tiny galley.", false)
+			give("mug")
 
 
 func _spot(id: String) -> void:
@@ -541,6 +547,7 @@ func _spot(id: String) -> void:
 		if Game.s.cash >= 3 * k:
 			Game.s.cash -= 3 * k
 			Game.say("Best. Stroopwafel. Ever." if Game.high > 0 else "A warm stroopwafel. Caramel everywhere. Worth it.", false)
+			give("waffle", 18.0)
 	elif id == "bench":
 		Game.say("You sit and watch the boats drift by.", false)
 	elif id == "board":
@@ -639,11 +646,18 @@ func _club_rename(first := false) -> void:
 			_rebuild())))
 
 
+## Put something in the shopkeeper's hand for a while (a beer, a coffee, a snack...).
+func give(item: String, secs := 30.0) -> void:
+	pl.hold = item
+	pl.hold_t = secs
+
+
 func _club_bar() -> void:
 	var C: Dictionary = Game.s.club
 	if C.owned:
 		Game.say("You pour yourself one on the house. %d beers left behind the bar." % int(C.beer), false)
 		Sfx.play("clink")
+		give("beer")
 		return
 	var c = roundf(Game.BEER_PRICE * Game.K())
 	if Game.s.cash < c:
@@ -652,6 +666,7 @@ func _club_bar() -> void:
 	Game.s.cash -= c
 	Game.say("You grab a cold beer (%s) and lean on the bar." % Game.money(c), false)
 	Sfx.play("clink")
+	give("beer")
 
 
 func _leave_casino() -> void:
@@ -1227,7 +1242,7 @@ func _rebuild() -> void:
 				b.toggle_mode = true
 				b.button_pressed = Game.s.price == i
 				pr.add_child(b)
-			pr.add_child(label("   LP $%.2f  ·  a crate of 50 costs %s" % [Game.lp(y) * Game.PRICES[Game.s.price].mult, Game.money(Game.crate_cost())], 15, Color("#93a8cc")))
+			pr.add_child(label("   LP €%.2f  ·  a crate of 50 costs %s" % [Game.lp(y) * Game.PRICES[Game.s.price].mult, Game.money(Game.crate_cost())], 15, Color("#93a8cc")))
 			content.add_child(pr)
 			for i in Game.s.slots.size():
 				var id = Game.s.slots[i]
