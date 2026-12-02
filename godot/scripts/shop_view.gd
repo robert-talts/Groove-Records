@@ -4,7 +4,9 @@ extends Pix
 const REG := Vector2(26, 93)
 const DOOR := Vector2(238, 93)
 const FLOOR := Rect2(72, 133, 60, 10)  # the light-up dance floor
-const LOUNGE := [Vector2(140, 124), Vector2(156, 127), Vector2(172, 124), Vector2(188, 127), Vector2(204, 124)]
+# the gravity lounge: two staggered rows in the open floor at the bottom right, clear of the crates,
+# the dance floor and the walk to the door
+const LOUNGE := [Vector2(198, 116), Vector2(216, 118), Vector2(234, 116), Vector2(206, 133), Vector2(226, 134)]
 
 var pl: Dictionary  # shared player state (set by Main)
 var force_ask := false
@@ -445,7 +447,7 @@ func _process(dt: float) -> void:
 	floats = floats.filter(func(f): return f.life > 0)
 	for c in cust:
 		if c.st == "seat" and int(c.x * 7 + c.y * 3) % 10 < 7 and randf() < dt * 2.2:
-			puffs.append({"x": LOUNGE[c.seat].x + 11, "y": LOUNGE[c.seat].y - 3, "vx": randf_range(-2, 2), "life": 3.0, "r": 0.8})
+			puffs.append({"x": LOUNGE[c.seat].x + 9, "y": LOUNGE[c.seat].y - 9 + sit_drop() * 0.5, "vx": randf_range(-2, 2), "life": 3.0, "r": 0.8})
 	for q in puffs:
 		q.life -= dt; q.y -= 5 * dt; q.x += q.vx * dt; q.r += dt * 1.7
 	puffs = puffs.filter(func(q): return q.life > 0)
@@ -599,7 +601,7 @@ func _draw() -> void:
 	if Game.up("lava") > 0:
 		for i in LOUNGE.size():
 			items.append([LOUNGE[i].y - 0.5, _chair_back.bind(i)])
-			items.append([LOUNGE[i].y + 5, _chair.bind(i)])
+			items.append([LOUNGE[i].y + 8, _chair.bind(i)])
 	if Game.staff("dj") > 0:
 		items.append([120, _fox_dj.bind(44, 121)])
 		items.append([128, _dj_booth])
@@ -783,8 +785,19 @@ func _cust(c: Dictionary) -> void:
 	if c.st == "seat":
 		var b: Vector2 = LOUNGE[c.seat]
 		var h = roundf(sin(tp * 2.0 + c.seat) * 0.6)
-		# feet on the seat line, so the chair's front hides the legs and only the upper body shows
-		_clip_person(c, b.x + 6, b.y + 5 + h, b.y + 2 + h)
+		# sunk into the seat: drawn lower, so the chair's deep front hides the legs and hips and
+		# only the head and shoulders show above it
+		_clip_person(c, b.x + 6, b.y + 5 + sit_drop() + h, b.y + 2 + h)
+		if int(c.x * 7 + c.y * 3) % 10 < 7:
+			# a cigarette in hand, raised to the lips now and then, its tip glowing
+			var t = people_tex()
+			var fh = t.get_height() / 4.0 if t != null else 16.0
+			var feet = b.y + 5 + sit_drop() + h
+			var drag = fmod(tp * 0.5 + c.seat * 0.37, 3.0) < 0.6
+			var cy = feet - fh * (0.62 if drag else 0.45)
+			var cx = b.x + 6 + (2 if drag else 4)
+			R(cx, cy, 2, 1, C("#f4f1e8"))
+			R(cx + 2, cy, 1, 1, C("#ff8a3d") if drag or int(tp * 3) % 2 else C("#ffd27a"))
 		return
 	if c.st == "dance":
 		var d = dance_pose(tp, c.x * 0.37 + c.y)
@@ -865,8 +878,24 @@ func _held_bag(c: Dictionary) -> void:
 	R(bx + 1, by - 1, 1, 1, C("#c83aa0")); R(bx + 4, by - 1, 1, 1, C("#c83aa0"))
 
 
+## How far a sitting person sinks below standing height (about a third of their sprite).
+func sit_drop() -> float:
+	var t = people_tex()
+	return roundf((t.get_height() / 4.0 if t != null else 16.0) * 0.06)
+
+
 func _clip_person(c: Dictionary, x: float, yy: float, cut: float) -> void:
-	# draw the person, then cover everything below the seat line with the chair
+	# townsfolk from the sheet are cropped at the bottom of the seat front, so no legs or feet
+	# poke out below the chair; the chair front (drawn next) covers the hips
+	var t = people_tex()
+	if c.kind == "human" and t != null:
+		var fh = t.get_height() / 4.0
+		var pp = int(c.get("pp", (int(c.get("spr", 1)) * 7 + int(c.get("seed", 0))) % PP_N))
+		if (pp + 1) * 64 <= t.get_width():
+			var bottom = cut + 6.0  # the chair front's lower edge
+			var hh = clampf(fh - (yy - bottom), 1.0, fh)
+			draw_texture_rect_region(t, Rect2(roundf(x) - 8, roundf(yy) - fh, 16, hh), Rect2(pp * 64, 0, 16, hh))
+			return
 	person(c.merged({"moving": false, "face": 0}), x, yy)
 
 
@@ -978,13 +1007,19 @@ func _chair(i: int) -> void:
 	var b: Vector2 = LOUNGE[i]
 	var cc: Color = [C("#ff4fd8"), C("#4ff3ff"), C("#c6ff4f"), C("#ffb24f"), C("#b48cff")][i]
 	var h = roundf(sin(tp * 2.0 + i) * 0.6)
-	Rf(b.x + 1, b.y + 7, 10, 1, Color(0, 0, 0, 0.35)); Rf(b.x + 3, b.y + 5 + h, 6, T, Color(0.31, 0.95, 1, 0.9))
-	if not obj("chair", Rect2(b.x - 1, b.y - 1 + h, 14, 6), false, cc.lerp(Color.WHITE, 0.6)):
-		R(b.x, b.y + 1 + h, 12, 4, C("#3a3458")); R(b.x + 1, b.y + 1 + h, 10, 1, cc)
-		R(b.x - 1, b.y - 1 + h, 2, 5, C("#3a3458")); R(b.x + 11, b.y - 1 + h, 2, 5, C("#3a3458"))
+	Rf(b.x, b.y + 9, 12, 1, Color(0, 0, 0, 0.35)); Rf(b.x + 3, b.y + 8 + h, 6, T, Color(0.31, 0.95, 1, 0.9))
 	if pl.walk_on and pl.scene == "in" and pl.get("seat", -1) == i:
-		shopkeeper(b.x + 6, b.y + 5 + h, 0, false, 0)
-		R(b.x, b.y + 1 + h, 12, 4, C("#3a3458")); R(b.x + 1, b.y + 1 + h, 10, 1, cc)
+		shopkeeper(b.x + 6, b.y + 5 + sit_drop() + h, 0, false, 0)
+	if not obj("chair", Rect2(b.x - 1, b.y - 1 + h, 14, 9), false, cc.lerp(Color.WHITE, 0.6)):
+		_chair_front(b, cc, h)
+
+
+## The deep seat front and arms: tall enough to hide the legs of whoever sits in it.
+func _chair_front(b: Vector2, cc: Color, h: float) -> void:
+	R(b.x, b.y + 2 + h, 12, 6, C("#3a3458")); R(b.x + 1, b.y + 2 + h, 10, 1, cc)
+	R(b.x + 1, b.y + 5 + h, 10, 1, C("#2a2440"))
+	R(b.x - 1, b.y - 1 + h, 2, 8, C("#3a3458")); R(b.x + 11, b.y - 1 + h, 2, 8, C("#3a3458"))
+	R(b.x - 1, b.y - 1 + h, 2, 1, cc); R(b.x + 11, b.y - 1 + h, 2, 1, cc)
 
 
 func _tv(x: float, yv: float) -> void:
