@@ -31,7 +31,14 @@ func crate_pos(i: int) -> Vector2:
 
 func crate_spot(i: int) -> Vector2:
 	var p = crate_pos(i)
+	# tall sprites stand behind the crate facing you, so the record flipping stays visible
+	if people_tall():
+		return Vector2(p.x + 10, p.y - 1)
 	return Vector2(p.x + 10, p.y + 13)
+
+
+func dig_face() -> int:
+	return 0 if people_tall() else 1
 
 
 func at_register() -> bool:
@@ -60,7 +67,7 @@ func spawn() -> void:
 	var roll = randf()
 	var kind = "alien" if roll < 0.05 else ["robot", "robot", "cyborg", "human", "human", "human"].pick_random()
 	var c = {
-		"g": g, "kind": kind, "spr": [1, 3].pick_random(), "x": DOOR.x, "y": DOOR.y, "st": "in", "t": 0.0,
+		"g": g, "kind": kind, "spr": [1, 3].pick_random(), "pp": randi() % PP_N, "x": DOOR.x, "y": DOOR.y, "st": "in", "t": 0.0,
 		"shell": SHELL.pick_random(), "glow": GLOW.pick_random(), "skin": SKIN.pick_random(), "shirt": SHIRT.pick_random(),
 		"walk": 0.0, "moving": false, "face": 0, "wait": 0.0, "carry": 0, "bub": "", "bt": 0.0, "seat": -1,
 	}
@@ -168,9 +175,9 @@ func sim(dt: float) -> void:
 		match c.st:
 			"in":
 				if at:
-					c.st = "dig"; c.t = 3.0 + randf() * 2.0; c.face = 1
+					c.st = "dig"; c.t = 3.0 + randf() * 2.0; c.face = dig_face()
 			"dig":
-				c.face = 1
+				c.face = dig_face()
 				c.flip = c.get("flip", 0.0) + dt
 				if c.t <= 0:
 					var o = browse(c)
@@ -190,7 +197,7 @@ func sim(dt: float) -> void:
 						else:
 							leave(c)
 			"pull":
-				c.face = 1
+				c.face = dig_face()
 				if c.t <= 0:
 					c.carry = 1; c.st = "q"; queue.append(c)
 			"sad":
@@ -645,7 +652,7 @@ func _bubble(c: Dictionary) -> void:
 	if c.bt <= 0 or c.bub == "":
 		return
 	var x = roundf(c.x) - 4
-	var y = roundf(c.y) - 28
+	var y = roundf(c.y) - (34 if people_tall() else 28)
 	R(x, y, 8, 8, C("#e8f4ff")); R(x + 3, y + 8, 2, 1, C("#e8f4ff"))
 	var col = C("#e0306a") if c.bub == "h" else C("#e0302a") if c.bub == "x" else C("#333")
 	text(x + 4, y + 7, "♥" if c.bub == "h" else c.bub, 7, col)

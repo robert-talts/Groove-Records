@@ -69,7 +69,7 @@ func sim(dt: float) -> void:
 		bike_t = 0.8 + randf() * 2.0
 		var d = 1.0 if randf() < 0.5 else -1.0
 		bikes.append({"x": PX0 - 10 if d > 0 else SW + 10, "d": d, "v": 45.0 + randf() * 25.0, "c": ["#ff4fd8", "#4ff3ff", "#ffb24f", "#e8e4dc", "#c6ff4f"].pick_random(),
-			"spr": NPC_SPR.pick_random(), "skate": randf() < 0.4, "crash": false, "ct": 0.0})
+			"spr": NPC_SPR.pick_random(), "pp": randi() % PP_N, "skate": randf() < 0.4, "crash": false, "ct": 0.0})
 	if not Game.s.done.has("crash" + str(Game.s.m)):
 		crash_t -= dt
 		if crash_t <= 0:
@@ -93,7 +93,7 @@ func sim(dt: float) -> void:
 	if walk_t <= 0:
 		walk_t = 1.2 + randf() * 2.4
 		var d2 = 1.0 if randf() < 0.5 else -1.0
-		walkers.append({"x": PX0 - 8 if d2 > 0 else SW + 8, "y": 103.0 + randf() * 18.0, "d": d2, "v": 12.0 + randf() * 8.0, "spr": NPC_SPR.pick_random(), "walk": 0.0,
+		walkers.append({"x": PX0 - 8 if d2 > 0 else SW + 8, "y": 103.0 + randf() * 18.0, "d": d2, "v": 12.0 + randf() * 8.0, "spr": NPC_SPR.pick_random(), "pp": randi() % PP_N, "walk": 0.0,
 			"kind": "alien" if randf() < 0.05 else ["human", "human", "human", "robot", "cyborg"].pick_random(), "shell": "#c8d0dc", "glow": "#ff4fd8", "skin": "#f1c27d", "shirt": "#3a5a7a",
 			"hold": ["", "", "", "", "mug", "mug", "can", "snack"].pick_random(), "seed": randf() * 5.0})
 	for w in walkers:
@@ -733,16 +733,19 @@ func _club_front(night: bool) -> void:
 func _club_door_people(night: bool) -> void:
 	var D = CLUBDOOR
 	# Doug: big guy, black tee, shades, earpiece
-	person({"kind": "cyborg", "shirt": "#141414", "skin": "#e0ac69", "hair": "#3a2a1e"}, D + 20, 105)
-	R(D + 17, 92, 6, 2, C("#0a0a12")); R(D + 16, 96, 8, 4, C("#141414"))
+	if people_tex():
+		person({"kind": "human", "spr": 1, "pp": PP_BOUNCER}, D + 20, 105)
+	else:
+		person({"kind": "cyborg", "shirt": "#141414", "skin": "#e0ac69", "hair": "#3a2a1e"}, D + 20, 105)
+		R(D + 17, 92, 6, 2, C("#0a0a12")); R(D + 16, 96, 8, 4, C("#141414"))
 	if not night:
 		return
 	var looks = [["human", 1, "#ff4fd8"], ["human", 3, "#4ff3ff"], ["robot", 1, "#b48cff"], ["human", 1, "#c6ff4f"], ["cyborg", 3, "#e8e4dc"], ["human", 3, "#ff8a3d"]]
 	for i in looks.size():
-		var qx = roundf(D - 18 - i * 9)
+		var qx = roundf(D - 19 - i * 11)
 		var qy = 105.0 + (i % 2)
 		var lk = looks[i]
-		person({"kind": lk[0], "spr": lk[1], "shirt": lk[2], "shell": "#c8d0dc", "glow": "#ff4fd8", "skin": "#f1c27d", "hair": "#2a1a10", "face": 3}, qx, qy)
+		person({"kind": lk[0], "spr": lk[1], "shirt": lk[2], "shell": "#c8d0dc", "glow": "#ff4fd8", "skin": "#f1c27d", "hair": "#2a1a10", "face": 3, "seed": i * 3}, qx, qy)
 		if i % 2 == 0:
 			# smoking while they wait
 			R(qx + 3, qy - 9, 2, 1, C("#f4f1e8")); R(qx + 5, qy - 9, 1, 1, C("#ff8a3d") if int(tp * 3 + i) % 2 else C("#ffd27a"))
@@ -836,13 +839,13 @@ func _mob(x: float, y: float) -> void:
 func _cart() -> void:
 	var x = 118.0
 	if obj("cart", Rect2(x, 82, 24, 31)):
-		person({"kind": "human", "spr": 1}, x + 30, 108)
+		person({"kind": "human", "spr": 1, "pp": 6}, x + 30, 108)
 		return
 	R(x, 100, 24, 12, C("#c8d0dc")); R(x + 2, 103, 20, 5, C("#ffb24f")); R(x + 2, 112, 2, 1, C("#222")); R(x + 20, 112, 2, 1, C("#222"))
 	R(x + 11, 84, 1, 16, C("#888"))
 	for k in 11:
 		R(x + 1 + k * 2, 82, 2, 3, C("#ff4fd8") if k % 2 else C("#e8f4ff"))
-	person({"kind": "human", "spr": 1}, x + 30, 108)
+	person({"kind": "human", "spr": 1, "pp": 6}, x + 30, 108)
 
 
 func _bench() -> void:
@@ -888,7 +891,7 @@ func _lane(b: Dictionary) -> void:
 	if b.crash:
 		R(x - 5, 131, 4, 2, C("#1a1a1a")); R(x + 2, 130, 3, 3, C("#1a1a1a")); R(x - 3, 129, 6, 1, C("#444"))
 		if b.ct < 3.2:
-			person({"kind": "human", "spr": b.spr}, b.rx, b.ry)
+			person({"kind": "human", "spr": b.spr, "pp": b.get("pp", 0)}, b.rx, b.ry)
 			if b.ry >= 121:
 				for i in 3:
 					text(b.rx + cos(tp * 5 + i * 2.1) * 4, b.ry - 18 + sin(tp * 5 + i * 2.1) * 1.5, "*", 5, C("#ffe24f"))
@@ -897,14 +900,14 @@ func _lane(b: Dictionary) -> void:
 		var sf = 1 if b.d > 0 else -1
 		_skateboard(x, 132, b.c)
 		var push = fmod(tp * 1.4 + b.x * 0.05, 1.0) < 0.3
-		person({"kind": "human", "spr": b.spr, "face": 3 if b.d > 0 else 2, "moving": push, "walk": tp}, x, 130 - (0 if push else 1))
+		person({"kind": "human", "spr": b.spr, "pp": b.get("pp", 0), "face": 3 if b.d > 0 else 2, "moving": push, "walk": tp}, x, 130 - (0 if push else 1))
 		if push:
 			R(x - sf * 4, 131, 2, 1, C("#222"))
 	else:
 		var f = 1 if b.d > 0 else -1
 		_vehicle("bike", x, 132, f, true, b.c)
 		var bob = roundf(absf(sin(tp * 9 + b.x * 0.1)) * 0.6)
-		person({"kind": "human", "spr": b.spr, "face": 3 if f > 0 else 2}, x - f, 127 - bob)
+		person({"kind": "human", "spr": b.spr, "pp": b.get("pp", 0), "face": 3 if f > 0 else 2}, x - f, 127 - bob)
 		R(x + 3 * f - (1 if f < 0 else 0), 120 - bob, 2, 1, C("#9aa6b8"))
 
 

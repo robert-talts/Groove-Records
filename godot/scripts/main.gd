@@ -550,7 +550,9 @@ func _spot(id: String) -> void:
 	elif id == "bouncer":
 		var lines = [["Doug Heffernan", "Name's Doug. Doug Heffernan. I used to deliver packages. This pays better and I get to wear sunglasses at night."],
 			["Doug Heffernan", "No sneakers, no robots without ID, no... eh, who am I kidding. Go on in."],
-			["Doug Heffernan", "My wife thinks I'm at bowling. Don't tell her."]]
+			["Doug Heffernan", "My wife thinks I'm at bowling. Don't tell her."],
+			["Doug Heffernan", "Hey, you seen my pal Richie around? Big guy, fireman. Said he'd swing by and get me in for free at my own door."],
+			["Doug Heffernan", "Funny thing, I was a bouncer before I ever drove a delivery truck. Came full circle. Like a pretzel."]]
 		if Game.s.club.owned:
 			lines.append(["Doug Heffernan", "Evening, boss. Line's round the block. You want me to let your friends skip it?"])
 		talk([lines.pick_random()])

@@ -89,6 +89,33 @@ func disc(x: float, y: float, c: Color, r := 2.5) -> void:
 	draw_circle(Vector2(x, y), r * 0.4, c)
 
 
+## Townsfolk sheet (art/characters/people.png, built by tools/make_npcs.py from the shopkeeper's
+## body): one 64-wide block per character, 4 walk frames x 4 rows (0 down, 1 up, 2 left, 3 right).
+## Frames are 16 wide and a quarter of the sheet tall. The first PP_N are random townsfolk,
+## PP_BOUNCER is Doug. Without the file the old atlas sprites are used.
+const PP_N := 8
+const PP_BOUNCER := 8
+
+
+func people_tex():
+	return load_art("res://art/characters/people.png")
+
+
+## True when the townsfolk frames are taller than 16 px (customers then dig from behind crates).
+func people_tall() -> bool:
+	var t = people_tex()
+	return t != null and t.get_height() > 64
+
+
+func people_char(i: int, row: int, fr: int, x: float, y: float) -> bool:
+	var t = people_tex()
+	if t == null or (i + 1) * 64 > t.get_width():
+		return false
+	var fh = t.get_height() / 4
+	draw_texture_rect_region(t, Rect2(roundf(x) - 8, roundf(y) - fh, 16, fh), Rect2(i * 64 + fr * 16, row * fh, 16, fh))
+	return true
+
+
 ## A character from the sprite sheet. row: 0 down, 1 up, 2 left, 3 right.
 func sprite_char(i: int, row: int, fr: int, x: float, y: float) -> void:
 	var o: Vector2 = CHAR[i]
@@ -211,7 +238,10 @@ func person(o: Dictionary, x: float, y: float) -> void:
 	var walk: float = o.get("walk", 0.0)
 	if o.kind == "human":
 		Rf(x - 4, y - T, 8, 1 + T, Color(0, 0, 0, 0.32))
-		sprite_char(int(o.spr), row, int(walk * 8.0) % 4 if moving else 0, x, y)
+		var fr = int(walk * 8.0) % 4 if moving else 0
+		var pp = int(o.get("pp", (int(o.get("spr", 1)) * 7 + int(o.get("seed", 0))) % PP_N))
+		if not people_char(pp, row, fr, x, y):
+			sprite_char(int(o.spr), row, fr, x, y)
 		return
 	var s = (int(walk * 7.0) % 2) if moving else 0
 	x = roundf(x); y = roundf(y)

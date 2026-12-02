@@ -15,7 +15,7 @@ func _ready() -> void:
 	r.seed = 2070
 	for i in 46:
 		crowd.append({"x": r.randf_range(26, 186), "y": r.randf_range(96, 142), "kind": KINDS[r.randi() % KINDS.size()],
-			"spr": [1, 3][r.randi() % 2], "shirt": SHIRT[r.randi() % SHIRT.size()], "skin": "#f1c27d",
+			"spr": [1, 3][r.randi() % 2], "pp": r.randi() % PP_N, "shirt": SHIRT[r.randi() % SHIRT.size()], "skin": "#f1c27d",
 			"shell": ["#c8d0dc", "#7fa8c9", "#e0c060"][r.randi() % 3], "glow": ["#4ff3ff", "#ff4fd8", "#c6ff4f"][r.randi() % 3],
 			"seed": r.randf() * 20.0, "arms": r.randf() < 0.3, "beer": r.randf() < 0.35})
 	crowd.sort_custom(func(a, b): return a.y < b.y)
@@ -99,7 +99,7 @@ func _draw() -> void:
 	if Game.s.club.owned:
 		var staff_n = int(Game.s.club.staff.bar)
 		for i in mini(staff_n, 3):
-			person({"kind": "human", "spr": 1, "face": 0, "shirt": "#1c1c24"}, 214 + i * 12, 84)
+			person({"kind": "human", "spr": 1, "face": 0, "shirt": "#1c1c24", "seed": i * 5 + 2}, 214 + i * 12, 84)
 	else:
 		person({"kind": "human", "spr": 1, "face": 0}, 220, 84)
 	R(196, 84, 60, 6, C("#3a2a20")); R(196, 84, 60, 1, C("#c8a040")); R(196, 90, 60, 18, C("#221a14"))
@@ -137,7 +137,7 @@ func _draw() -> void:
 	# two regulars leaning on the bar with a beer
 	for rg in [[186.0, 110.0, 1, "#b48cff", 1.3], [178.0, 116.0, 3, "#c6ff4f", 2.9]]:
 		items.append([rg[1], func():
-			person({"kind": "human", "spr": rg[2], "face": 3, "shirt": rg[3]}, rg[0], rg[1])
+			person({"kind": "human", "spr": rg[2], "face": 3, "shirt": rg[3], "seed": int(rg[0])}, rg[0], rg[1])
 			held("beer", rg[0], rg[1], 3, rg[4])])
 	items.sort_custom(func(a, b2): return a[0] < b2[0])
 	for it in items:
@@ -180,7 +180,7 @@ func _balcony() -> void:
 	# people up there, leaning on the rail; some smoke, some drink
 	var folks = [[32.0, 1, "#ff8a3d", "smoke"], [42.0, 3, "#4ff3ff", "beer"], [53.0, 1, "#b48cff", "smoke"], [63.0, 3, "#e8e4dc", ""]]
 	for f in folks:
-		person({"kind": "human", "spr": f[1], "face": 0, "shirt": f[2]}, f[0], 57)
+		person({"kind": "human", "spr": f[1], "face": 0, "shirt": f[2], "seed": int(f[0])}, f[0], 57)
 		if f[3] == "beer":
 			held("beer", f[0], 57, 0, f[0])
 		elif f[3] == "smoke":

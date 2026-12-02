@@ -104,9 +104,9 @@ func _past() -> void:
 	for i in 36:
 		R(82 + i * 3, 46, 2, 10, C(["#d94a38", "#f2b134", "#3d6fd1", "#8be04a"][i % 4]))
 	R(194, 16, 52, 56, C("#5a3a22")); canal_view(197, 19, 46, 50, 0.35); R(219, 19, 2, 50, C("#5a3a22")); R(197, 42, 46, 2, C("#5a3a22"))
-	person({"kind": "human", "spr": 1}, 44, 102)
+	person({"kind": "human", "spr": 1, "pp": 5}, 44, 102)
 	draw_set_transform(Vector2(60, 104 - 22), 0, Vector2(0.75, 0.75))
-	person({"kind": "human", "spr": 0}, 0, 0)
+	person({"kind": "human", "spr": 0, "pp": 4}, 0, 0)
 	draw_set_transform(Vector2(0, -22))
 	R(18, 96, 84, 3, C("#a0643a")); R(18, 99, 84, 14, C("#6b3f22")); R(76, 92, 14, 4, C("#333")); R(78, 91, 10, 1, C("#111"))
 	R(82, 91, 2, 1, C("#d94a38") if int(tp * 6) % 2 else C("#f6c445"))
@@ -114,8 +114,8 @@ func _past() -> void:
 		for j in 6:
 			R(p[0] + 2 + j * 3, 104 + (j % 2), 2, 7, C(p[1]) if j % 2 else C("#111"))
 		R(p[0], 110, 20, 10, C("#8a5a30"))
-	person({"kind": "human", "spr": 3}, 150, 132)
-	person({"kind": "human", "spr": 3}, 184, 134)
+	person({"kind": "human", "spr": 3, "pp": 1}, 150, 132)
+	person({"kind": "human", "spr": 3, "pp": 7}, 184, 134)
 	person({"kind": "robot", "shell": "#c8d0dc", "glow": "#4ff3ff"}, 118, 136)
 	for i in 3:
 		note(roundf(82 + i * 12 + sin(t * 2 + i) * 4), roundf(80 - fmod(t * 10 + i * 8, 30)), C("#f6c445"))
