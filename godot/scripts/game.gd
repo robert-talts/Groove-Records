@@ -7,7 +7,16 @@ signal toast(msg: String)
 signal ask(e: Dictionary)  # {t, x, o: [[label, Callable(returns String)]]}
 signal robbery
 
-const MONTH := 60.0
+## Time: a day is 3 minutes at 1x (morning to night), and a month is 3 days.
+const DAY := 180.0
+const DAYS := 3
+const MONTH := DAY * DAYS
+## The economy was tuned when a month lasted 60 seconds. Shoppers still arrive at that pace,
+## so a month now brings in BILL times as much, and the monthly bills scale to match.
+const PACE := 60.0
+const BILL := MONTH / PACE
+## The club opens once a day, so each night carries a third of the month's share.
+const NIGHT := BILL / DAYS
 const END_M := 240
 const SAVE_PATH := "user://groove_save.json"
 
@@ -302,7 +311,7 @@ func fit(c: Dictionary, y: float) -> float:
 
 
 func br_est(c: Dictionary, lv: int, y: float) -> float:
-	return lv * (480 * cpi(y) * (0.5 + s.rep / 100.0) * fit(c, y) * (1.2 if perk("franchise") else 1.0) * (1.25 if s.mgr.has(c.id) else 1.0) * (1.15 if rd("fos") else 1.0)) - lv * 260 * cpi(y)
+	return (lv * (480 * cpi(y) * (0.5 + s.rep / 100.0) * fit(c, y) * (1.2 if perk("franchise") else 1.0) * (1.25 if s.mgr.has(c.id) else 1.0) * (1.15 if rd("fos") else 1.0)) - lv * 260 * cpi(y)) * BILL
 
 
 func vend_price(i: int) -> float:
@@ -314,7 +323,7 @@ func vend_income() -> float:
 	for i in VENDS.size():
 		if s.vends.has(str(i)):
 			t += VENDS[i][2]
-	return t * K()
+	return t * K() * BILL
 
 
 # ---------- state ----------
@@ -448,11 +457,11 @@ func club_night() -> float:
 	var want = int(guests * (ev[4] if ev else 2.0))
 	var beers = mini(want, mini(int(st.bar) * 150, int(C.beer)))
 	C.beer = int(C.beer) - beers
-	var rev = guests * e[1] * k + beers * BEER_PRICE * k
+	var rev = (guests * e[1] * k + beers * BEER_PRICE * k) * NIGHT
 	var wages = 0.0
 	for w in CLUB_STAFF:
 		wages += int(st[w.id]) * w.w
-	var costs = (wages + CLUB_RENT) * k
+	var costs = (wages + CLUB_RENT) * k * NIGHT
 	var net = rev - costs
 	s.cash += net
 	var target = 40.0 + (4.0 if C.balcony else 0.0) + int(st.dj) * 12.0 + (5.0 if int(C.entry) == 0 else -5.0 if int(C.entry) == 2 else 0.0) + (ev[5] * 3.0 if ev else 0.0)
@@ -606,18 +615,22 @@ func pat(k: String) -> void:
 		say("%s %s." % [p.n, "wags happily" if k == "dog" else "purrs"], false)
 
 
+func party_key() -> String:
+	return "p%d_%d" % [s.m, day_i()]
+
+
 func throw_party(kind: String, gid := "") -> void:
 	var cost = (400 if kind == "store" else 700) * K()
 	if party != null:
 		return say("A party is already going!", false)
-	if s.done.has("p" + str(s.m)):
-		return say("One party a month. Your neighbours need sleep.", false)
+	if s.done.has(party_key()):
+		return say("One party a day. Your neighbours need sleep.", false)
 	if s.cash < cost:
 		return say("Not enough cash for that party.", false)
 	s.cash -= cost
 	Sfx.play("pop")
 	s.flags.party = 1
-	s.done["p" + str(s.m)] = 1
+	s.done[party_key()] = 1
 	party = {"kind": kind, "t": 28.0 if kind == "store" else 32.0, "g": gid, "rev": 0.0, "sold": 0, "guests": 0}
 	party.dur = party.t
 	if gid != "":
@@ -632,7 +645,7 @@ func tick(dt: float) -> void:
 		return
 	for k in s.pets:
 		var p = s.pets[k]
-		p.h = maxf(0.0, p.h - dt * 100.0 / (MONTH * 1.5))
+		p.h = maxf(0.0, p.h - dt * 100.0 / (PACE * 1.5))
 		if rd("feeder") and p.h < 35:
 			p.h = 100.0
 	if party != null:
@@ -646,49 +659,68 @@ func tick(dt: float) -> void:
 		high = maxf(0, high - dt)
 	if volt > 0:
 		volt = maxf(0, volt - dt)
+	var d0 = day_i()
 	s.mt += dt
-	if s.mt >= MONTH / 2 and not s.done.has("r" + str(s.m)):
-		s.done["r" + str(s.m)] = 1
+	# a chance of a random event around midday, every day
+	var rk = "r%d_%d" % [s.m, day_i()]
+	if fmod(s.mt, DAY) >= DAY / 2 and not s.done.has(rk):
+		s.done[rk] = 1
 		if not s.done.has("s" + str(s.m)) and randf() < 0.32:
 			random_event()
 	if s.mt >= MONTH:
+		day_end()
 		s.mt -= MONTH
 		month_end()
+	elif day_i() != d0:
+		day_end()
 
 
-func month_end() -> void:
+## Which day of the month it is (0, 1, 2) and how far through the day (0 morning .. 1 night).
+func daily_bills() -> void:
 	var y = year()
 	var k = cpi(y)
 	var M: Dictionary = s.mon
-	var rent = (120.0 + up("bins") * 40.0) * k * (0.8 if perk("lease") else 1.0)
+	var part = 1.0 / DAYS
+	var rent = (120.0 + up("bins") * 40.0) * k * (0.8 if perk("lease") else 1.0) * BILL * part
 	var wages = 0.0
 	for st in STAFF:
 		wages += staff(st.id) * st.w
-	wages = (wages + s.mgr.size() * 300) * k * (0.8 if perk("union") else 1.0)
-	var vinc = vend_income() * randf_range(0.8, 1.2)
-	var club_net = club_night()
-	loan_collect()
+	wages = (wages + s.mgr.size() * 300) * k * (0.8 if perk("union") else 1.0) * BILL * part
+	var vinc = vend_income() * randf_range(0.8, 1.2) * part
 	var br_net = 0.0
 	for c in CITIES:
 		var lv = int(s.br.get(c.id, 0))
 		if lv == 0:
 			continue
-		var p = br_est(c, lv, y) * randf_range(0.85, 1.15)
-		if randf() < (0.02 if s.mgr.has(c.id) else 0.07):
-			var loss = absf(br_est(c, lv, y)) * 0.8 + 200 * k
+		var p = br_est(c, lv, y) * randf_range(0.85, 1.15) * part
+		if randf() < (0.02 if s.mgr.has(c.id) else 0.07) * part:
+			var loss = absf(br_est(c, lv, y)) * 0.8 + 200 * k * BILL
 			p -= loss
 			say("Break-in at the %s branch cost %s." % [c.n, money(loss)])
-		s.br_last[c.id] = p
+		s.br_last[c.id] = float(s.br_last.get(c.id, 0.0)) + p if day_i() > 0 else p
 		br_net += p
 	s.cash += vinc + br_net - rent - wages
-	s.rep += (minf(100.0, 15.0 + vibe() * 1.4) - s.rep) * 0.03
+	M.rent = float(M.get("rent", 0.0)) + rent
+	M.wages = float(M.get("wages", 0.0)) + wages
+	M.vend = float(M.get("vend", 0.0)) + vinc
+	M.br = float(M.get("br", 0.0)) + br_net
+	# reputation drifts toward what the shop deserves (the same pace per minute as before)
+	s.rep += (minf(100.0, 15.0 + vibe() * 1.4) - s.rep) * (1.0 - pow(0.97, BILL * part))
 	s.rep = clampf(s.rep, 0.0, 100.0)
-	var net = M.rev + M.snack + vinc + br_net - rent - wages + club_net
-	s.yr.streak = s.yr.streak + 1 if net > 0 else 0
-	s.yr.best = maxi(s.yr.best, s.yr.streak)
-	s.last = {"label": date_str(s.m), "rev": M.rev, "sold": M.sold, "rent": rent, "wages": wages, "net": net, "miss": M.miss, "angry": M.angry, "vend": vinc, "br": br_net, "club": club_net}
-	say("%s: records %s, branches %s, vending %s, rent & wages %s" % [date_str(s.m), money(M.rev), money(br_net), money(vinc), money(rent + wages)]
-		+ (", %s %s" % [s.club.name, money(club_net)] if s.club.owned else ""))
+
+
+func day_i() -> int:
+	return mini(DAYS - 1, int(s.mt / DAY))
+
+
+func dayf() -> float:
+	return fmod(s.mt, DAY) / DAY
+
+
+## End of each day: a third of the month's bills and incomes, the club's night, research.
+func day_end() -> void:
+	daily_bills()
+	s.mon.club = float(s.mon.get("club", 0.0)) + club_night()
 	if s.res.cur != "":
 		s.res.left -= 1
 		if s.res.left <= 0:
@@ -697,6 +729,25 @@ func month_end() -> void:
 					say("Research complete: %s! %s" % [r.n, r.d])
 			s.res.done.append(s.res.cur)
 			s.res.cur = ""
+	if day_i() != 0 or s.mt >= MONTH:
+		save_game()
+	changed.emit()
+
+
+func month_end() -> void:
+	var M: Dictionary = s.mon
+	var rent = float(M.get("rent", 0.0))
+	var wages = float(M.get("wages", 0.0))
+	var vinc = float(M.get("vend", 0.0))
+	var br_net = float(M.get("br", 0.0))
+	var club_net = float(M.get("club", 0.0))
+	loan_collect()
+	var net = M.rev + M.snack + vinc + br_net - rent - wages + club_net
+	s.yr.streak = s.yr.streak + 1 if net > 0 else 0
+	s.yr.best = maxi(s.yr.best, s.yr.streak)
+	s.last = {"label": date_str(s.m), "rev": M.rev, "sold": M.sold, "rent": rent, "wages": wages, "net": net, "miss": M.miss, "angry": M.angry, "vend": vinc, "br": br_net, "club": club_net}
+	say("%s: records %s, branches %s, vending %s, rent & wages %s" % [date_str(s.m), money(M.rev), money(br_net), money(vinc), money(rent + wages)]
+		+ (", %s %s" % [s.club.name, money(club_net)] if s.club.owned else ""))
 	check_goals()
 	if s.cash < 0:
 		s.debt += 1

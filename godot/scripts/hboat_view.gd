@@ -32,7 +32,7 @@ func _draw() -> void:
 	R(0, 100, 256, 46, C("#6a4428"))
 	for x in range(0, 256, 10):
 		R(x, 100, 1, 46, C("#5a3820"))
-	var f: float = Game.s.mt / Game.MONTH
+	var f: float = Game.dayf()
 	for px in [52, 128, 204]:
 		draw_circle(Vector2(px, 42), 13, C("#78c8ff").lerp(C("#14103c"), clampf((f - 0.7) * 4, 0, 1)))
 		R(px - 13, 46, 26, 8, Color(0.16, 0.29, 0.35, 0.8))

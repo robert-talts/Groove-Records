@@ -158,8 +158,8 @@ func step(c: Dictionary, dt: float) -> bool:
 
 
 func sim(dt: float) -> void:
-	var df = 1.0 - 0.6 * cos(TAU * Game.s.mt / Game.MONTH)
-	if randf() < dt * Game.visits() / Game.MONTH * df * (3.2 if Game.party != null else 1.0) and cust.size() < (32 if Game.party != null else 26):
+	var df = 1.0 - 0.6 * cos(TAU * Game.dayf())
+	if randf() < dt * Game.visits() / Game.PACE * df * (3.2 if Game.party != null else 1.0) and cust.size() < (32 if Game.party != null else 26):
 		spawn()
 	for i in queue.size():
 		# the first in line steps right up to the counter; the rest wait behind
@@ -315,7 +315,7 @@ func _draw() -> void:
 	var ee = _era()
 	var e = ee[0]
 	var E = ee[1]
-	var f: float = 0.93 if Game.party != null else Game.s.mt / Game.MONTH
+	var f: float = 0.93 if Game.party != null else Game.dayf()
 	var neon = C(E.n)
 	win_t -= 1.0 / 60.0
 	if win_t <= 0:
@@ -945,7 +945,7 @@ func _draw_robber() -> void:
 
 # ---------- real lights (see lighting.gd) ----------
 func lights() -> Array:
-	var f: float = 0.93 if Game.party != null else Game.s.mt / Game.MONTH
+	var f: float = 0.93 if Game.party != null else Game.dayf()
 	var night = clampf((f - 0.6) / 0.4, 0, 1)
 	var neon = C(_era()[1].n)
 	var flick = 0.0 if sin(tp * 23) < -0.97 else 1.0
@@ -975,7 +975,7 @@ func cols_cycle() -> Color:
 
 
 func ambient() -> Color:
-	var f: float = 0.93 if Game.party != null else Game.s.mt / Game.MONTH
+	var f: float = 0.93 if Game.party != null else Game.dayf()
 	var night = clampf((f - 0.6) / 0.4, 0, 1)
 	return Color(1, 1, 1).lerp(Color(0.72, 0.7, 0.86), night)
 

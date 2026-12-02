@@ -508,20 +508,32 @@ func open_chess(i: int) -> void:
 		return
 	if ch == null or ch.i != i:
 		ch = {"i": i, "bot": BOTS[i], "st": "stake", "b": [], "sel": -1, "ply": 0, "last": [], "msg": "%s whirs and gestures at the empty stool. \"CARE FOR A GAME, HUMAN?\"" % BOTS[i].n}
+	# mid-game, update the board in place instead of rebuilding (and re-animating) the whole popup
+	if ch.st == "play" and ch.get("ui_st", "") == "play" and m.overlay != null and is_instance_valid(ch.get("bd")) and ch.bd.is_inside_tree():
+		_chess_fill(ch.bd)
+		ch.msg_l.text = ch.msg
+		ch.bd.queue_redraw()
+		return
+	ch.ui_st = ch.st
 	m.popup("Chess · " + ch.bot.n, func(v):
 		v.add_child(m.label("Cash %s%s · %s" % [money(G.s.cash), " · stake %s, winner takes double" % money(ch.stake) if ch.has("stake") else "", ["", "easy", "medium", "hard"][ch.bot.d]], 15, Color("#93a8cc")))
 		if ch.b.size() == 64:
+			var top = HBoxContainer.new()
+			top.alignment = BoxContainer.ALIGNMENT_CENTER
+			top.add_theme_constant_override("separation", 18)
+			var face = Control.new()
+			face.custom_minimum_size = Vector2(120, 400)
+			face.draw.connect(_chess_bot_face.bind(face))
+			top.add_child(face)
 			var bd = ChessBoard.new()
-			bd.board = ch.b
-			bd.sel = ch.sel
-			bd.last = ch.last
-			if ch.sel >= 0:
-				for mv in Chess.legal(ch.b, true):
-					if mv[0] == ch.sel:
-						bd.targets.append(mv[1])
+			_chess_fill(bd)
 			bd.square.connect(chess_sq)
-			v.add_child(bd)
-		v.add_child(m.label(ch.msg, 17))
+			top.add_child(bd)
+			v.add_child(top)
+			ch.bd = bd
+		var ml = m.label(ch.msg, 17)
+		ch.msg_l = ml
+		v.add_child(ml)
 		if ch.st == "play":
 			hrow(v, [m.btn("Resign", chess_end.bind("resign"))])
 		else:
@@ -531,6 +543,49 @@ func open_chess(i: int) -> void:
 				bs.append(m.btn(("Rematch" if ch.st == "done" else "Play") + " for " + money(a), chess_start.bind(a), G.s.cash < a))
 			bs.append(m.btn("Stand up", func(): ch = null; m.close_popup()))
 			hrow(v, bs))
+
+
+func _chess_fill(bd) -> void:
+	bd.board = ch.b
+	bd.sel = ch.sel
+	bd.last = ch.last
+	bd.targets = []
+	if ch.sel >= 0:
+		for mv in Chess.legal(ch.b, true):
+			if mv[0] == ch.sel:
+				bd.targets.append(mv[1])
+	bd.check = -1
+	if ch.b.size() == 64 and ch.st == "play" and Chess.in_check(ch.b, true):
+		bd.check = ch.b.find("K")
+
+
+## The robot opponent, drawn big beside the board: a chess bot in its own colours with blinking eyes.
+func _chess_bot_face(c: Control) -> void:
+	var shells = ["#7fa8c9", "#c8a040", "#c86a6a", "#9a8ac8"]
+	var glows = ["#4ff3ff", "#c6ff4f", "#ffb24f", "#ff4fd8"]
+	var sh = Color(shells[ch.i])
+	var gl = Color(glows[ch.i])
+	var dk = sh.darkened(0.4)
+	var px = 6.0
+	var o = Vector2(c.size.x / 2.0 - 7 * px, 90)
+	var R2 = func(x, y, w, h, col): c.draw_rect(Rect2(o + Vector2(x, y) * px, Vector2(w, h) * px), col)
+	var thinking = ch.st == "play" and ch.ply % 2 == 1
+	R2.call(6.5, -3, 1, 3, Color("#9aa6b8")); R2.call(6, -4, 2, 1, gl)
+	R2.call(1, 0, 12, 10, sh); R2.call(1, 9, 12, 1, dk)
+	R2.call(2, 3, 10, 4, Color("#0a0a14"))
+	var blink = fmod(Time.get_ticks_msec() / 1000.0, 3.2) < 0.12
+	if not blink:
+		var eo = (int(Time.get_ticks_msec() / 250) % 3) - 1 if thinking else 0
+		R2.call(3 + eo, 4, 3, 2, gl); R2.call(8 + eo, 4, 3, 2, gl)
+	R2.call(0, 4, 1, 3, dk); R2.call(13, 4, 1, 3, dk)
+	R2.call(4, 10, 6, 1, dk)
+	R2.call(0, 11, 14, 9, sh); R2.call(0, 19, 14, 1, dk); R2.call(5, 13, 4, 3, Color("#0a0a14")); R2.call(6, 14, 2, 1, gl)
+	R2.call(-2, 11, 2, 7, dk); R2.call(14, 11, 2, 7, dk)
+	c.draw_string(m.PIX_FONT, Vector2(0, 250), ch.bot.n, HORIZONTAL_ALIGNMENT_CENTER, c.size.x, 9, Color("#e8dcc0"))
+	c.draw_string(m.PIX_FONT, Vector2(0, 268), ["", "EASY", "MEDIUM", "HARD"][ch.bot.d], HORIZONTAL_ALIGNMENT_CENTER, c.size.x, 8, gl)
+	if thinking:
+		c.draw_string(m.PIX_FONT, Vector2(0, 76), "...", HORIZONTAL_ALIGNMENT_CENTER, c.size.x, 12, gl)
+	c.queue_redraw()
 
 
 func chess_start(a: float) -> void:
@@ -632,7 +687,7 @@ func open_vend(i: int) -> void:
 	var pr = G.vend_price(i)
 	var info = G.VENDS[i]
 	m.popup(("Your" if own else "Vending") + " machine · " + info[1], func(v):
-		v.add_child(m.label("It's yours! It earns about %s a month, and snacks are free for you." % money(info[2] * K()) if own else "It hums. For sale: %s, earns about %s a month." % [money(pr), money(info[2] * K())], 16))
+		v.add_child(m.label("It's yours! It earns about %s a month, and snacks are free for you." % money(info[2] * K() * Game.BILL) if own else "It hums. For sale: %s, earns about %s a month." % [money(pr), money(info[2] * K() * Game.BILL)], 16))
 		var col = VBoxContainer.new()
 		if not own:
 			col.add_child(m.btn("Buy this machine (%s)" % money(pr), func():

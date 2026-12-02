@@ -265,7 +265,7 @@ func _process(dt: float) -> void:
 		pl.scene = "out"
 		pl.pos.x = 330 + sin(title_t * 0.06) * 520
 		pl.pos.y = 112
-		Game.s.mt = 52.0
+		Game.s.mt = Game.DAY * 0.87
 		street.sim(dt)
 	if story != null:
 		_story_tick(dt)
@@ -581,7 +581,7 @@ func _arrive_with(a: Dictionary) -> void:
 		"boss": act.open_boss()
 		"hbexit": _leave_hb()
 		"nap":
-			Game.s.mt = minf(Game.MONTH - 0.5, Game.s.mt + Game.MONTH * 0.35)
+			Game.s.mt = minf((Game.day_i() + 1) * Game.DAY - 0.5, Game.s.mt + Game.DAY * 0.35)
 			Game.high = minf(Game.high, 2)
 			Game.say("You nap in your bunk while the canal rocks you to sleep. Time flies.", false)
 		"rp":
@@ -1241,7 +1241,7 @@ func _build_ui() -> void:
 
 
 func _hud() -> void:
-	lbl.Date.text = Game.date_str(Game.s.m)
+	lbl.Date.text = "%s · Day %d" % [Game.date_str(Game.s.m), Game.day_i() + 1]
 	shown_cash = lerpf(shown_cash, Game.s.cash, 0.18) if absf(shown_cash - Game.s.cash) > 1 else Game.s.cash
 	lbl.Cash.text = Game.money(shown_cash)
 	lbl.Cash.add_theme_color_override("font_color", Color("#ff5a6a") if Game.s.cash < 0 else Color("#4ff3ff"))
@@ -1389,7 +1389,7 @@ func _rebuild() -> void:
 					bs.append(btn("Let go", Game.fire.bind(st.id)))
 				if n < st.max:
 					bs.append(btn("Hire", Game.hire.bind(st.id)))
-				_row(Color("#2f8a5a") if n > 0 else Color("#1e2742"), st.n + (" × %d" % n if st.max > 1 else " (hired)" if n > 0 else ""), "%s Wage %s/month." % [st.d, Game.money(st.w * k * (0.8 if Game.perk("union") else 1.0))], bs)
+				_row(Color("#2f8a5a") if n > 0 else Color("#1e2742"), st.n + (" × %d" % n if st.max > 1 else " (hired)" if n > 0 else ""), "%s Wage %s/month." % [st.d, Game.money(st.w * k * (0.8 if Game.perk("union") else 1.0) * Game.BILL)], bs)
 			_note("You always work the register yourself. Checkout takes %.1fs per customer." % Game.serve_dur())
 		"pets":
 			for pid in ["dog", "cat"]:
@@ -1399,10 +1399,10 @@ func _rebuild() -> void:
 					[btn("Feed " + Game.money(6 * k), func(): if Game.feed(pid): shop.go_bowl(pid), h > 90), btn("Pet", func(): Game.pat(pid))])
 			_note("Happy pets add vibe. They get hungry about every month and a half. Tap them in the shop too." + (" Your auto-feeder keeps them fed." if Game.rd("feeder") else " Research the Pet Auto-Feeder to feed them automatically."))
 		"party":
-			_note("Throw one party a month. The shop goes dark, the lights come up and about three times the shoppers pour in.")
+			_note("Throw one party a day. The shop goes dark, the lights come up and about three times the shoppers pour in.")
 			if Game.party != null:
 				_note("Party in full swing! %ds left · %d guests · %d records · %s" % [int(Game.party.t), Game.party.guests, Game.party.sold, Game.money(Game.party.rev)], Color("#ff4fd8"))
-			var used = Game.s.done.has("p" + str(Game.s.m))
+			var used = Game.s.done.has(Game.party_key())
 			var busy = Game.party != null or used
 			_row(Color("#ff4fd8"), "Record store party", "DJ, lasers, cheap synth-caf. +5 rep.", [btn("Throw it " + Game.money(400 * k), Game.throw_party.bind("store"), busy or Game.s.cash < 400 * k)])
 			var held = Game.s.slots.filter(func(x): return x != null)
@@ -1452,13 +1452,13 @@ func _rebuild() -> void:
 			_note("Romance · " + " · ".join(rs))
 		"research":
 			if Game.s.res.cur != "":
-				_note("Researching: %s · %d month(s) left" % [Game.s.res.cur, Game.s.res.left], Color("#4ff3ff"))
+				_note("Researching: %s · %d day(s) left" % [Game.s.res.cur, Game.s.res.left], Color("#4ff3ff"))
 			for r in Game.RESEARCH:
 				var done = Game.rd(r.id)
 				var locked = r.has("req") and not Game.rd(r.req)
 				var c = r.c * k
 				_row(Color("#2f8a5a") if done else Color("#1e2742"), r.n, r.d + (" · needs %s" % r.req if locked else ""),
-					[label("Done", 16, Color("#5dff9a"))] if done else [btn("Research %s · %d mo" % [Game.money(c), r.mo], Game.start_research.bind(r.id), locked or Game.s.res.cur != "" or Game.s.cash < c)])
+					[label("Done", 16, Color("#5dff9a"))] if done else [btn("Research %s · %d days" % [Game.money(c), r.mo], Game.start_research.bind(r.id), locked or Game.s.res.cur != "" or Game.s.cash < c)])
 		"club":
 			var C: Dictionary = Game.s.club
 			if not C.owned:
@@ -1499,7 +1499,7 @@ func _rebuild() -> void:
 				_note("Book a theme night for tonight (one at a time). It runs when the day ends.", Color("#93a8cc"))
 			for w in Game.CLUB_STAFF:
 				var nn = int(C.staff[w.id])
-				_row(Color("#3a5a7a"), "%s × %d" % [w.n, nn], "%s · %s a night each" % [w.d, Game.money(w.w * Game.K())],
+				_row(Color("#3a5a7a"), "%s × %d" % [w.n, nn], "%s · %s a night each" % [w.d, Game.money(w.w * Game.K() * Game.NIGHT)],
 					[btn("Hire", Game.club_hire.bind(w.id, 1), nn >= 6), btn("Let go", Game.club_hire.bind(w.id, -1), nn <= 0)])
 			var L: Dictionary = C.last
 			if L.is_empty():

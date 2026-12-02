@@ -233,7 +233,7 @@ func catch_fish() -> void:
 
 # ---------- drawing ----------
 func _draw() -> void:
-	var f: float = 0.93 if Game.party != null else Game.s.mt / Game.MONTH
+	var f: float = 0.93 if Game.party != null else Game.dayf()
 	var night = f > 0.72
 	var dusk = f > 0.6
 	var focus = pl.pos.x - (21 if pl.drive else 0)
@@ -481,26 +481,181 @@ func _walker(w: Dictionary) -> void:
 	held(str(w.get("hold", "")), w.x, w.y, row, float(w.get("seed", 0.0)))
 
 
+## The robot park: lawn with a duck pond, a fountain, a gravel path with dog walkers and benches.
+const POND := Vector2(-250, 79)
+const FOUNTAIN_X := -162.0
+const PARK_TREES := [[-296, 0.5], [-212, 0.56], [-122, 0.6], [-84, 0.5], [-22, 0.54]]
+const PARK_BENCHES := [-196.0, -60.0]
+## Dog walkers: [speed, phase, person index, dog colour, dog patch colour]
+const DOG_WALKERS := [[9.0, 0.0, 5, "#a0643a", "#f0e0c0"], [7.0, 140.0, 6, "#22202c", "#e8e4dc"], [11.0, 70.0, 1, "#e8e4dc", "#5a3a1e"]]
+
+
 func _park(night: bool) -> void:
 	var x0 = PX0
 	var w = -4 - PX0
+	var f = Game.dayf()
+	var dusk = f > 0.55 and f < 0.75
+	# distant skyline and a soft tree line on the far side of the park
 	for i in 14:
 		var bh = 18.0 + ((i * 37) % 26)
 		R(x0 + i * 22, 62 - bh, 20, bh + 20, C("#161c34") if night else C("#7a8aa8"))
-	R(x0, 72, w, 28, C("#3a7a3a"))
-	for i in 60:
-		Rf(x0 + (i * 29) % int(w), 74 + (i * 13) % 24, T * 2, 1, C("#4a9a4a"))
-	for t in [[-292, 1.0], [-232, 1.2], [-176, 0.9], [-120, 1.15], [-60, 1.0], [-20, 0.8]]:
-		R(t[0], 66, 3, 32, C("#3a2a20"))
-		draw_set_transform(Vector2(t[0] + 1 - cam_x, 56), 0, Vector2(15 * t[1], 13 * t[1]))
-		draw_circle(Vector2.ZERO, 1.0, C("#1e4a2a") if night else C("#2f6a3a"))
-		draw_set_transform(Vector2(-cam_x, 0))
-	for i in 10:
-		R(x0 + 8 + i * 29, 94, 3, 2, [C("#ff4f6a"), C("#ffe24f"), C("#ff4fd8"), C("#ffffff")][i % 4])
-	R(x0, 97, w, 1, C("#1a1a1a"))
+	var far = C("#173a26") if night else C("#3f7a4a")
+	for i in 30:
+		_pcirc(x0 + 4 + i * 10.3, 66 + (i * 7) % 3, 6 + (i * 5) % 3, far)
+	# the lawn: two tones with mown stripes and tufts
+	var g1 = C("#24502c") if night else C("#3f8a3e")
+	var g2 = C("#2a5a32") if night else C("#4a9a46")
+	R(x0, 66, w, 34, g1)
+	for i in range(0, int(w), 16):
+		R(x0 + i, 66, 8, 34, g2)
+	for i in 90:
+		var tx = x0 + (i * 29) % int(w)
+		var ty = 68 + (i * 13) % 30
+		R(tx, ty, 1, 1, C("#5ab052") if not night else C("#2e6638"))
+		if i % 9 == 0:
+			R(tx + 1, ty, 1, 1, [C("#ffe24f"), C("#ffffff"), C("#ff8ad8")][i % 3])
+	_pond(night, dusk)
+	for t in PARK_TREES:
+		if t[0] < -150:
+			_park_tree(t[0], t[1], night)
+	_fountain(night)
+	for t in PARK_TREES:
+		if t[0] >= -150:
+			_park_tree(t[0], t[1], night)
+	# the gravel path
+	var gv = C("#6a6458") if night else C("#c8b890")
+	R(x0, 86, w, 5, gv)
+	R(x0, 86, w, 1, C("#8a8070") if night else C("#e0d4b0"))
+	R(x0, 91, w, 1, C("#4a4438") if night else C("#a89870"))
+	for i in 50:
+		R(x0 + (i * 23) % int(w), 87 + (i * 7) % 4, 1, 1, C("#a89870") if not night else C("#4a4438"))
+	for bx in PARK_BENCHES:
+		_park_bench(bx, night)
+	# dog walkers stroll the path, back and forth
+	for dw in DOG_WALKERS:
+		var span = w - 24
+		var k = fposmod(tp * dw[0] + dw[1], span * 2.0)
+		var dir = 1 if k < span else -1
+		var px = x0 + 12 + (k if k < span else span * 2.0 - k)
+		person({"kind": "human", "spr": 1, "pp": dw[2], "face": 3 if dir > 0 else 2, "moving": true, "walk": tp * 0.9 + dw[1]}, px, 89)
+		var dx = px + dir * 11
+		var hand = Vector2(px + dir * 3, 82)
+		var collar = Vector2(dx + dir * 2, 86)
+		draw_line(hand, collar, C("#c83a3a"), T)
+		_dog(dx, 90, dir, C(dw[3]), C(dw[4]), dw[1])
+	# hedge and flowers along the railing, then the railing itself
+	R(x0, 92, w, 3, C("#1e4026") if night else C("#2e6a34"))
+	for i in range(0, int(w), 4):
+		R(x0 + i, 91, 3, 1, C("#24502c") if night else C("#3a7a3e"))
+	for i in 20:
+		R(x0 + 6 + i * 14.5, 92, 2, 2, [C("#ff4f6a"), C("#ffe24f"), C("#ff4fd8"), C("#ffffff")][i % 4])
+	R(x0, 95, w, 1, C("#1a1a1a"))
 	for x in range(int(x0), -4, 5):
-		R(x, 94, 1, 6, C("#1a1a1a"))
+		R(x, 95, 1, 5, C("#1a1a1a"))
 	R(-34, 64, 2, 36, C("#2a2a2a")); R(-8, 64, 2, 36, C("#2a2a2a")); R(-38, 60, 34, 7, C("#1a3a1a")); text(-21, 65.2, "ROBOT PARK", 4, C("#ffd27a"))
+
+
+## A street tree, scaled down so it reads as standing further back on the lawn.
+func _park_tree(x: float, sc: float, night: bool) -> void:
+	var base = 85.0
+	Rf(x - 8 * sc, base, 18 * sc, 1, Color(0, 0, 0, 0.2))
+	draw_set_transform(Vector2(x - cam_x, base - 124.0 * sc), 0, Vector2(sc, sc))
+	_tree(0, night)
+	draw_set_transform(Vector2(-cam_x, 0))
+
+
+func _pond(night: bool, dusk: bool) -> void:
+	var cx = POND.x
+	var cy = POND.y
+	var rx = 26.0
+	var ry = 6.0
+	var water = C("#0e1a34") if night else C("#5a4a7a") if dusk else C("#3a7aa0")
+	var deep = C("#0a1428") if night else C("#463a64") if dusk else C("#2e6488")
+	var shore = C("#5a5040") if not night else C("#2e2a24")
+	for yy in range(-int(ry) - 1, int(ry) + 2):
+		var hw = (rx + 1.5) * sqrt(maxf(0.0, 1.0 - pow(yy / (ry + 1.0), 2)))
+		R(cx - hw, cy + yy, hw * 2, 1, shore)
+	for yy in range(-int(ry), int(ry) + 1):
+		var hw = rx * sqrt(maxf(0.0, 1.0 - pow(yy / (ry + 0.5), 2)))
+		R(cx - hw, cy + yy, hw * 2, 1, deep if yy > 1 else water)
+	# sky glints and slow ripples
+	for i in 6:
+		var gx = cx - 18 + fmod(i * 7.3 + tp * 1.5, 36.0)
+		Rf(gx, cy - 3 + (i % 3) * 2, 3, T, Color(1, 1, 1, 0.25 if not night else 0.12))
+	for i in 2:
+		var q = fmod(tp * 0.35 + i * 0.5, 1.0)
+		draw_arc(Vector2(cx - 8 + i * 15, cy + 1), 1.0 + q * 5.0, 0, TAU, 14, Color(1, 1, 1, 0.3 * (1.0 - q)), T)
+	# lily pads and reeds
+	for lp in [[-266, 81], [-258, 83], [-236, 77]]:
+		R(lp[0], lp[1], 3, 1, C("#3a8a3a")); R(lp[0] + 1, lp[1] - 1 if lp[0] == -258 else lp[1], 1, 1, C("#ff8ad8") if lp[0] == -258 else C("#3a8a3a"))
+	for rd in [-277, -275, -226, -223, -221]:
+		var hgt = 5 + (int(rd) % 3 + 3) % 3
+		R(rd, cy - hgt + 2, 1, hgt, C("#4a7a2a")); R(rd, cy - hgt + 1, 1, 2, C("#6a4a2a"))
+	# two ducks paddling around
+	for d in 2:
+		var a = tp * (0.25 + d * 0.08) + d * 2.4
+		var dx = roundf(cx + cos(a) * (rx - 7))
+		var dy = roundf(cy + sin(a) * (ry - 2.5))
+		var fr = 1 if -sin(a) > 0 else -1
+		var bob = 1 if fmod(tp * 1.6 + d, 2.0) < 1.0 else 0
+		R(dx - 2, dy - 1 + bob, 4, 2, C("#8a6a4a") if d else C("#e8e4dc"))
+		R(dx + fr * 2, dy - 2 + bob, 1, 2, C("#2a7a3a") if d else C("#e8e4dc"))
+		R(dx + fr * 3, dy - 1 + bob, 1, 1, C("#ffb24f"))
+		Rf(dx - 3, dy + 1 + bob, 6, T, Color(1, 1, 1, 0.3))
+
+
+func _fountain(night: bool) -> void:
+	var x = FOUNTAIN_X
+	var stone = C("#8a8a94") if not night else C("#4a4a58")
+	var dk = C("#6a6a74") if not night else C("#34343e")
+	var water = C("#5ab0e0") if not night else C("#2a8ab0")
+	# basin
+	R(x - 14, 82, 28, 4, stone); R(x - 15, 83, 30, 2, stone); R(x - 14, 85, 28, 1, dk)
+	R(x - 12, 81, 24, 2, water); Rf(x - 12, 81, 24, T, Color(1, 1, 1, 0.45))
+	# pedestal and top bowl
+	R(x - 2, 72, 4, 10, stone); R(x - 1, 72, 1, 10, C("#a8a8b4") if not night else C("#5a5a68"))
+	R(x - 6, 71, 12, 2, stone); R(x - 5, 70, 10, 1, water)
+	# the spout and falling water, animated
+	var gl = Color(0.75, 0.92, 1.0, 0.85)
+	for i in 3:
+		R(x, 62 + i * 2 - (1 if fmod(tp * 6 + i, 2.0) < 1.0 else 0), 1, 2, gl)
+	for side in [-1, 1]:
+		for i in 6:
+			var q = fmod(tp * 1.4 + i / 6.0, 1.0)
+			var px = x + side * (1.0 + q * 6.0)
+			var py = 62.0 - sin(q * PI * 0.9) * 3.0 + q * q * 9.0
+			Rf(px, py, T * 2, T * 2, gl)
+		for i in 5:
+			var q = fmod(tp * 1.1 + i / 5.0 + (0.5 if side > 0 else 0.0), 1.0)
+			Rf(x + side * (6 + q * 3), 71 + q * 10, T * 2, T * 2, Color(gl.r, gl.g, gl.b, 0.7 * (1.0 - q * 0.5)))
+	# splash rings in the basin
+	for i in 2:
+		var q = fmod(tp * 0.9 + i * 0.5, 1.0)
+		draw_arc(Vector2(x + (-8 if i else 8), 82), 0.5 + q * 3.0, PI, TAU, 8, Color(1, 1, 1, 0.5 * (1.0 - q)), T)
+
+
+func _park_bench(x: float, night: bool) -> void:
+	var wood = C("#8a5a36") if not night else C("#4a3420")
+	R(x - 7, 82, 14, 1, wood); R(x - 7, 84, 14, 1, wood)
+	R(x - 6, 85, 1, 3, C("#2a2a2a")); R(x + 5, 85, 1, 3, C("#2a2a2a"))
+	R(x - 7, 86, 14, 1, wood)
+
+
+## A small dog trotting: dir is 1 (right) or -1 (left).
+func _dog(x: float, y: float, dir: int, col: Color, patch: Color, seed: float) -> void:
+	x = roundf(x)
+	var step = int(tp * 8.0 + seed) % 2
+	var o = C("#14101c")
+	Rf(x - 4, y - T, 8, 1, Color(0, 0, 0, 0.25))
+	R(x - 3, y - 4, 6, 3, col)
+	R(x - 1 * dir, y - 3, 2, 1, patch)
+	R(x + dir * 3 - (1 if dir < 0 else 0), y - 6, 3, 3, col)
+	R(x + dir * 5 - (0 if dir > 0 else 0), y - 5, 1, 1, o)
+	R(x + dir * 3 + (1 if dir > 0 else 0), y - 5, 1, 1, o)
+	R(x + dir * 3 - (0 if dir > 0 else 0), y - 7, 1, 1, col)
+	R(x - 3 + step, y - 1, 1, 1, col); R(x + 2 - step, y - 1, 1, 1, col)
+	var wag = 1 if int(tp * 10.0 + seed) % 2 else 0
+	R(x - dir * 4 - (1 if dir < 0 else 0), y - 5 - wag, 1, 2, col)
 
 
 func _chess_table(i: int) -> void:
@@ -544,7 +699,7 @@ func _house(h: Dictionary, night: bool, dusk: bool) -> void:
 	var x: float = h.x
 	var w: float = h.w
 	var top: float = h.top
-	var fday: float = 0.93 if Game.party != null else Game.s.mt / Game.MONTH
+	var fday: float = 0.93 if Game.party != null else Game.dayf()
 	var c = C(h.c)
 	var i = int(h.i)
 	var tr = C("#7a6a5a") if h.c == "#e8dcc0" else C("#e8e4dc")
@@ -774,7 +929,7 @@ func _dealer(p: Vector2) -> void:
 
 ## Is a dealer at (or near) world x? Returns their position or null.
 func dealer_at(wx: float, py: float):
-	if not (Game.s.mt / Game.MONTH > 0.6 or Game.party != null):
+	if not (Game.dayf() > 0.6 or Game.party != null):
 		return null
 	for dx in DEALERS:
 		var dp = _dealer_pos(dx)
@@ -1045,7 +1200,7 @@ func _skyline(f: float, night: bool) -> void:
 
 # ---------- real lights (see lighting.gd) ----------
 func lights() -> Array:
-	var f: float = 0.93 if Game.party != null else Game.s.mt / Game.MONTH
+	var f: float = 0.93 if Game.party != null else Game.dayf()
 	var night = clampf((f - 0.6) / 0.35, 0, 1)
 	var L = []
 	for x in LAMPS:
@@ -1055,6 +1210,8 @@ func lights() -> Array:
 		if absf(sg[0] - cam_x - VW / 2.0) < VW / 2.0 + 42.0:
 			L.append([sg[0], sg[1], 26, sg[2], 0.35 + 0.45 * night])
 	L.append([299, 50, 46, C("#ff4fd8") if Game.up("neon") > 0 else C("#4ff3ff"), 0.45 + 0.4 * night])
+	if cam_x < 0:
+		L.append([FOUNTAIN_X, 72, 26, C("#4ff3ff"), 0.55 * night])
 	L.append([284, 82, 34, C("#ff4fd8") if Game.party != null else C("#ffc878"), 0.3 + 0.5 * night])
 	if Game.up("hboat") > 0:
 		L.append([Game.s.hbx - 12, 132, 26, C("#ffd27a"), 0.6 * night])
@@ -1064,7 +1221,7 @@ func lights() -> Array:
 
 
 func ambient() -> Color:
-	var f: float = 0.93 if Game.party != null else Game.s.mt / Game.MONTH
+	var f: float = 0.93 if Game.party != null else Game.dayf()
 	var night = clampf((f - 0.6) / 0.35, 0, 1)
 	var c = Color(1, 1, 1).lerp(Color(0.62, 0.62, 0.84), night)
 	return c * (0.9 if rainy() else 1.0)
