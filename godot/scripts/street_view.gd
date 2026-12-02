@@ -618,14 +618,14 @@ func _paint_wash(k: float) -> void:
 	# the great swirl: two interlocking spirals of thick strokes, slowly turning
 	for sp in [[vort[0], 1.0, 0.0], [vort[1], -1.0, 1.7]]:
 		var v = sp[0]
-		for k in 3:
+		for arm in 3:
 			var pts2 = PackedVector2Array()
 			for j in 30:
 				var q3 = float(j) / 29.0
-				var ang2 = sp[1] * (q3 * TAU * 1.6 + el * 0.35) + sp[2] + k * 2.1
-				var rr = 3.0 + q3 * v[2] * (0.75 + k * 0.12)
+				var ang2 = sp[1] * (q3 * TAU * 1.6 + el * 0.35) + sp[2] + arm * 2.1
+				var rr = 3.0 + q3 * v[2] * (0.75 + arm * 0.12)
 				pts2.append(Vector2(v[0] + cos(ang2) * rr, v[1] + sin(ang2) * rr * 0.72))
-			draw_polyline(pts2, Color(Color(["#cfe6f0", "#8ac0f0", "#f4e690"][k]), a * 0.9), 1.8)
+			draw_polyline(pts2, Color(Color(["#cfe6f0", "#8ac0f0", "#f4e690"][arm]), a * 0.9), 1.8)
 	# stars: burning cores in rings of yellow and white
 	for i in stars.size():
 		var sp: Vector2 = stars[i]
