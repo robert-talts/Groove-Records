@@ -67,6 +67,7 @@ const UPGRADES := [
 	{"id": "hb_couch", "n": "Houseboat: couch", "d": "A comfy couch to sink into in front of the screen.", "c": 500, "v": 0, "need": "hboat"},
 	{"id": "hb_console", "n": "Houseboat: game console", "d": "Plug in and play Neon Snake on the big screen.", "c": 700, "v": 0, "need": "hb_tv"},
 	{"id": "hb_synth", "n": "Houseboat: synth", "d": "A keyboard with drum kits. Play your own tunes in the cabin.", "c": 1200, "v": 0, "need": "hboat"},
+	{"id": "hb_guitar", "n": "Houseboat: guitar", "d": "An acoustic guitar on a stand. Strum chords with the mouse or keyboard.", "c": 600, "v": 0, "need": "hboat"},
 ]
 
 const STAFF := [

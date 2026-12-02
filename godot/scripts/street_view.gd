@@ -1511,29 +1511,44 @@ func _vehicle(k: String, x: float, y: float, f: int, mv: bool, col := "") -> voi
 
 func _houseboat(x: float, night: bool) -> void:
 	x = roundf(x)
+	# the boat faces the way you last steered it: drawn mirrored around its middle when heading left
+	if pl.drive:
+		if pl.face == 2:
+			Game.s.hb_left = true
+		elif pl.face == 3:
+			Game.s.hb_left = false
+	var left = bool(Game.s.get("hb_left", false))
+	var base = Vector2(2.0 * x - cam_x, 0) if left else Vector2(-cam_x, 0)
+	var flip = Vector2(-1, 1) if left else Vector2.ONE
+	draw_set_transform(base, 0, flip)
 	R(x - 34, 137, 64, 7, C("#1c2a4a")); R(x + 30, 137, 3, 5, C("#1c2a4a")); R(x - 34, 137, 69, 1, C("#ff4fd8"))
 	R(x - 30, 127, 38, 10, C("#2a3446")); R(x - 32, 126, 42, 1, C("#9aa6b8"))
 	for k in 4:
 		R(x - 27 + k * 8, 130, 5, 4, C("#ffd27a") if night else C("#7fa8c0"))
 	R(x + 3, 129, 4, 8, C("#ff4fd8"))
-	text(x - 12, 142, "GROOVE II", 3, C("#ffd1f4"))
 	R(x + 9, 136, 24, 1, C("#5a4028"))
+	draw_set_transform(Vector2(-cam_x, 0))
 	if pl.drive:
-		shopkeeper(pl.pos.x - 2, 137, 3, false, 0)
+		# the skipper stands behind the helm, facing the bow
+		shopkeeper((2.0 * x - (pl.pos.x - 2)) if left else pl.pos.x - 2, 137, 2 if left else 3, false, 0)
+	draw_set_transform(base, 0, flip)
 	R(x + 8, 133, 26, 4, C("#1c2a4a")); Rf(x + 8, 133, 26, T * 3, C("#9aa6b8"))
 	# the helm: a brass post at the bow with the wheel seen side-on, at hand height in front of you
 	var hx = x + 30.0
 	R(hx, 131, 1, 3, C("#9aa6b8")); R(hx - 1, 133, 3, 1, C("#5a6478"))
+	Rf(hx - 1, 128.5, 1, 1, C("#ffe9a8"))
 	var a = tp * 4 if pl.drive and pl.moving else 0.0
-	draw_set_transform(Vector2(hx - 0.5 - cam_x, 129), 0, Vector2(0.45, 1.0))
+	var wheel_x = (2.0 * x - (hx - 0.5)) if left else hx - 0.5
+	draw_set_transform(Vector2(wheel_x - cam_x, 129), 0, Vector2(0.45, 1.0))
 	draw_arc(Vector2.ZERO, 2.8, 0, TAU, 14, C("#c8a040"), 1.0)
 	for k in 6:
 		var q = a + k * PI / 3
 		draw_line(Vector2.ZERO, Vector2(cos(q) * 3.6, sin(q) * 3.6), C("#e0b850"), 0.8)
 	draw_set_transform(Vector2(-cam_x, 0))
-	Rf(hx - 1, 128.5, 1, 1, C("#ffe9a8"))
+	# the name on the hull always reads the right way round
+	text(x - 12 if not left else x + 12, 142, "GROOVE II", 3, C("#ffd1f4"))
 	if night:
-		glow(x - 12, 132, 22, C("#ffd27a"), 0.3)
+		glow(x - 12 if not left else x + 12, 132, 22, C("#ffd27a"), 0.3)
 
 
 func _fishing() -> void:

@@ -20,6 +20,8 @@ func click(p: Vector2) -> Dictionary:
 		return {"to": Vector2(126, 108), "act": "tv"}
 	if Game.up("hb_synth") > 0 and p.x >= 204 and p.x <= 228 and p.y >= 82 and p.y <= 108:
 		return {"to": Vector2(216, 112), "act": "synth"}
+	if Game.up("hb_guitar") > 0 and p.x >= 64 and p.x <= 76 and p.y >= 80 and p.y <= 108:
+		return {"to": Vector2(70, 112), "act": "guitar"}
 	if p.x >= 8 and p.x <= 64 and p.y >= 92 and p.y <= 126:
 		return {"to": Vector2(54, 118), "act": "nap"}
 	if p.x >= 74 and p.x <= 106 and p.y >= 78 and p.y <= 106:
@@ -35,7 +37,11 @@ func _process(dt: float) -> void:
 
 
 func _draw() -> void:
-	var b = roundf(sin(tp * 1.4) * 0.6)
+	# the boat sits still most of the time; now and then a passing wave rocks it gently for a few
+	# seconds, and never while you're playing the synth or a game
+	var swell = clampf(sin(fmod(tp, 26.0) / 5.0 * PI), 0.0, 1.0) if fmod(tp, 26.0) < 5.0 else 0.0
+	var busy = get_tree().current_scene != null and get_tree().current_scene.get("overlay") != null
+	var b = 0.0 if busy else roundf(sin(tp * 1.4) * 0.6 * swell)
 	draw_set_transform(Vector2(0, b))
 	set_meta("tx", Vector2(0, b))
 	var f: float = Game.dayf()
@@ -67,7 +73,15 @@ func _draw() -> void:
 		for i in 2:
 			text(86 + i * 8 + sin(tp * 2 + i) * 3, 80 - fmod(tp * 10 + i * 7, 14), "♪", 7, [C("#ff4fd8"), C("#4ff3ff")][i])
 	R(150, 78, 22, 28, C("#c8d0dc")); R(151, 79, 20, 12, C("#e8eef4")); R(174, 90, 30, 16, C("#5a3820")); R(176, 88, 26, 3, C("#2a2a32"))
-	R(67, 94, 7, 12, C("#3a8a4a")); R(66, 106, 9, 2, C("#7a4a22"))
+	if Game.up("hb_guitar") > 0:
+		# an acoustic guitar on its stand where the plant used to be
+		R(68, 104, 6, 2, C("#2a2a32")); R(69, 100, 1, 4, C("#2a2a32"))
+		draw_circle(Vector2(71, 100), 4.0, C("#c8883a")); draw_circle(Vector2(71, 96), 3.0, C("#c8883a"))
+		draw_circle(Vector2(71, 98), 1.2, C("#1a1008"))
+		R(70, 82, 2, 13, C("#5a3a20")); R(69, 81, 4, 2, C("#3a2414"))
+		R(71, 83, 1, 17, Color(1, 1, 1, 0.5))
+	else:
+		R(67, 94, 7, 12, C("#3a8a4a")); R(66, 106, 9, 2, C("#7a4a22"))
 	R(228, 54, 20, 52, C("#2a1a10")); R(230, 56, 16, 50, C("#7a4a22")); text(238, 52, "DECK", 4, C("#ffd27a"))
 	if Game.up("hb_tv") > 0:
 		_tv(110, 50)

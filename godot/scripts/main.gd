@@ -690,6 +690,7 @@ func _arrive_with(a: Dictionary) -> void:
 			Game.say(["Music videos.", "The canal cam: live from outside your window.", "Robo-race replays."][hboat.channel], false)
 		"console": toys.open_snake()
 		"synth": toys.open_synth()
+		"guitar": toys.open_guitar()
 		"couch":
 			pl.couch = true
 			Game.say("You sink into the couch. Ahh.", false)

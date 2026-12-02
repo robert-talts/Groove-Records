@@ -12,11 +12,12 @@ var kit := 0
 var beat_on := false
 var beat_t := 0.0
 var beat_i := 0
-const WAVES := ["Square lead", "Saw pad", "Glass bells"]
+const WAVES := ["Square lead", "Saw pad", "Glass bells", "808 bass"]
 const KITS := ["808", "Gridpunk", "Lo-fi"]
 const KEYS_W := ["C", "D", "E", "F", "G", "A", "B"]
 const KEYMAP := {KEY_A: 0, KEY_W: 1, KEY_S: 2, KEY_E: 3, KEY_D: 4, KEY_F: 5, KEY_T: 6, KEY_G: 7, KEY_Y: 8, KEY_H: 9, KEY_U: 10, KEY_J: 11, KEY_K: 12, KEY_O: 13, KEY_L: 14}
-const PADMAP := {KEY_Z: "kick", KEY_X: "snare", KEY_C: "hat", KEY_V: "clap"}
+const PADMAP := {KEY_1: "kick", KEY_2: "snare", KEY_3: "hat", KEY_4: "clap"}
+var octave := 0  # 0 or 12: Z and X shift the letter keys down or up an octave
 
 
 func _ready() -> void:
@@ -67,18 +68,25 @@ func note(n: int) -> void:
 	var key = "n%d_%d" % [wave, n]
 	if not cache.has(key):
 		var f = 261.63 * pow(2.0, n / 12.0)
-		var dur = [0.45, 0.9, 1.4][wave]
+		if wave == 3:
+			f = 65.41 * pow(2.0, n / 12.0)  # the 808 sits two octaves down
+		var dur = [0.45, 0.9, 1.4, 1.6][wave]
 		var b = PackedFloat32Array()
 		b.resize(int(SR * dur))
 		var ph = 0.0
 		for i in b.size():
 			var t = float(i) / SR
-			ph = fmod(ph + f / SR, 1.0)
+			var fi = f * (1.0 + 1.6 * exp(-t * 30.0)) if wave == 3 else f
+			ph = fmod(ph + fi / SR, 1.0)
 			var v: float
 			match wave:
 				0: v = (1.0 if ph < 0.5 else -1.0) * 0.22 * exp(-t * 4.0)
 				1: v = (ph * 2.0 - 1.0) * 0.2 * minf(1.0, t / 0.06) * exp(-t * 1.6)
-				_: v = (sin(TAU * ph) * 0.6 + sin(TAU * ph * 2.76) * 0.25 * exp(-t * 6.0)) * 0.35 * exp(-t * 2.2)
+				2: v = (sin(TAU * ph) * 0.6 + sin(TAU * ph * 2.76) * 0.25 * exp(-t * 6.0)) * 0.35 * exp(-t * 2.2)
+				_:
+					# 808: a sine that starts high and drops onto the note, a long tail and a bit of drive
+					var boom = sin(TAU * ph)
+					v = clampf(boom * 1.6, -1.0, 1.0) * 0.55 * exp(-t * 1.9) + sin(TAU * ph * 2.0) * 0.08 * exp(-t * 8.0)
 			b[i] = v * minf(1.0, t / 0.004)
 		cache[key] = _wav(b)
 	_play(cache[key])
@@ -129,7 +137,7 @@ func drum(name: String, vol := 0.0) -> void:
 # ---------- the synth popup ----------
 func open_synth() -> void:
 	m.popup("Synth · play along with the canal", func(v):
-		v.add_child(m.label("Click the keys or use your keyboard (A W S E D F T G Y H U J K O L). Drum pads: Z X C V.", 14, Color("#93a8cc")))
+		v.add_child(m.label("Play with your keyboard: the A row is the white keys, W E T Y U O the black keys (letters are on the piano). Z / X shift the octave. Drums: 1 2 3 4. Space toggles the beat.", 14, Color("#93a8cc")))
 		var opts = HBoxContainer.new()
 		opts.add_theme_constant_override("separation", 8)
 		opts.add_child(m.label("Sound ", 15))
@@ -151,7 +159,7 @@ func open_synth() -> void:
 		kb.grab_focus.call_deferred()
 		var pads = HBoxContainer.new()
 		pads.add_theme_constant_override("separation", 8)
-		for d in [["Kick (Z)", "kick"], ["Snare (X)", "snare"], ["Hat (C)", "hat"], ["Clap (V)", "clap"]]:
+		for d in [["Kick (1)", "kick"], ["Snare (2)", "snare"], ["Hat (3)", "hat"], ["Clap (4)", "clap"]]:
 			pads.add_child(m.btn(d[0], drum.bind(d[1], 0.0)))
 		var bt = m.btn("Beat: on" if beat_on else "Beat: off", func(): beat_on = not beat_on; beat_i = 0; beat_t = 0.0; open_synth())
 		pads.add_child(bt)
@@ -205,28 +213,231 @@ class SynthKeys extends Control:
 				var i = int(e.position.x / (size.x / 15.0))
 				_hit(_white_semi(clampi(i, 0, 14)))
 			accept_event()
-		elif e is InputEventKey and e.pressed and not e.echo:
-			if toys.KEYMAP.has(e.keycode):
-				_hit(toys.KEYMAP[e.keycode])
-				accept_event()
-			elif toys.PADMAP.has(e.keycode):
-				toys.drum(toys.PADMAP[e.keycode])
-				accept_event()
+
+	## The computer keyboard always reaches the synth while it's open, even after a button
+	## in the window has been clicked (which would otherwise take the keyboard focus).
+	func _input(e: InputEvent) -> void:
+		if not is_visible_in_tree() or not (e is InputEventKey) or not e.pressed or e.echo:
+			return
+		var kc = e.physical_keycode if e.physical_keycode != 0 else e.keycode
+		if toys.KEYMAP.has(kc):
+			_hit(toys.KEYMAP[kc] + toys.octave)
+		elif toys.PADMAP.has(kc):
+			toys.drum(toys.PADMAP[kc])
+			lit["pad_" + toys.PADMAP[kc]] = 0.2
+		elif kc == KEY_Z:
+			toys.octave = 0
+		elif kc == KEY_X:
+			toys.octave = 12
+		elif kc == KEY_SPACE:
+			toys.beat_on = not toys.beat_on
+			toys.beat_i = 0
+			toys.beat_t = 0.0
+		else:
+			return
+		get_viewport().set_input_as_handled()
 
 	func _draw() -> void:
 		var ww = size.x / 15.0
 		draw_rect(Rect2(-6, -6, size.x + 12, size.y + 12), Color("#1a1626"))
+		var letter := {}
+		for kc in toys.KEYMAP:
+			letter[toys.KEYMAP[kc] + toys.octave] = OS.get_keycode_string(kc)
+		var font = ThemeDB.fallback_font
 		for i in 15:
 			var semi = _white_semi(i)
 			var on = lit.has(semi)
 			draw_rect(Rect2(i * ww + 1, 0, ww - 2, size.y), Color("#4ff3ff") if on else Color("#ecebf2"))
 			draw_rect(Rect2(i * ww + 1, size.y - 8, ww - 2, 8), Color(0, 0, 0, 0.12))
+			if letter.has(semi):
+				draw_string(font, Vector2(i * ww, size.y - 14), letter[semi], HORIZONTAL_ALIGNMENT_CENTER, ww, 16, Color("#5a6478"))
 		for i in 14:
 			var semi = _white_semi(i)
 			if [4, 11].has(semi % 12):
 				continue
 			var on = lit.has(semi + 1)
 			draw_rect(Rect2((i + 1) * ww - ww * 0.3, 0, ww * 0.6, size.y * 0.6), Color("#ff4fd8") if on else Color("#1a1620"))
+			if letter.has(semi + 1):
+				draw_string(font, Vector2((i + 1) * ww - ww * 0.3, size.y * 0.6 - 8), letter[semi + 1], HORIZONTAL_ALIGNMENT_CENTER, ww * 0.6, 13, Color("#c8d0dc"))
+
+
+# ---------- the guitar ----------
+## Chord shapes as MIDI notes, low E string to high E (-1 = string not played).
+const CHORDS := {"C": [-1, 48, 52, 55, 60, 64], "G": [43, 47, 50, 55, 59, 67], "Am": [-1, 45, 52, 57, 60, 64], "F": [41, 48, 53, 57, 60, 65],
+	"Dm": [-1, -1, 50, 57, 62, 65], "Em": [40, 47, 52, 55, 59, 64], "D": [-1, -1, 50, 57, 62, 66], "E": [40, 47, 52, 56, 59, 64]}
+const CHORD_KEYS := {KEY_A: "C", KEY_S: "G", KEY_D: "Am", KEY_F: "F", KEY_G: "Dm", KEY_H: "Em", KEY_J: "D", KEY_K: "E"}
+var chord := "C"
+var strum_q: Array = []  # [seconds until it sounds, string index]
+var string_hit := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+
+
+## A plucked string (Karplus-Strong): a burst of noise fed round a short delay line that
+## softens a little on every pass, which is what makes it ring like a real string.
+func pluck_midi(midi: int, vol := 0.0) -> void:
+	var key = "g%d" % midi
+	if not cache.has(key):
+		var f = 440.0 * pow(2.0, (midi - 69) / 12.0)
+		var n = maxi(2, int(SR / f))
+		var line = PackedFloat32Array()
+		line.resize(n)
+		for i in n:
+			line[i] = randf() * 2.0 - 1.0
+		var b = PackedFloat32Array()
+		b.resize(int(SR * 2.2))
+		var idx = 0
+		for i in b.size():
+			var nxt = (idx + 1) % n
+			var v = (line[idx] + line[nxt]) * 0.5 * 0.996
+			b[i] = line[idx] * 0.45
+			line[idx] = v
+			idx = nxt
+		cache[key] = _wav(b)
+	_play(cache[key], vol)
+
+
+func pluck_string(i: int) -> void:
+	var notes: Array = CHORDS[chord]
+	if notes[i] >= 0:
+		pluck_midi(notes[i], -2.0)
+		string_hit[i] = 1.0
+
+
+## A strum: every string of the chord in quick succession, low to high (down) or back (up).
+func strum(down := true) -> void:
+	for k in 6:
+		var i = k if down else 5 - k
+		strum_q.append([k * 0.018, i])
+
+
+func _guitar_tick(dt: float) -> void:
+	for i in 6:
+		string_hit[i] = maxf(0.0, string_hit[i] - dt * 1.6)
+	var left = []
+	for q in strum_q:
+		q[0] -= dt
+		if q[0] <= 0:
+			pluck_string(q[1])
+		else:
+			left.append(q)
+	strum_q = left
+
+
+func open_guitar() -> void:
+	m.popup("Guitar · strum along with the canal", func(v):
+		v.add_child(m.label("Drag the mouse across the strings to strum, or click one. Chords: A S D F G H J K. Space or Down strums down, Up strums up, 1-6 pluck single strings.", 14, Color("#93a8cc")))
+		var row = HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		var names = ["C", "G", "Am", "F", "Dm", "Em", "D", "E"]
+		var letters = ["A", "S", "D", "F", "G", "H", "J", "K"]
+		for i in names.size():
+			var b = m.btn("%s (%s)" % [names[i], letters[i]], func(): chord = names[i]; open_guitar())
+			b.toggle_mode = true
+			b.button_pressed = chord == names[i]
+			b.focus_mode = Control.FOCUS_NONE
+			row.add_child(b)
+		v.add_child(row)
+		var g = GuitarStrings.new()
+		g.toys = self
+		v.add_child(g)
+		var row2 = HBoxContainer.new()
+		row2.add_theme_constant_override("separation", 8)
+		for d in [["Strum down", true], ["Strum up", false]]:
+			var sb = m.btn(d[0], strum.bind(d[1]))
+			sb.focus_mode = Control.FOCUS_NONE
+			row2.add_child(sb)
+		row2.add_child(m.btn("Done", m.close_popup))
+		v.add_child(row2))
+
+
+class GuitarStrings extends Control:
+	var toys
+	var held := false
+	var last_y := -1.0
+
+	func _init() -> void:
+		custom_minimum_size = Vector2(700, 210)
+		mouse_filter = Control.MOUSE_FILTER_STOP
+
+	func _string_y(i: int) -> float:
+		# low E at the bottom, like looking down at a guitar on your lap
+		return 30.0 + (5 - i) * 30.0
+
+	func _process(dt: float) -> void:
+		toys._guitar_tick(dt)
+		queue_redraw()
+
+	func _gui_input(e: InputEvent) -> void:
+		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+			held = e.pressed
+			last_y = e.position.y
+			if e.pressed:
+				for i in 6:
+					if absf(e.position.y - _string_y(i)) < 9.0:
+						toys.pluck_string(i)
+			accept_event()
+		elif e is InputEventMouseMotion and held:
+			# every string the pointer crosses rings, so a quick drag is a strum
+			var y0 = minf(last_y, e.position.y)
+			var y1 = maxf(last_y, e.position.y)
+			var order = []
+			for i in 6:
+				var sy = _string_y(i)
+				if sy > y0 and sy <= y1:
+					order.append(i)
+			if e.position.y < last_y:
+				order.reverse()
+			for i in order:
+				toys.pluck_string(i)
+			last_y = e.position.y
+			accept_event()
+
+	func _input(e: InputEvent) -> void:
+		if not is_visible_in_tree() or not (e is InputEventKey) or not e.pressed or e.echo:
+			return
+		var kc = e.physical_keycode if e.physical_keycode != 0 else e.keycode
+		if toys.CHORD_KEYS.has(kc):
+			toys.chord = toys.CHORD_KEYS[kc]
+			for b in get_parent().find_children("*", "Button", true, false):
+				if b.toggle_mode:
+					b.button_pressed = b.text.begins_with(toys.chord + " ")
+		elif kc == KEY_SPACE or kc == KEY_DOWN:
+			toys.strum(true)
+		elif kc == KEY_UP:
+			toys.strum(false)
+		elif kc >= KEY_1 and kc <= KEY_6:
+			toys.pluck_string(kc - KEY_1)
+		else:
+			return
+		get_viewport().set_input_as_handled()
+
+	func _draw() -> void:
+		# the guitar body behind the strings: a warm wooden neck with frets and a sound hole
+		draw_rect(Rect2(0, 0, size.x, size.y), Color("#3a2414"))
+		draw_rect(Rect2(0, 12, size.x * 0.62, size.y - 24), Color("#5a3a20"))
+		for f in 9:
+			var fx = 20.0 + f * size.x * 0.062
+			draw_rect(Rect2(fx, 12, 3, size.y - 24), Color("#c8c8d0"))
+			if f in [2, 4, 6, 8]:
+				draw_circle(Vector2(fx + size.x * 0.03, size.y / 2.0), 4.0, Color("#e8e0c8"))
+		draw_rect(Rect2(size.x * 0.62, 0, size.x * 0.38, size.y), Color("#c8883a"))
+		draw_circle(Vector2(size.x * 0.8, size.y / 2.0), 52.0, Color("#1a1008"))
+		draw_arc(Vector2(size.x * 0.8, size.y / 2.0), 58.0, 0, TAU, 40, Color("#5a3a20"), 4.0)
+		var notes: Array = toys.CHORDS[toys.chord]
+		var t = Time.get_ticks_msec() / 1000.0
+		for i in 6:
+			var y = _string_y(i)
+			var amp = toys.string_hit[i] * 3.0
+			var col = Color("#e8e4dc") if notes[i] >= 0 else Color("#7a7468")
+			var w = 1.0 + (5 - i) * 0.5
+			if amp > 0.05:
+				var pts = PackedVector2Array()
+				for k in 41:
+					var x = size.x * k / 40.0
+					pts.append(Vector2(x, y + sin(k / 40.0 * PI) * sin(t * 60.0 + i) * amp))
+				draw_polyline(pts, Color("#ffe24f"), w + 0.5)
+			else:
+				draw_line(Vector2(0, y), Vector2(size.x, y), col, w)
+		draw_string(ThemeDB.fallback_font, Vector2(12, size.y - 4), "Chord: " + toys.chord, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("#ffd27a"))
 
 
 # ---------- Neon Snake on the console ----------
