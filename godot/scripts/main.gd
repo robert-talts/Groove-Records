@@ -816,6 +816,8 @@ func _spot(id: String) -> void:
 			Game.say(["You drop in a coin and pull open a little window. A hot croquette. Careful, it's lava inside.", "Click, flap, croquette. The most Amsterdam meal there is.", "You pick the fries this time. Mayo, obviously."].pick_random(), false)
 		else:
 			Game.say("Not even %s for a croquette? Rough day." % Game.money(price), false)
+	elif id == "avond":
+		act.open_avond()
 	elif id == "vgm":
 		Game.say(["Van Gogh Museum, 2.4 km. These days a hologram Vincent gives the tours. He still won't talk about the ear.",
 			"The sign points to the Van Gogh Museum. The Sunflowers are still there, behind three layers of smart glass.",

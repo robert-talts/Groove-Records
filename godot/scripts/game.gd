@@ -380,6 +380,72 @@ func vend_income() -> float:
 	return t * K() * BILL
 
 
+## Vending stock: each machine you own holds up to VEND_CAP items and sells some every day.
+## Cases of VEND_CASE come from the avondwinkel (the corner night shop) at VEND_COST an item;
+## the machines sell them for VEND_PRICE. An empty machine earns nothing.
+const VEND_CAP := 300
+const VEND_CASE := 50
+const VEND_COST := 1.0
+const VEND_PRICE := 3.0
+
+
+func vend_stock(i: int) -> int:
+	if not s.has("vstock"):
+		s.vstock = {}
+	return int(s.vstock.get(str(i), VEND_CAP))
+
+
+func vend_case_cost() -> float:
+	return VEND_CASE * VEND_COST * K()
+
+
+## Items a machine sells in a full day (before it runs dry).
+func vend_daily(i: int) -> float:
+	return VENDS[i][2] * BILL / DAYS / VEND_PRICE
+
+
+func buy_vend_cases(n: int) -> bool:
+	var c = vend_case_cost() * n
+	if s.cash < c:
+		say("Not enough cash for that.", false)
+		Sfx.play("error", -4)
+		return false
+	s.cash -= c
+	s.vsupply = int(s.get("vsupply", 0)) + VEND_CASE * n
+	Sfx.play("buy", -4)
+	changed.emit()
+	return true
+
+
+## Fill machine i from your supply; returns how many items went in.
+func refill_vend(i: int) -> int:
+	var room = VEND_CAP - vend_stock(i)
+	var n = mini(room, int(s.get("vsupply", 0)))
+	if n <= 0:
+		return 0
+	s.vsupply = int(s.vsupply) - n
+	s.vstock[str(i)] = vend_stock(i) + n
+	s.flags.erase("vempty" + str(i))
+	changed.emit()
+	return n
+
+
+## A day of vending: each machine sells from its stock; empty machines sit idle.
+func vend_day(part: float) -> float:
+	var inc = 0.0
+	for i in VENDS.size():
+		if not s.vends.has(str(i)):
+			continue
+		var have = vend_stock(i)
+		var sold = mini(have, int(roundf(vend_daily(i) * DAYS * part * randf_range(0.8, 1.2))))
+		s.vstock[str(i)] = have - sold
+		inc += sold * VEND_PRICE * K()
+		if have - sold <= 0 and not s.flags.has("vempty" + str(i)):
+			s.flags["vempty" + str(i)] = 1
+			say("Your vending machine %s is empty. Buy stock at the avondwinkel and refill it." % VENDS[i][1].to_lower())
+	return inc
+
+
 # ---------- state ----------
 func new_mon() -> Dictionary:
 	return {"rev": 0.0, "sold": 0, "miss": 0, "angry": 0, "snack": 0.0}
@@ -394,7 +460,7 @@ func fresh(name := "Groove Records") -> Dictionary:
 		"pets": {"dog": {"h": 80.0, "n": "Biscuit"}, "cat": {"h": 80.0, "n": "Pixel"}},
 		"res": {"done": [], "cur": "", "left": 0}, "perks": [], "goals": [], "yr": {"sold": 0, "rev": 0.0, "streak": 0, "best": 0},
 		"br": {}, "mgr": {}, "br_last": {}, "fx": [], "done": {}, "flags": {}, "decor": "era",
-		"joints": 0, "cigs": 0, "loan": 0.0, "vends": {}, "rom": {}, "hbx": 300.0, "fish_n": 0, "dj_name": "DJ Fox", "radio": 0,
+		"joints": 0, "cigs": 0, "loan": 0.0, "vends": {}, "vstock": {}, "vsupply": 0, "rom": {}, "hbx": 300.0, "fish_n": 0, "dj_name": "DJ Fox", "radio": 0,
 		"club": new_club(), "loan_strikes": 0, "loan_paid": 0.0, "loan_base": 0.0, "endless": false, "club_event": "",
 	}
 
@@ -848,7 +914,7 @@ func daily_bills() -> void:
 	for st in STAFF:
 		wages += staff(st.id) * st.w
 	wages = (wages + s.mgr.size() * MGR_WAGE) * k * (0.8 if perk("union") else 1.0) * BILL * part
-	var vinc = vend_income() * randf_range(0.8, 1.2) * part
+	var vinc = vend_day(part)
 	var br_net = 0.0
 	for c in CITIES:
 		var lv = int(s.br.get(c.id, 0))

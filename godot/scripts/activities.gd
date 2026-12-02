@@ -728,12 +728,29 @@ func open_vend(i: int) -> void:
 	var pr = G.vend_price(i)
 	var info = G.VENDS[i]
 	m.popup(("Your" if own else "Vending") + " machine · " + info[1], func(v):
-		v.add_child(m.label("It's yours! It earns about %s a month, and snacks are free for you." % money(info[2] * K() * Game.BILL) if own else "It hums. For sale: %s, earns about %s a month." % [money(pr), money(info[2] * K() * Game.BILL)], 16))
+		var per_day = int(G.vend_daily(i))
+		if own:
+			var st = G.vend_stock(i)
+			v.add_child(m.label("It's yours! %d of %d items left inside. It sells about %d a day at %s each, and snacks are free for you." % [st, G.VEND_CAP, per_day, money(G.VEND_PRICE * K())], 16))
+			if st <= 0:
+				v.add_child(m.label("It's EMPTY and earning nothing.", 16, Color("#ff8a8a")))
+		else:
+			v.add_child(m.label("It hums. For sale: %s. Sells about %d items a day at %s each; you restock it from the avondwinkel at %s an item." % [money(pr), per_day, money(G.VEND_PRICE * K()), money(G.VEND_COST * K())], 16))
 		var col = VBoxContainer.new()
+		if own:
+			var sup = int(G.s.get("vsupply", 0))
+			var room = G.VEND_CAP - G.vend_stock(i)
+			col.add_child(m.btn("Refill it from your stock (%d items on hand)" % sup if sup > 0 else "No stock on hand: buy cases at the avondwinkel", func():
+				var n = G.refill_vend(i)
+				Sfx.play("vend")
+				G.say("You load %d items into the machine. It's %s." % [n, "full" if G.vend_stock(i) >= G.VEND_CAP else "%d/%d" % [G.vend_stock(i), G.VEND_CAP]], false)
+				open_vend(i), sup <= 0 or room <= 0))
 		if not own:
 			col.add_child(m.btn("Buy this machine (%s)" % money(pr), func():
 				G.s.cash -= pr
 				G.s.vends[str(i)] = 1
+				G.vend_stock(i)
+				G.s.vstock[str(i)] = G.VEND_CAP  # it comes fully stocked
 				G.say("You bought the vending machine %s. It'll pay out every month." % info[1].to_lower())
 				open_vend(i), G.s.cash < pr))
 		# the machine up close: click a row (or a button) and watch it drop into the tray
@@ -767,6 +784,48 @@ func open_vend(i: int) -> void:
 
 
 const VendView := preload("res://scripts/vend_view.gd")
+
+
+## The avondwinkel: the corner night shop where you buy cases of snacks and drinks for your
+## vending machines, and can refill all of them on the spot (the owner's nephew runs them round).
+func open_avond() -> void:
+	m.popup("Avondwinkel Nachtwacht", func(v):
+		var mine = []
+		for i in G.VENDS.size():
+			if G.s.vends.has(str(i)):
+				mine.append(i)
+		v.add_child(m.label("\"Goedenavond! Crisps, fizz, smokes, VOLT. For your machines? I do cases.\"", 17))
+		var sup = int(G.s.get("vsupply", 0))
+		var cc = G.vend_case_cost()
+		v.add_child(m.label("A case of %d items costs %s (%s each); your machines sell them for %s each. You have %d items on hand." % [G.VEND_CASE, money(cc), money(G.VEND_COST * K()), money(G.VEND_PRICE * K()), sup], 15, Color("#93a8cc")))
+		if mine.is_empty():
+			v.add_child(m.label("You don't own any vending machines yet. Buy one on the street first.", 15, Color("#ffd27a")))
+		else:
+			var lines = []
+			var need = 0
+			for i in mine:
+				var st = G.vend_stock(i)
+				need += G.VEND_CAP - st
+				lines.append("%s: %d/%d%s" % [G.VENDS[i][1], st, G.VEND_CAP, "  EMPTY" if st <= 0 else ("  low" if st < G.VEND_CAP / 4 else "")])
+			v.add_child(m.label("\n".join(lines), 15))
+			var row = HBoxContainer.new()
+			row.add_theme_constant_override("separation", 8)
+			for n in [2, 6, 12]:
+				row.add_child(m.btn("Buy %d case%s (%s)" % [n, "" if n == 1 else "s", money(cc * n)], func():
+					G.buy_vend_cases(n)
+					open_avond(), G.s.cash < cc * n))
+			v.add_child(row)
+			# the nephew will run the stock round to every machine for a small fee
+			var fee = roundf(5.0 * K() * mine.size())
+			v.add_child(m.btn("Have the nephew refill all my machines from my stock (%s)" % money(fee), func():
+				G.s.cash -= fee
+				var total = 0
+				for i in mine:
+					total += G.refill_vend(i)
+				Sfx.play("vend")
+				G.say("The nephew pedals off with a crate on his bike. %d items loaded into your machines." % total, false)
+				open_avond(), sup <= 0 or need <= 0 or G.s.cash < fee))
+		v.add_child(m.btn("Leave", m.close_popup)))
 
 
 ## Kept for old callers: pay and get the item straight away.

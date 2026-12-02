@@ -13,6 +13,7 @@ const RACEDOOR := 1638.0
 const CHESS_X := [-262, -205, -150, -95]
 const VEND_SPR := ["#e0c060", "#ff4fd8", "#4ff3ff", "#5dff9a", "#ff4fd8", "#e0c060"]
 ## Canal elms along the pavement (they change with the seasons).
+var avond_x := 1217.0      # the corner night shop that sells vending stock
 const VGM_POST := 762.0   # the fingerpost to the Van Gogh Museum
 const VGM_BANNER := 940.0  # the museum's banner hung on a facade
 const TREES := [20, 168, 378, 545, 650, 790, 935, 1076, 1180, 1440, 1545]
@@ -72,12 +73,15 @@ func _ready() -> void:
 		elif x <= 1140 and x + w > 1140:
 			h.automat = true
 			automat_x = x + w / 2.0
+		elif x <= 1215 and x + w > 1215:
+			h.avond = true
+			avond_x = x + w / 2.0
 		houses.append(h)
 		x += w
 		i += 1
 	# one shopfront becomes the internet cafe: the first wide enough house with nothing in front of it
 	for h in houses:
-		if h.w < 30 or h.x < 40 or h.get("cs", false) or h.get("rld", false) or h.get("cheese", false) or h.get("souv", false) or h.get("automat", false):
+		if h.w < 30 or h.x < 40 or h.get("cs", false) or h.get("rld", false) or h.get("cheese", false) or h.get("souv", false) or h.get("automat", false) or h.get("avond", false):
 			continue
 		var clear = true
 		for tx in TREES:
@@ -190,7 +194,7 @@ func collide(p: Vector2, dir := 0) -> bool:
 func spots() -> Array:
 	var a = [{"id": "door", "x": DOORX, "y0": 64, "y1": 106}, {"id": "cart", "x": 130.0, "y0": 84, "y1": 116}, {"id": "bench", "x": 420.0, "y0": 100, "y1": 122},
 		{"id": "board", "x": 505.0, "y0": 80, "y1": 112}, {"id": "coffee", "x": coffee_x, "y0": 70, "y1": 106}, {"id": "casino", "x": CASDOOR, "y0": 60, "y1": 106}, {"id": "races", "x": RACEDOOR, "y0": 40, "y1": 106}, {"id": "club", "x": CLUBDOOR, "y0": 30, "y1": 106}, {"id": "bouncer", "x": CLUBDOOR + 20.0, "y0": 86, "y1": 108},
-		{"id": "automat", "x": automat_x, "y0": 70, "y1": 106}, {"id": "vgm", "x": VGM_POST, "y0": 84, "y1": 114}]
+		{"id": "automat", "x": automat_x, "y0": 70, "y1": 106}, {"id": "vgm", "x": VGM_POST, "y0": 84, "y1": 114}, {"id": "avond", "x": avond_x, "y0": 68, "y1": 106}]
 	for i in Game.VENDS.size():
 		a.append({"id": "vend" + str(i), "x": Game.VENDS[i][0] + 7.0, "y0": 78, "y1": 106})
 	for i in CHESS_X.size():
@@ -1220,6 +1224,8 @@ func _house(h: Dictionary, night: bool, dusk: bool) -> void:
 		if spr_w(nn) <= w:
 			spr(nn, x + int(w - spr_w(nn)) / 2, 70)
 	R(x + w - 11, 85, 7, 15, C("#2a1a14")); R(x + w - 12, 84, 9, 1, tr); Rf(x + w - 6, 92, T * 2, T * 2, C("#e0c060")); R(x + w - 12, 99, 9, 1, C("#6a6a72"))
+	if h.get("avond", false):
+		_avond_front(x, w, night)
 	if h.get("cheese", false):
 		_cheese_front(x, w, night)
 	elif h.get("souv", false):
@@ -1330,6 +1336,34 @@ func _vgm_banner(night: bool) -> void:
 	text(bx + 7, 55.5, "GOGH", 3, C("#c8302a"), true, 12)
 	if night:
 		glow(bx + 7, 40, 14, C("#ffe9a8"), 0.25)
+
+
+## The avondwinkel: a Dutch corner night shop. Striped awning, a lit sign, shelves of crisps,
+## bottles and cans in the window, a crate of oranges by the door. Sells stock for your machines.
+func _avond_front(x: float, w: float, night: bool) -> void:
+	R(x + 1, 70, w - 2, 30, C("#e8e4dc"))
+	R(x + 2, 71, w - 4, 7, C("#1a5a3a"))
+	text(x + w / 2, 76.4, "AVONDWINKEL", 3, C("#c6ffd8"), true, w - 6, C("#5dff9a"))
+	for k in range(0, int(w - 4), 4):
+		R(x + 2 + k, 79, 2, 3, C("#2f8a4a")); R(x + 4 + k, 79, 2, 3, C("#f4f1e8"))
+	# window shelves
+	var ww = w - 14
+	R(x + 3, 83, ww, 15, C("#fff2c8") if night else C("#d8e4ea"))
+	var cols = [C("#ff4a4a"), C("#ffd24f"), C("#4ff3ff"), C("#5dff9a"), C("#ff8a3d"), C("#b48cff")]
+	for row in 3:
+		R(x + 3, 87 + row * 4, ww, 1, C("#8a6a40"))
+		for k in int(ww / 3):
+			R(x + 4 + k * 3, 84 + row * 4, 2, 3, cols[(k + row * 2) % cols.size()])
+	R(x + 3, 83, ww, 1, Color(1, 1, 1, 0.4))
+	# open door with a warm glow, and a crate of oranges outside
+	R(x + w - 10, 84, 8, 16, C("#ffe9a8") if night else C("#3a3a48"))
+	R(x + w - 10, 84, 8, 1, C("#1a5a3a"))
+	R(x + 3, 98, 8, 2, C("#8a5a30"))
+	for k in 4:
+		R(x + 3 + k * 2, 97, 2, 1, C("#ff8a2a"))
+	if night:
+		glow(x + w - 6, 92, 10, C("#ffe9a8"), 0.3)
+	text(x + w - 6, 82, "24/7", 2, C("#5dff9a"))
 
 
 ## A snack wall: rows of little lit windows with croquettes and fries. Walk up to buy one.
@@ -1613,7 +1647,11 @@ func _vend(i: int) -> void:
 	spr(["vend1", "vend2", "vend3", "vend4", "vend2", "vend1"][i], x, 81)
 	if Game.s.vends.has(str(i)):
 		R(x + 3, 78, 8, 3, C("#05060c")); R(x + 3, 78, 8, T, C("#ff4fd8")); Rf(x + 4, 79, 6, 1, C("#ff4fd8") if int(tp * 2 + i) % 3 else C("#ffd1f4"))
-		if fmod(tp * 0.7 + i * 0.37, 3.0) < 0.4:
+		if Game.vend_stock(i) <= 0:
+			# sold out: a blinking red EMPTY plate
+			if int(tp * 2.0) % 2 == 0:
+				R(x - 1, 72, 16, 5, C("#2a0a0a")); text(x + 7, 76, "EMPTY", 2, C("#ff4a4a"))
+		elif fmod(tp * 0.7 + i * 0.37, 3.0) < 0.4:
 			text(x + 7, 76 - fmod(tp * 0.7 + i * 0.37, 3.0) * 8, "€", 5, C("#ffe24f"))
 
 func _rom_npc(c: Dictionary) -> void:
