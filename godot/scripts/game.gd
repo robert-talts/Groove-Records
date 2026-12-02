@@ -109,6 +109,7 @@ var dialogue: Dictionary = {}
 var party = null  # {kind, t, dur, g, rev, sold, guests, alb}
 var high := 0.0
 var volt := 0.0
+var rave := 0.0  # seconds left on a Space E (wild club lights, slowed music)
 var _color_cache := {}
 
 

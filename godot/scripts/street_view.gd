@@ -150,7 +150,7 @@ func collide(p: Vector2, dir := 0) -> bool:
 
 func spots() -> Array:
 	var a = [{"id": "door", "x": DOORX, "y0": 64, "y1": 106}, {"id": "cart", "x": 130.0, "y0": 84, "y1": 116}, {"id": "bench", "x": 420.0, "y0": 100, "y1": 122},
-		{"id": "board", "x": 505.0, "y0": 80, "y1": 112}, {"id": "coffee", "x": coffee_x, "y0": 70, "y1": 106}, {"id": "casino", "x": CASDOOR, "y0": 60, "y1": 106}, {"id": "races", "x": RACEDOOR, "y0": 40, "y1": 106}, {"id": "club", "x": CLUBDOOR, "y0": 30, "y1": 106}]
+		{"id": "board", "x": 505.0, "y0": 80, "y1": 112}, {"id": "coffee", "x": coffee_x, "y0": 70, "y1": 106}, {"id": "casino", "x": CASDOOR, "y0": 60, "y1": 106}, {"id": "races", "x": RACEDOOR, "y0": 40, "y1": 106}, {"id": "club", "x": CLUBDOOR, "y0": 30, "y1": 106}, {"id": "bouncer", "x": CLUBDOOR + 20.0, "y0": 86, "y1": 108}]
 	for i in Game.VENDS.size():
 		a.append({"id": "vend" + str(i), "x": Game.VENDS[i][0] + 7.0, "y0": 78, "y1": 106})
 	for i in CHESS_X.size():
@@ -180,6 +180,9 @@ func click(p: Vector2) -> Dictionary:
 			if absf(s.x - wx) < 10 and p.y >= s.y0 and p.y <= s.y1:
 				return {"to": Vector2(s.x, 129), "act": "ride_to", "spot": s.id}
 		return {"to": Vector2(clampf(wx, PX0 + 6, SW - 6), 129), "act": ""}
+	var dl = dealer_at(wx, p.y)
+	if dl != null:
+		return {"to": Vector2(dl.x + (10 if pl.pos.x > dl.x else -10), dl.y), "act": "dealer"}
 	for k in ["bike", "moto", "skate"]:
 		if Game.up(k) > 0 and absf(wx - park[k]) < 9 and p.y >= 110 and p.y <= 126:
 			return {"to": Vector2(park[k], 121), "act": "mount", "v": k}
@@ -306,6 +309,11 @@ func _draw() -> void:
 		if Game.up(k) > 0 and pl.ride != k:
 			items.append([123, _vehicle.bind(k, park[k], 123.0, 1, false)])
 	items.append([104, _mob.bind(984.0, 104.0)])
+	items.append([104.5, _club_door_people.bind(night)])
+	if night:
+		for dx in DEALERS:
+			var dpos = _dealer_pos(dx)
+			items.append([dpos.y, _dealer.bind(dpos)])
 	for c in Game.dialogue.get("characters", []):
 		items.append([float(c.y), _rom_npc.bind(c)])
 	for w in walkers:
@@ -716,15 +724,60 @@ func _club_front(night: bool) -> void:
 	for px in [D - 16, D + 14]:
 		R(px, 93, 2, 7, C("#c8a040")); R(px, 92, 2, 1, C("#ffd27a"))
 	draw_polyline(PackedVector2Array([Vector2(D - 14, 95), Vector2(D - 11, 98), Vector2(D - 9, 96)]), C("#b0102a"), 1.0)
-	# at night a bouncer and a queue of clubbers
 	if night:
-		person({"kind": "cyborg", "shirt": "#141414", "skin": "#8d5524", "hair": "#141414"}, D + 18, 104)
-		for i in 5:
-			var qx = D - 24 - i * 9 + sin(tp * 1.3 + i) * 0.5
-			person({"kind": ["human", "human", "robot", "human", "cyborg"][i], "spr": [1, 3][i % 2], "shirt": ["#ff4fd8", "#4ff3ff", "#b48cff", "#c6ff4f", "#e8e4dc"][i],
-				"shell": "#c8d0dc", "glow": "#ff4fd8", "skin": "#f1c27d", "face": 3}, qx, 105 + (i % 2))
 		glow2(D, 78, 26, C("#ff4fd8"), 0.18)
 	signs.append([x + w / 2, 60, C("#ff4fd8")]); signs.append([D, 74, C("#ff4fd8")])
+
+
+## Doug Heffernan on the door all day; at night a queue of clubbers, some smoking.
+func _club_door_people(night: bool) -> void:
+	var D = CLUBDOOR
+	# Doug: big guy, black tee, shades, earpiece
+	person({"kind": "cyborg", "shirt": "#141414", "skin": "#e0ac69", "hair": "#3a2a1e"}, D + 20, 105)
+	R(D + 17, 92, 6, 2, C("#0a0a12")); R(D + 16, 96, 8, 4, C("#141414"))
+	if not night:
+		return
+	var looks = [["human", 1, "#ff4fd8"], ["human", 3, "#4ff3ff"], ["robot", 1, "#b48cff"], ["human", 1, "#c6ff4f"], ["cyborg", 3, "#e8e4dc"], ["human", 3, "#ff8a3d"]]
+	for i in looks.size():
+		var qx = roundf(D - 18 - i * 9)
+		var qy = 105.0 + (i % 2)
+		var lk = looks[i]
+		person({"kind": lk[0], "spr": lk[1], "shirt": lk[2], "shell": "#c8d0dc", "glow": "#ff4fd8", "skin": "#f1c27d", "hair": "#2a1a10", "face": 3}, qx, qy)
+		if i % 2 == 0:
+			# smoking while they wait
+			R(qx + 3, qy - 9, 2, 1, C("#f4f1e8")); R(qx + 5, qy - 9, 1, 1, C("#ff8a3d") if int(tp * 3 + i) % 2 else C("#ffd27a"))
+			for k in 2:
+				var q = fmod(tp * 0.35 + k * 0.5 + i * 0.17, 1.0)
+				draw_circle(Vector2(qx + 6 + q * 3 + sin(tp + i + k) * 1.2, qy - 11 - q * 12), 0.7 + q * 1.8, Color(0.85, 0.85, 0.9, 0.35 * (1.0 - q)))
+
+
+## Dealers pacing the street at night near the club and De Wallen.
+const DEALERS := [620.0, 1225.0, 1450.0]
+
+
+func _dealer_pos(base: float) -> Vector2:
+	return Vector2(roundf(base + sin(tp * 0.25 + base) * 18.0), 110.0)
+
+
+func _dealer(p: Vector2) -> void:
+	var facing = 3 if cos(tp * 0.25 + p.x) > 0 else 2
+	person({"kind": "cyborg", "shirt": "#2a2238", "skin": "#c68642", "hair": "#141418", "face": facing, "moving": true, "walk": tp * 0.6}, p.x, p.y)
+	R(p.x - 3, p.y - 15, 6, 2, C("#2a2238"))  # hood
+	if fmod(tp * 0.4 + p.x * 0.01, 5.0) < 2.2:
+		var msg = "SPACE E FOR TONIGHT'S RAVE?"
+		R(p.x - 30, p.y - 27, 60, 7, C("#05060c")); R(p.x - 30, p.y - 27, 60, T, C("#c6ff4f"))
+		text(p.x, p.y - 22, msg, 3, C("#c6ff4f"), true, 58)
+
+
+## Is a dealer at (or near) world x? Returns their position or null.
+func dealer_at(wx: float, py: float):
+	if not (Game.s.mt / Game.MONTH > 0.6 or Game.party != null):
+		return null
+	for dx in DEALERS:
+		var dp = _dealer_pos(dx)
+		if absf(dp.x - wx) < 9 and py > dp.y - 20 and py < dp.y + 4:
+			return dp
+	return null
 
 
 func _races_front(night: bool) -> void:

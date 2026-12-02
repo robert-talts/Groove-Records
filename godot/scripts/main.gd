@@ -252,6 +252,9 @@ func _process(dt: float) -> void:
 			if thump_t <= 0:
 				thump_t = 60.0 / 124.0
 				Sfx.play("thump", -4.0 - dd / 10.0)
+	if Game.rave > 0:
+		Game.rave -= dt
+		Music.player.pitch_scale = 0.8 if Game.rave > 0 else 1.0
 	if float(pl.get("hold_t", 0.0)) > 0:
 		pl.hold_t -= dt
 		if pl.hold_t <= 0:
@@ -507,6 +510,7 @@ func _arrive_with(a: Dictionary) -> void:
 		"spot": _spot(a.spot)
 		"cexit": _leave_casino()
 		"clexit": _leave_club()
+		"dealer": _dealer_offer()
 		"stairs":
 			pl.balcony = not pl.get("balcony", false)
 			pl.pos = Vector2(34, 57) if pl.balcony else Vector2(34, 100)
@@ -543,6 +547,13 @@ func _spot(id: String) -> void:
 		_go_casino()
 	elif id == "club":
 		_go_club()
+	elif id == "bouncer":
+		var lines = [["Doug Heffernan", "Name's Doug. Doug Heffernan. I used to deliver packages. This pays better and I get to wear sunglasses at night."],
+			["Doug Heffernan", "No sneakers, no robots without ID, no... eh, who am I kidding. Go on in."],
+			["Doug Heffernan", "My wife thinks I'm at bowling. Don't tell her."]]
+		if Game.s.club.owned:
+			lines.append(["Doug Heffernan", "Evening, boss. Line's round the block. You want me to let your friends skip it?"])
+		talk([lines.pick_random()])
 	elif id == "races":
 		act.open_races()
 	elif id.begins_with("vend"):
@@ -659,6 +670,20 @@ func _club_rename(first := false) -> void:
 func give(item: String, secs := 30.0) -> void:
 	pl.hold = item
 	pl.hold_t = secs
+
+
+func _dealer_offer() -> void:
+	var c = roundf(20 * Game.K())
+	popup("A guy in a hoodie", func(v):
+		v.add_child(label("\"Psst. Space E. Fresh off the orbital shuttle. Makes the lasers sing, man. %s.\"" % Game.money(c), 18))
+		var h = HBoxContainer.new()
+		h.add_child(btn("Buy one and take it (%s)" % Game.money(c), func():
+			Game.s.cash -= c
+			Game.rave = 10.0
+			close_popup()
+			Game.say("Whoa. The colours are getting louder..." if pl.scene == "club" else "You take it. Better get to the club, quick.", false), Game.s.cash < c))
+		h.add_child(btn("No thanks", close_popup))
+		v.add_child(h))
 
 
 func _club_bar() -> void:

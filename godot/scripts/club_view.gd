@@ -142,6 +142,18 @@ func _draw() -> void:
 	items.sort_custom(func(a, b2): return a[0] < b2[0])
 	for it in items:
 		it[1].call()
+	# on a Space E: the room melts into colour and the lasers go wild
+	if Game.rave > 0:
+		var k = clampf(Game.rave / 2.0, 0.0, 1.0)
+		draw_rect(Rect2(0, 0, 256, 144), Color.from_hsv(fmod(tp * 0.5, 1.0), 0.85, 1.0, 0.22 * k))
+		for i in 14:
+			var a2 = tp * (1.4 + i * 0.13) + i * 0.9
+			var lc2 = Color.from_hsv(fmod(i * 0.07 + tp * 0.3, 1.0), 1.0, 1.0, 0.6 * k)
+			draw_line(Vector2(128, 62), Vector2(128 + sin(a2) * 200, 70 + cos(a2) * 110), lc2, 0.6)
+		for i in 10:
+			var px = fmod(i * 37 + tp * 30, 256)
+			var py = fmod(i * 23 + tp * 18, 144)
+			R(px, py, 2, 2, Color.from_hsv(fmod(i * 0.1 + tp, 1.0), 0.6, 1.0, 0.7 * k))
 	# lasers fanning out from the stage
 	for i in 6:
 		var a = sin(tp * 0.9 + i * 1.1) * 0.9
@@ -218,6 +230,11 @@ func _dancer(d: Dictionary) -> void:
 
 func lights() -> Array:
 	var b = 1.0 - fmod(_beat(), 1.0)
+	if Game.rave > 0:
+		var R2 = []
+		for i in 5:
+			R2.append([40 + i * 45, 80 + sin(tp * 2 + i) * 30, 70, Color.from_hsv(fmod(tp * 0.6 + i * 0.2, 1.0), 1.0, 1.0), 1.2])
+		return R2
 	var L = [[128, 64, 60, C("#ff4fd8"), 0.5 + 0.3 * b], [226, 70, 40, C("#ffb24f"), 0.45], [12, 48, 16, C("#5dff9a"), 0.5], [128, 26, 50, C("#ff4fd8"), 0.4]]
 	for i in 3:
 		L.append([110 + sin(tp * (0.5 + i * 0.21) + i * 1.7) * 80, 116, 40, [C("#4ff3ff"), C("#c6ff4f"), C("#b48cff")][i], 0.5])
@@ -225,4 +242,6 @@ func lights() -> Array:
 
 
 func ambient() -> Color:
+	if Game.rave > 0:
+		return Color.from_hsv(fmod(tp * 0.4, 1.0), 0.5, 0.75)
 	return Color(0.42, 0.38, 0.52)
