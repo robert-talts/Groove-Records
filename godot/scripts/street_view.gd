@@ -586,36 +586,46 @@ func _paint_wash(k: float) -> void:
 	if a <= 0:
 		return
 	var W = VW
-	draw_rect(Rect2(0, 0, W, 144), Color(STARRY[0], a))
-	# the sky: a field of short thick strokes flowing round three swirls
-	var vort = [[W * 0.42, 38.0, 30.0, 1.0], [W * 0.62, 28.0, 16.0, -1.0], [W * 0.22, 22.0, 12.0, 1.0]]
+	# a calm night sky first: deep blue at the top, softer ultramarine towards the rooftops
+	for band in 24:
+		var q = band / 23.0
+		draw_rect(Rect2(0, band * 4.0, W, 4.0), Color(Color("#0c1640").lerp(Color("#2a4a9a"), q * q), a))
+	draw_rect(Rect2(0, 96, W, 48), Color(Color("#2a4a9a"), a))
+	var vort = [[W * 0.42, 40.0, 26.0, 1.0], [W * 0.56, 34.0, 18.0, -1.0], [W * 0.18, 26.0, 11.0, 1.0]]
 	var stars = []
-	for i in 11:
-		stars.append(Vector2(fmod(i * 61.0 + 23.0, W), 8.0 + (i * 17) % 52))
-	var gy = 0.0
-	while gy < 92.0:
-		var gx = fmod(gy * 1.7, 4.0)
-		while gx < W:
-			var px = gx + (_hash1(int(gx), int(gy)) - 0.5) * 2.0
-			var py = gy + (_hash1(int(gy), int(gx)) - 0.5) * 2.0
-			# base flow: long waves drifting right, bent round each swirl
-			var ang = sin(px * 0.035 + py * 0.08) * 0.35
-			var near = 0.0
+	for i in 9:
+		stars.append(Vector2(fmod(i * 67.0 + 23.0, W), 8.0 + (i * 19) % 50))
+	# long brushstrokes that follow the wind: a few dozen, each traced through the flow
+	for sidx in 46:
+		var p = Vector2(_hash1(sidx, 11) * W, 6.0 + _hash1(sidx, 12) * 80.0)
+		var pts = PackedVector2Array([p])
+		var near = 0.0
+		for step in 9:
+			var ang = sin(p.x * 0.03 + p.y * 0.07) * 0.3
 			for v in vort:
-				var d = Vector2(px - v[0], (py - v[1]) * 1.3)
-				var r = d.length()
-				var w = 1.0 / (1.0 + pow(r / v[2], 2.0))
-				ang = lerp_angle(ang, atan2(d.y, d.x) + PI / 2.0 * v[3] + el * 0.4 * v[3], w)
+				var d = Vector2(p.x - v[0], (p.y - v[1]) * 1.3)
+				var w = 1.0 / (1.0 + pow(d.length() / (v[2] * 1.4), 2.0))
+				ang = lerp_angle(ang, atan2(d.y, d.x) + PI / 2.0 * v[3], w)
 				near = maxf(near, w)
-			var col: Color = Color(STARRY[1 + int(_hash1(int(px), int(py * 3.0)) * 3.0 + near * 2.0) % 5])
-			for sp in stars:
-				var sd = Vector2(px, py).distance_to(sp)
-				if sd < 9.0:
-					col = col.lerp(Color("#f4e070"), (1.0 - sd / 9.0) * 0.9)
-			var dir = Vector2(cos(ang), sin(ang)) * 2.4
-			draw_line(Vector2(px, py) - dir * 0.5, Vector2(px, py) + dir * 0.5, Color(col, a), 1.6)
-			gx += 4.0
-		gy += 3.0
+			p += Vector2(cos(ang), sin(ang)) * 3.2
+			pts.append(p)
+		var c: Color = Color(["#3a6ac8", "#5a8ad8", "#7aaee8", "#a8cff0"][int(_hash1(sidx, 13) * 3.0 + near * 1.5) % 4])
+		draw_polyline(pts, Color(c, a * 0.85), 2.0)
+		var hi = PackedVector2Array()
+		for q2 in pts:
+			hi.append(q2 + Vector2(0, -0.8))
+		draw_polyline(hi, Color(c.lightened(0.35), a * 0.55), 0.8)
+	# the great swirl: two interlocking spirals of thick strokes, slowly turning
+	for sp in [[vort[0], 1.0, 0.0], [vort[1], -1.0, 1.7]]:
+		var v = sp[0]
+		for k in 3:
+			var pts2 = PackedVector2Array()
+			for j in 30:
+				var q3 = float(j) / 29.0
+				var ang2 = sp[1] * (q3 * TAU * 1.6 + el * 0.35) + sp[2] + k * 2.1
+				var rr = 3.0 + q3 * v[2] * (0.75 + k * 0.12)
+				pts2.append(Vector2(v[0] + cos(ang2) * rr, v[1] + sin(ang2) * rr * 0.72))
+			draw_polyline(pts2, Color(Color(["#cfe6f0", "#8ac0f0", "#f4e690"][k]), a * 0.9), 1.8)
 	# stars: burning cores in rings of yellow and white
 	for i in stars.size():
 		var sp: Vector2 = stars[i]
