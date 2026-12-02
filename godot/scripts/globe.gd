@@ -5,20 +5,12 @@ extends Control
 
 signal picked(id: String)
 
-const N := 112           # globe image size in pixels (scaled up 4x)
-const PX := 4.0
-const R := 54.0
-## Land as column ranges per latitude band (48 columns of 7.5 degrees, rows from north to south).
-const LAND := [
-	[], [[10, 13], [15, 21], [32, 34], [38, 44]], [[2, 6], [7, 13], [15, 21], [27, 29], [30, 47]],
-	[[1, 7], [7, 14], [16, 20], [23, 23], [26, 29], [29, 46]], [[4, 4], [6, 15], [22, 23], [25, 30], [30, 43], [45, 46]],
-	[[6, 15], [22, 23], [23, 31], [31, 42], [43, 44]], [[7, 14], [22, 25], [25, 29], [29, 40], [42, 43]],
-	[[7, 14], [21, 26], [27, 30], [30, 40], [42, 43]], [[9, 11], [13, 13], [21, 30], [32, 36], [36, 40]],
-	[[10, 12], [21, 30], [33, 35], [37, 38]], [[12, 13], [15, 17], [21, 30], [38, 39]], [[14, 18], [22, 29], [37, 40]],
-	[[14, 19], [24, 29], [37, 42]], [[14, 20], [25, 29], [40, 43]], [[15, 19], [25, 29], [30, 30], [38, 44]],
-	[[15, 18], [25, 28], [38, 44]], [[15, 17], [26, 27], [39, 43]], [[15, 16], [46, 46]], [[15, 16]], [], [],
-	[[5, 40]], [[0, 47]], [[0, 47]],
-]
+const N := 160           # globe image size in pixels (scaled up 3x)
+const PX := 3.0
+const R := 78.0
+const MW := 512          # land map: art/globe/land.png, 512x256 (255 land, 128 shallows, 0 ocean)
+const MH := 256
+const BAYER := [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
 ## Earth cities: [lat, lon]. Off-world ones orbit the globe instead.
 const PLACES := {"ams": [52.4, 4.9], "det": [42.3, -83.0], "mia": [25.8, -80.2], "tok": [35.7, 139.7]}
 const ORBIT := {"luna": [1.42, 0.22, "#c8ccd8"], "mars": [1.75, 0.13, "#e0603a"], "kep": [1.25, -0.35, "#9aa6b8"]}
@@ -29,77 +21,144 @@ var sel := ""
 var t := 0.0
 var drag := false
 var moved := 0.0
-var land: PackedByteArray
 var img: Image
 var tex: ImageTexture
 var cache_tilt := 999.0
-var px_lat := PackedInt32Array()
+var frame := 0
+var px_row := PackedInt32Array()
 var px_lon := PackedFloat32Array()
 var px_shade := PackedFloat32Array()
+var px_spec := PackedFloat32Array()
+static var base := PackedColorArray()   # colour of every map cell (biome, desert, shallows)
+static var cloud := PackedFloat32Array()  # cloud cover per map cell, 0..1
+static var lights := PackedByteArray()    # 1 where a city glows at night
 
 
 func _init() -> void:
-	custom_minimum_size = Vector2(N * PX + 120, N * PX + 40)
+	custom_minimum_size = Vector2(N * PX + 120, N * PX + 30)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	land.resize(48 * 24)
-	for r in LAND.size():
-		for span in LAND[r]:
-			for c in range(span[0], span[1] + 1):
-				land[r * 48 + c] = 1
 	img = Image.create(N, N, false, Image.FORMAT_RGBA8)
 	tex = ImageTexture.create_from_image(img)
+	_build_map()
 
 
 func _center() -> Vector2:
 	return size / 2.0
 
 
-## Per-pixel latitude, base longitude and lighting, recomputed only when the tilt changes.
+func _hash(x: int, y: int) -> float:
+	var h = (x * 374761393 + y * 668265263) & 0x7fffffff
+	h = ((h ^ (h >> 13)) * 1274126177) & 0x7fffffff
+	return float(h % 10000) / 10000.0
+
+
+func _desert(lat: float, lon: float) -> bool:
+	return (lat > 14 and lat < 34 and lon > -17 and lon < 60) or (lat > 18 and lat < 36 and lon > -118 and lon < -100) \
+		or (lat < -19 and lat > -32 and lon > 117 and lon < 145) or (lat < -18 and lat > -29 and lon > 14 and lon < 26) \
+		or (lat > 38 and lat < 48 and lon > 88 and lon < 112) or (lat > 36 and lat < 46 and lon > 52 and lon < 68) \
+		or (lat < -15 and lat > -30 and lon > -72 and lon < -68)
+
+
+## Colours for each cell of the land map, plus clouds and city lights, worked out once.
+func _build_map() -> void:
+	if base.size() == MW * MH:
+		return  # already built this session
+	var src: Image = load("res://art/globe/land.png").get_image()
+	src.convert(Image.FORMAT_L8)
+	var d = src.get_data()
+	base.resize(MW * MH); cloud.resize(MW * MH); lights.resize(MW * MH)
+	for y in MH:
+		var lat = 90.0 - (y + 0.5) * 180.0 / MH
+		var al = absf(lat)
+		for x in MW:
+			var lon = -180.0 + (x + 0.5) * 360.0 / MW
+			var i = y * MW + x
+			var v = d[i]
+			var n = _hash(x / 3, y / 3) * 0.6 + _hash(x, y) * 0.4
+			var c: Color
+			if v > 200:
+				if al > 66:
+					c = Color("#eef4ff") if al > 72 or n > 0.5 else Color("#c8d8cc")
+				elif al > 54:
+					c = Color("#2f6e48") if n > 0.35 else Color("#3c7e52")
+				elif _desert(lat, lon):
+					c = Color("#d8b868") if n > 0.3 else Color("#c8a052")
+				elif al < 14:
+					c = Color("#22843c") if n > 0.4 else Color("#2e9a46")
+				else:
+					c = Color("#3fa04e") if n > 0.45 else Color("#58b85a")
+				# mountains and city lights, here and there
+				if n > 0.93 and al < 66:
+					c = c.darkened(0.25)
+				var populous = (lat > 25 and lat < 60 and lon > -10 and lon < 40) or (lat > 25 and lat < 48 and lon > -100 and lon < -70) \
+					or (lat > 20 and lat < 42 and lon > 100 and lon < 142) or (lat > 8 and lat < 30 and lon > 70 and lon < 90) or (lat < -20 and lat > -35 and lon > -50 and lon < -40)
+				lights[i] = 1 if _hash(x + 7, y + 3) < (0.22 if populous else 0.025) and al < 62 else 0
+			elif v > 100:
+				c = Color("#3a9ad8") if n > 0.3 else Color("#46a8e0")
+			else:
+				c = Color("#1a4494") if al > 50 else Color("#1e50a6")
+			base[i] = c
+			# soft drifting cloud bands: storm belts near the tropics and the mid-latitudes
+			var cv = sin(lon * 0.09 + lat * 0.05) * 0.5 + sin(lon * 0.031 - lat * 0.13 + 2.0) * 0.5 + (_hash(x / 6, y / 4) - 0.5) * 0.9
+			var belt = exp(-pow((al - 52.0) / 12.0, 2)) * 0.5 + exp(-pow(al / 9.0, 2)) * 0.35
+			cloud[i] = clampf(cv * 0.5 + belt - 0.25, 0.0, 1.0)
+
+
+## Per-pixel latitude row, base longitude and lighting, recomputed only when the tilt changes.
 func _prep() -> void:
 	cache_tilt = tilt
-	px_lat.resize(N * N); px_lon.resize(N * N); px_shade.resize(N * N)
+	px_row.resize(N * N); px_lon.resize(N * N); px_shade.resize(N * N); px_spec.resize(N * N)
 	var ct = cos(tilt)
 	var st = sin(tilt)
-	var L = Vector3(-0.5, -0.55, 0.67).normalized()
+	var L = Vector3(-0.55, -0.5, 0.67).normalized()
 	for y in N:
 		for x in N:
 			var i = y * N + x
 			var nx = (x + 0.5 - N / 2.0) / R
 			var ny = (y + 0.5 - N / 2.0) / R
-			var d = nx * nx + ny * ny
-			if d > 1.0:
-				px_lat[i] = -1
+			var dd = nx * nx + ny * ny
+			if dd > 1.0:
+				px_row[i] = -1
 				continue
-			var nz = sqrt(1.0 - d)
-			# undo the tilt (rotation about the x axis) to find the point on the globe
+			var nz = sqrt(1.0 - dd)
 			var y2 = ny * ct - nz * st
 			var z2 = ny * st + nz * ct
 			var lat = asin(clampf(-y2, -1.0, 1.0))
-			px_lat[i] = clampi(int((PI / 2.0 - lat) / PI * 24.0), 0, 23)
+			px_row[i] = clampi(int((PI / 2.0 - lat) / PI * MH), 0, MH - 1)
 			px_lon[i] = atan2(nx, z2)
-			px_shade[i] = clampf(Vector3(nx, ny, nz).dot(L) * 0.55 + 0.6, 0.25, 1.15)
+			var lam = Vector3(nx, ny, nz).dot(L)
+			# light in four dithered bands, the pixel-art way
+			var s = lam * 0.6 + 0.55 + (BAYER[(y % 4) * 4 + (x % 4)] / 16.0 - 0.5) * 0.12
+			px_shade[i] = clampf(floorf(s * 5.0) / 5.0 + 0.1, 0.18, 1.12)
+			var h = (L + Vector3(0, 0, 1)).normalized()
+			px_spec[i] = pow(maxf(0.0, Vector3(nx, ny, nz).dot(h)), 40.0)
 
 
 func _render() -> void:
 	if absf(cache_tilt - tilt) > 0.0001:
 		_prep()
-	var ocean = Color("#1e4a9a")
-	var ocean2 = Color("#3a7ad0")
+	var crot = rot + t * 0.02  # clouds drift a little faster than the ground
+	var tw = int(t * 3.0)
 	for i in N * N:
-		var r = px_lat[i]
+		var r = px_row[i]
 		if r < 0:
 			img.set_pixel(i % N, i / N, Color(0, 0, 0, 0))
 			continue
-		var lon = fposmod(px_lon[i] + rot + PI, TAU)
-		var c = int(lon / TAU * 48.0) % 48
+		var lon = px_lon[i]
+		var mx = int(fposmod(lon + rot + PI, TAU) / TAU * MW) % MW
+		var k = r * MW + mx
+		var col: Color = base[k]
 		var sh = px_shade[i]
-		var col: Color
-		if land[r * 48 + c] == 1:
-			var desert = (r >= 7 and r <= 9 and c >= 21 and c <= 31) or (r == 7 and c >= 8 and c <= 10) or (r >= 14 and r <= 15 and c >= 39 and c <= 43)
-			col = Color("#e8f0ff") if r <= 2 or r >= 21 else Color("#d0b060") if desert else Color("#3fa04e") if (r + c) % 3 else Color("#5abf5e")
-		else:
-			col = ocean.lerp(ocean2, 0.35 + 0.25 * sin(c * 0.7 + r))
-		img.set_pixel(i % N, i / N, Color(col.r * sh, col.g * sh, col.b * sh, 1.0))
+		var cx = int(fposmod(lon + crot + PI, TAU) / TAU * MW) % MW
+		var cl = cloud[r * MW + cx]
+		if cl > 0.28:
+			col = col.lerp(Color("#f4f8ff"), clampf((cl - 0.28) * 2.4, 0.0, 0.85))
+		col = Color(col.r * sh, col.g * sh, col.b * sh, 1.0)
+		if sh < 0.42 and lights[k] == 1 and cl < 0.45:
+			col = Color("#ffd27a") if (mx + r + tw) % 7 else Color("#fff0b0")
+		elif px_spec[i] > 0.05 and base[k].b > base[k].g and cl < 0.4:
+			col = col.lerp(Color(1, 1, 1), px_spec[i] * 0.7)
+		img.set_pixel(i % N, i / N, col)
 	tex.update(img)
 
 
@@ -125,7 +184,9 @@ func _process(dt: float) -> void:
 	t += dt
 	if not drag:
 		rot += dt * 0.12
-	_render()
+	frame += 1
+	if frame % 2 == 0 or drag:
+		_render()
 	queue_redraw()
 
 
