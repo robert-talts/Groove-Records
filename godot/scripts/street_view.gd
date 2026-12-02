@@ -278,8 +278,13 @@ func _draw() -> void:
 	var target = clampf(focus - VW / 2.0, PX0, SW - VW)
 	cam_f = target if absf(cam_f - target) > 160 else lerpf(cam_f, target, 0.12)
 	cam_x = roundf(cam_f * 3.0) / 3.0
+	var hw = Game.heatwave()
 	var sky = C("#78c8ff").lerp(C("#ff6eaa"), clampf((f - 0.55) * 4.0, 0, 1)).lerp(C("#14103c"), clampf((f - 0.8) * 5.0, 0, 1))
+	if hw:
+		sky = C("#4fe0d8").lerp(C("#ff3d8a"), clampf((f - 0.5) * 3.5, 0, 1)).lerp(C("#2a0a4a"), clampf((f - 0.8) * 5.0, 0, 1))
 	R(0, 0, VW, 100, sky)
+	if hw:
+		_miami_sky(f)
 	if night:
 		for i in int(14 * VW / 256.0):
 			R((i * 37) % int(VW), (i * 11) % 22 + 2, 1, 1, Color.WHITE)
@@ -319,7 +324,10 @@ func _draw() -> void:
 			R(q[0] + o, 127, 3, 3, C("#3a8a4a")); R(q[0] + o, 126, 2, 1, C(q[1]))
 	for x in TREES:
 		if x > cam_x - 30 and x < cam_x + VW + 34:
-			_tree(x, night)
+			if Game.heatwave():
+				_palm(x, night)
+			else:
+				_tree(x, night)
 	for x in LAMPS:
 		if not obj("lamp", Rect2(x - 2, 76, 5, 48)):
 			R(x, 78, 1, 46, C("#2a2a32")); R(x - 2, 76, 5, 2, C("#2a2a32")); R(x - 1, 78, 3, 1, C("#ffe9a8") if night else C("#9a9aa2"))
@@ -396,10 +404,54 @@ func _draw() -> void:
 			draw_arc(Vector2(sx, sy), 0.5 + q * 2.5, PI, TAU, 8, Color(0.8, 0.9, 1, 0.5 * (1 - q)), T)
 	if f > 0.6:
 		draw_rect(Rect2(0, 0, VW, 144), Color(0.04, 0.02, 0.16, minf(1, (f - 0.6) / 0.3) * 0.3))
+	if Game.heatwave():
+		# pastel wash over the facades and a teal sheen on the water
+		draw_rect(Rect2(0, 0, VW, 100), Color(1.0, 0.55, 0.78, 0.09))
+		draw_rect(Rect2(0, 135, VW, 9), Color(0.3, 0.95, 0.9, 0.12))
 	screen_fx(0.35, VW)
 
 
 ## spring, summer, autumn or winter from the month.
+## Heatwave sky: a warm band on the horizon and a striped synthwave sun that sinks at dusk.
+func _miami_sky(f: float) -> void:
+	vgrad(0, 40, VW, 60, Color(1, 0.55, 0.35, 0.0), Color(1, 0.5, 0.4, 0.45 * clampf(1.2 - absf(f - 0.62) * 3.0, 0.15, 1.0)))
+	var sy = lerpf(8.0, 30.0, clampf((f - 0.3) / 0.5, 0, 1))
+	if f < 0.85:
+		var sx = VW * 0.72
+		var r = 16.0
+		for yy in range(-int(r), int(r)):
+			var hw2 = sqrt(maxf(0.0, r * r - yy * yy))
+			var k = float(yy + r) / (r * 2.0)
+			# stripes cut through the lower half of the sun
+			if yy > 0 and int(yy) % 4 < (1 + int(yy / 5)):
+				continue
+			R(sx - hw2, sy + yy, hw2 * 2, 1, C("#ffe24f").lerp(C("#ff3d8a"), k))
+		glow(sx, sy, 34, C("#ff6e9a"), 0.25)
+
+
+## A palm tree in a big planter (the heatwave's street trees).
+func _palm(x: float, night: bool) -> void:
+	var sh = 1.0 if not night else 0.55
+	Rf(x - 9, 123, 20, 1, Color(0, 0, 0, 0.25))
+	R(x - 5, 114, 13, 9, C("#e8a0b8").darkened(1.0 - sh)); R(x - 5, 114, 13, 1, C("#ffd0e0").darkened(1.0 - sh))
+	R(x - 4, 117, 11, 1, C("#4fe0d8").darkened(1.0 - sh))
+	# a gently curved trunk with rings
+	for k in 30:
+		var ty = 113 - k
+		var tx = x + roundf(sin(k / 30.0 * 1.6) * 4.0)
+		R(tx, ty, 3, 1, C("#a87850").darkened(1.0 - sh) if k % 3 else C("#7a5434").darkened(1.0 - sh))
+	var top = Vector2(x + roundf(sin(1.6) * 4.0) + 1, 83)
+	var sway = sin(tp * 1.2 + x) * 1.5
+	var leaf = C("#2fae6a").darkened(1.0 - sh)
+	var leaf2 = C("#5ad48a").darkened(1.0 - sh)
+	for fr in [[-14, 6], [-10, 10], [14, 6], [10, 10], [-6, -6], [6, -6], [0, -8]]:
+		var tip = top + Vector2(fr[0] + sway, fr[1])
+		var mid = (top + tip) / 2.0 + Vector2(0, -3)
+		draw_polyline(PackedVector2Array([top, mid, tip]), leaf, 2.0)
+		draw_polyline(PackedVector2Array([top + Vector2(0, -1), mid + Vector2(0, -1), tip]), leaf2, 1.0)
+	R(top.x - 2, top.y, 2, 2, C("#6a4428")); R(top.x + 1, top.y + 1, 2, 2, C("#6a4428"))
+
+
 func _season() -> String:
 	var mo = posmod(int(Game.s.m), 12)
 	return "spring" if mo >= 2 and mo <= 4 else "summer" if mo >= 5 and mo <= 7 else "autumn" if mo >= 8 and mo <= 10 else "winter"

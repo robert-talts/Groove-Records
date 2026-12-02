@@ -1552,7 +1552,7 @@ func _rebuild() -> void:
 			_note("Branches send profit every month based on your rep and each city's favourite genres. Managers add 25%%. %s" % ("You need rep %d to open your next branch." % need if Game.s.rep < need else ""))
 			for c in Game.CITIES:
 				var lv = int(Game.s.br.get(c.id, 0))
-				var cost = c.c * k * (0.8 * lv if lv > 0 else 1.0)
+				var cost = Game.branch_cost(c, lv)
 				var bs = []
 				if lv > 0 and not Game.s.mgr.has(c.id):
 					bs.append(btn("Manager %s/mo" % Game.money(300 * k), Game.hire_mgr.bind(c.id)))
@@ -1614,7 +1614,7 @@ func _rebuild() -> void:
 			er.add_child(label("   cheaper doors pull a bigger crowd", 14, Color("#93a8cc")))
 			content.add_child(er)
 			if not C.get("balcony", false):
-				var bc = Game.BALCONY_COST * Game.K()
+				var bc = Game.balcony_cost()
 				_row(Color("#ff4fd8"), "Balcony", "A mezzanine above the floor: +150 capacity, a bigger crowd, a little rep, and somewhere for the smokers. %s" % Game.money(bc),
 					[btn("Build it", func(): Game.buy_balcony(), Game.s.cash < bc)])
 			var cc = Game.BEER_CRATE_COST * Game.K()

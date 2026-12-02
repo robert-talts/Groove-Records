@@ -17,6 +17,9 @@ const PACE := 60.0
 const BILL := MONTH / PACE
 ## The club opens once a day, so each night carries a third of the month's share.
 const NIGHT := BILL / DAYS
+## Price of things you buy (upgrades, branches, the club, vending machines), so progress
+## is spread across the twenty years now that months are longer.
+const PRICE := 3.0
 const END_M := 240
 const SAVE_PATH := "user://groove_save.json"
 
@@ -296,7 +299,7 @@ func buy_mult() -> float:
 
 
 func up_cost(u: Dictionary) -> float:
-	return u.c * K() * ((1.0 + up(u.id) * 0.5) if u.id == "bins" else 1.0)
+	return u.c * K() * PRICE * ((1.0 + up(u.id) * 0.5) if u.id == "bins" else 1.0)
 
 
 func rank() -> String:
@@ -315,11 +318,11 @@ func fit(c: Dictionary, y: float) -> float:
 
 
 func br_est(c: Dictionary, lv: int, y: float) -> float:
-	return (lv * (480 * cpi(y) * (0.5 + s.rep / 100.0) * fit(c, y) * (1.2 if perk("franchise") else 1.0) * (1.25 if s.mgr.has(c.id) else 1.0) * (1.15 if rd("fos") else 1.0)) - lv * 260 * cpi(y)) * BILL
+	return (lv * (380 * cpi(y) * (0.5 + s.rep / 100.0) * fit(c, y) * (1.2 if perk("franchise") else 1.0) * (1.25 if s.mgr.has(c.id) else 1.0) * (1.15 if rd("fos") else 1.0)) - lv * 260 * cpi(y)) * BILL
 
 
 func vend_price(i: int) -> float:
-	return roundf(VENDS[i][2] * 20 * K() / 10.0) * 10.0
+	return roundf(VENDS[i][2] * 20 * K() * PRICE / 10.0) * 10.0
 
 
 func vend_income() -> float:
@@ -378,8 +381,16 @@ func new_club() -> Dictionary:
 const BALCONY_COST := 15000.0
 
 
+func balcony_cost() -> float:
+	return BALCONY_COST * K() * PRICE
+
+
+func branch_cost(c: Dictionary, lv: int) -> float:
+	return c.c * K() * PRICE * (0.8 * lv if lv > 0 else 1.0)
+
+
 func buy_balcony() -> bool:
-	var c = BALCONY_COST * K()
+	var c = balcony_cost()
 	if not s.club.owned or s.club.balcony or s.cash < c:
 		return false
 	s.cash -= c
@@ -391,7 +402,7 @@ func buy_balcony() -> bool:
 
 
 func club_price() -> float:
-	return roundf(CLUB_PRICE * K())
+	return roundf(CLUB_PRICE * K() * PRICE)
 
 
 func buy_club() -> bool:
@@ -553,7 +564,7 @@ func remove_upgrade(id: String) -> void:
 		return
 	var u = upgrade(id)
 	s.up.erase(id)
-	var back = roundf(u.c * K() * 0.5)
+	var back = roundf(u.c * K() * PRICE * 0.5)
 	s.cash += back
 	Sfx.play("click")
 	say("%s removed. You got %s back." % [u.n, money(back)])
@@ -593,7 +604,7 @@ func open_branch(id: String) -> void:
 		if c.id != id:
 			continue
 		var lv = int(s.br.get(id, 0))
-		var cost = c.c * K() * (0.8 * lv if lv > 0 else 1.0)
+		var cost = branch_cost(c, lv)
 		var need = mini(80, 40 + s.br.size() * 5)
 		if s.cash >= cost and lv < 3 and (lv > 0 or s.rep >= need):
 			s.cash -= cost
@@ -701,7 +712,7 @@ func daily_bills() -> void:
 	var k = cpi(y)
 	var M: Dictionary = s.mon
 	var part = 1.0 / DAYS
-	var rent = (120.0 + up("bins") * 40.0) * k * (0.8 if perk("lease") else 1.0) * BILL * part
+	var rent = (150.0 + up("bins") * 50.0) * k * (0.8 if perk("lease") else 1.0) * BILL * part
 	var wages = 0.0
 	for st in STAFF:
 		wages += staff(st.id) * st.w
@@ -798,8 +809,19 @@ func month_end() -> void:
 	changed.emit()
 
 
+## Heatwave season: every July, and August in odd years. The canal goes full Miami:
+## teal skies, hot pink sunsets, palm trees and a striped synthwave sun.
+func heatwave() -> bool:
+	var mo = posmod(int(s.m), 12)
+	return mo == 6 or (mo == 7 and int(s.m / 12) % 2 == 1)
+
+
 func month_start() -> void:
 	var y2 = 2070.0 + s.m / 12.0
+	if heatwave() and not (posmod(int(s.m), 12) == 7 and int(s.m / 12) % 2 == 1):
+		say("HEATWAVE! Amsterdam hits 41 degrees. Somebody wheeled palm trees onto the canal, and the sunsets have gone full neon.")
+	elif heatwave():
+		say("The heatwave rolls on into August. Pastel suits and iced synth-caf everywhere.")
 	for g in GENRES:
 		if g.has("from") and g.from > y2 - 1.0 / 12.0 and g.from <= y2:
 			say("New genre: " + g.news)
