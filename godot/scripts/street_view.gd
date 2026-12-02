@@ -107,6 +107,14 @@ func sim(dt: float) -> void:
 			Sfx.play("bloop")
 		elif fishing.st == "bite" and fishing.t <= 0:
 			fishing.st = "wait"; fishing.t = 3 + randf() * 5
+		elif fishing.st == "reel":
+			# the fish pulls back all the time; the line slackens slowly between clicks
+			fishing.prog -= fishing.pull * dt
+			fishing.tension = maxf(0.0, fishing.tension - 0.5 * dt)
+			if fishing.prog <= 0.0:
+				Sfx.play("splash", -8)
+				Game.say("It got away! Too slow on the reel. Cast again.", false)
+				fishing = {"st": "wait", "t": 3 + randf() * 5, "bx": fishing.bx}
 			Game.say("It got away...", false)
 
 
@@ -163,7 +171,7 @@ func spots() -> Array:
 func click(p: Vector2) -> Dictionary:
 	var wx = p.x + cam_x
 	if fishing != null:
-		if fishing.st == "bite":
+		if fishing.st == "bite" or fishing.st == "reel":
 			return {"act": "catch"}
 		if p.y >= 133:
 			return {"act": "wait"}
@@ -208,7 +216,33 @@ const FISH := [["an old boot", 0, 10, "#6a4424"], ["a canal herring", 8, 30, "#c
 	["a robo-pike", 60, 12, "#9aa6b8"], ["a lost VR headset", 40, 5, "#2a2a34"], ["a GOLDEN KOI", 250, 3, "#ffd24f"]]
 
 
+## A click while fishing: hook the fish on a bite, then each click reels it in a bit but
+## tightens the line. Reel too slowly and it escapes; too hard and the line snaps.
 func catch_fish() -> void:
+	if fishing == null:
+		return
+	if fishing.st == "bite":
+		var f = _pick_fish()
+		var heavy = clampf(f[1] / 100.0, 0.0, 1.0)
+		fishing.merge({"st": "reel", "fish": f, "prog": 0.3, "tension": 0.15, "pull": 0.16 + heavy * 0.14, "step": 0.11 - heavy * 0.035, "tug": 0.17 + heavy * 0.1}, true)
+		Sfx.play("bloop", -6)
+		Game.say("Hooked something! Keep clicking to reel it in, but don't snap the line.", false)
+		return
+	if fishing.st != "reel":
+		return
+	fishing.prog += fishing.step
+	fishing.tension += fishing.tug
+	Sfx.play("tick", -6, 1.0 + fishing.tension * 0.6)
+	if fishing.tension >= 1.0:
+		Sfx.play("error", -6)
+		Game.say("SNAP! The line breaks and the fish swims off with your hook. Cast again.", false)
+		fishing = null
+		return
+	if fishing.prog >= 1.0:
+		_land_fish(fishing.fish)
+
+
+func _pick_fish() -> Array:
 	var tot = 0
 	for f in FISH:
 		tot += f[2]
@@ -219,6 +253,10 @@ func catch_fish() -> void:
 		if r <= 0:
 			f = q
 			break
+	return f
+
+
+func _land_fish(f: Array) -> void:
 	var v = roundf(f[1] * Game.K())
 	Game.s.cash += v
 	Sfx.play("splash")
@@ -1115,15 +1153,21 @@ func _houseboat(x: float, night: bool) -> void:
 		R(x - 27 + k * 8, 130, 5, 4, C("#ffd27a") if night else C("#7fa8c0"))
 	R(x + 3, 129, 4, 8, C("#ff4fd8"))
 	text(x - 12, 142, "GROOVE II", 3, C("#ffd1f4"))
-	R(x + 9, 136, 24, 1, C("#5a4028")); R(x + 27, 131, 1, 6, C("#9aa6b8"))
+	R(x + 9, 136, 24, 1, C("#5a4028"))
 	if pl.drive:
-		shopkeeper(pl.pos.x, 137, 3, false, 0)
+		shopkeeper(pl.pos.x - 2, 137, 3, false, 0)
 	R(x + 8, 133, 26, 4, C("#1c2a4a")); Rf(x + 8, 133, 26, T * 3, C("#9aa6b8"))
+	# the helm: a brass post at the bow with the wheel seen side-on, at hand height in front of you
+	var hx = x + 30.0
+	R(hx, 131, 1, 3, C("#9aa6b8")); R(hx - 1, 133, 3, 1, C("#5a6478"))
 	var a = tp * 4 if pl.drive and pl.moving else 0.0
-	draw_arc(Vector2(x + 27, 129), 2.8, 0, TAU, 12, C("#c8a040"), 0.6)
+	draw_set_transform(Vector2(hx - 0.5 - cam_x, 129), 0, Vector2(0.45, 1.0))
+	draw_arc(Vector2.ZERO, 2.8, 0, TAU, 14, C("#c8a040"), 1.0)
 	for k in 6:
 		var q = a + k * PI / 3
-		draw_line(Vector2(x + 27, 129), Vector2(x + 27 + cos(q) * 3.4, 129 + sin(q) * 3.4), C("#c8a040"), 0.5)
+		draw_line(Vector2.ZERO, Vector2(cos(q) * 3.6, sin(q) * 3.6), C("#e0b850"), 0.8)
+	draw_set_transform(Vector2(-cam_x, 0))
+	Rf(hx - 1, 128.5, 1, 1, C("#ffe9a8"))
 	if night:
 		glow(x - 12, 132, 22, C("#ffd27a"), 0.3)
 
@@ -1139,6 +1183,22 @@ func _fishing() -> void:
 	if f.st == "bite":
 		draw_circle(Vector2(f.bx + cos(tp * 5) * 3, 141.5), 1.6, Color(0.04, 0.08, 0.12, 0.55))
 		text(f.bx, by - 4, "!", 8, C("#ffe24f"))
+	if f.st == "reel":
+		# the bobber is dragged under and thrashes; bars show the catch and the line tension
+		var th = sin(tp * 18.0) * (1.0 + f.tension * 2.0)
+		draw_circle(Vector2(f.bx + th, 141.0), 2.0, Color(0.8, 0.92, 1.0, 0.5))
+		var bx = pl.pos.x - 12
+		var top = pl.pos.y - 34
+		R(bx - 1, top - 1, 26, 10, Color(0.02, 0.03, 0.08, 0.8))
+		R(bx, top, 24, 3, C("#1a2238")); R(bx, top, 24.0 * clampf(f.prog, 0, 1), 3, C("#4ff3ff"))
+		var tc = C("#5dff9a").lerp(C("#ff3a3a"), clampf(f.tension, 0, 1))
+		R(bx, top + 5, 24, 3, C("#1a2238")); R(bx, top + 5, 24.0 * clampf(f.tension, 0, 1), 3, tc)
+		if f.tension > 0.75 and int(tp * 8) % 2 == 0:
+			text(pl.pos.x, top - 3, "EASY!", 4, C("#ff5a6a"))
+		else:
+			text(pl.pos.x, top - 3, "CLICK!", 4, C("#ffe24f"))
+		R(f.bx - 1, 141, 2, 1, C("#ff3a3a"))
+		return
 	R(f.bx - 1, by - 1, 2, 1, C("#ff3a3a")); R(f.bx - 1, by, 2, 1, C("#ffffff"))
 
 

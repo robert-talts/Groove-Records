@@ -60,6 +60,10 @@ const UPGRADES := [
 	{"id": "skate", "n": "Skateboard", "d": "A neon-wheeled deck. Cruise the bike lane faster than walking. Kickflips not included.", "c": 90, "v": 0},
 	{"id": "moto", "n": "Motorcycle", "d": "A neon street bike with a growl.", "c": 2500, "v": 2},
 	{"id": "hboat", "n": "Houseboat", "d": "Moored outside. Go aboard and live in it, or steer it along the canal.", "c": 9000, "v": 3},
+	{"id": "hb_tv", "n": "Houseboat: big screen", "d": "A wall screen in the cabin, looping music videos and the canal cam.", "c": 900, "v": 0, "need": "hboat"},
+	{"id": "hb_couch", "n": "Houseboat: couch", "d": "A comfy couch to sink into in front of the screen.", "c": 500, "v": 0, "need": "hboat"},
+	{"id": "hb_console", "n": "Houseboat: game console", "d": "Plug in and play Neon Snake on the big screen.", "c": 700, "v": 0, "need": "hb_tv"},
+	{"id": "hb_synth", "n": "Houseboat: synth", "d": "A keyboard with drum kits. Play your own tunes in the cabin.", "c": 1200, "v": 0, "need": "hboat"},
 ]
 
 const STAFF := [
@@ -537,6 +541,22 @@ func buy_upgrade(id: String) -> void:
 		s.slots.append(null)
 	say(u.n + " installed.")
 	check_goals()
+	changed.emit()
+
+
+## Decor you can take back out of the shop (half the price back).
+const REMOVABLE := ["posters", "stereo", "lava", "fish", "neon", "booth", "decor"]
+
+
+func remove_upgrade(id: String) -> void:
+	if not REMOVABLE.has(id) or up(id) <= 0:
+		return
+	var u = upgrade(id)
+	s.up.erase(id)
+	var back = roundf(u.c * K() * 0.5)
+	s.cash += back
+	Sfx.play("click")
+	say("%s removed. You got %s back." % [u.n, money(back)])
 	changed.emit()
 
 

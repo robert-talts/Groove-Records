@@ -248,10 +248,16 @@ func _draw_track() -> void:
 	Rr(0, 12, VW, 10, Color("#2a1a3a"))
 	var c0 = int(cam / 4.0)
 	for i in range(c0 - 1, c0 + 52):
-		var hop = 1 if running and int(tp * 6 + i * 1.7) % 4 == 0 else 0
-		var cx = i * 4
+		# the crowd is always alive: shuffling and chatting before the start, jumping during the race
+		var hop = 1 if (running and not finished and int(tp * 6 + i * 1.7) % 4 == 0) or (int(tp * 1.3 + i * 2.7) % 9 == 0) else 0
+		var sway = 1 if int(tp * 0.7 + i * 0.37) % 11 == 0 else 0
+		var cx = i * 4 + sway
+		var shirt = Color(["#ff4fd8", "#4ff3ff", "#c6ff4f", "#ffb24f", "#e8e4dc", "#b48cff"][posmod(i * 7, 6)])
 		W(cx, 15 - hop, 2, 2, Color(["#f1c27d", "#c68642", "#8d5524", "#e0ac69", "#a8ff9a"][posmod(i, 5)]))
-		W(cx, 17 - hop, 2, 3, Color(["#ff4fd8", "#4ff3ff", "#c6ff4f", "#ffb24f", "#e8e4dc", "#b48cff"][posmod(i * 7, 6)]))
+		W(cx, 17 - hop, 2, 3, shirt)
+		# now and then someone waves (or throws both arms up when the winner crosses the line)
+		if (finished and posmod(i, 3) == 0) or int(tp * 0.9 + i * 1.9) % 13 == 0:
+			W(cx - 1, 14 - hop, 1, 2, shirt); W(cx + 2, 14 - hop, 1, 2, shirt)
 	Rr(0, 22, VW, 1, Color("#e8e4dc"))
 	for i in 6:
 		var ly = LANE0 + i * LANE_H - 1

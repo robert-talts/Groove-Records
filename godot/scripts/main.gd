@@ -120,9 +120,14 @@ var events := []
 var post_rect: ColorRect
 var water_rect: ColorRect
 var hl: CanvasLayer
+var toys
+const Toys := preload("res://scripts/toys.gd")
 var hud_panel: PanelContainer
 var side: Node2D
 var world_base := Vector2.ZERO
+## Zoom on the world view (1x, 1.5x, 2x), centred on the shopkeeper; the +/- buttons set it.
+var zoom := 1.0
+var zoom_box: HBoxContainer
 var fx_on := true
 var fx_btn: Button
 var theme: Theme
@@ -143,7 +148,7 @@ var tut_box: PanelContainer
 var tut_lbl: Label
 const TUT_STEPS := [
 	["Customers flip through your crates, so keep them full. Open the Stock tab and buy +1 crate.", "crate"],
-	["Press Walk (or W) to take control of your shopkeeper.", "walk"],
+	["Click anywhere on the shop floor to step out from behind the counter and walk around (or press W).", "walk"],
 	["Walk out of the door on the right, onto the canal street.", "out"],
 ]
 var cutscene
@@ -185,6 +190,7 @@ func _ready() -> void:
 	fx_layer.draw.connect(_draw_fx)
 	world.add_child(fx_layer)
 	act = Activities.new(); act.m = self; add_child(act)
+	toys = Toys.new(); toys.m = self; add_child(toys)
 	hl = CanvasLayer.new()
 	hl.layer = 1
 	add_child(hl)
@@ -229,6 +235,8 @@ func _relayout() -> void:
 	world_base = Vector2(0, oy)
 	ui.offset = Vector2(ox, oy)
 	hl.offset = Vector2(0, oy)
+	if zoom_box:
+		zoom_box.position = Vector2(vs.x - ox - 118, 664)
 	if hud_panel:
 		hud_panel.position = Vector2(-ox, 720)
 		hud_panel.size = Vector2(vs.x, 360)
@@ -237,6 +245,31 @@ func _relayout() -> void:
 	if street:
 		street.cam_f = clampf(street.cam_f, street.PX0, street.SW - Pix.VW)
 	side.queue_redraw()
+
+
+## Where the zoomed world sits: the shopkeeper (or the middle of the room) stays in view,
+## and the picture never slides past its own edges.
+func _zoom_offset() -> Vector2:
+	if zoom <= 1.0:
+		return Vector2.ZERO
+	var vw = Pix.VW * SCALE
+	var vh = 144.0 * SCALE
+	var f: Vector2
+	if pl.walk_on and not title_mode:
+		f = Vector2(pl.pos.x - street.cam_x, pl.pos.y - 8) if pl.scene == "out" else Vector2(pl.pos.x + Pix.ROOM_OX, pl.pos.y - 8)
+	elif pl.scene == "in":
+		f = Vector2(Pix.ROOM_OX + 60, 100)
+	else:
+		f = Vector2(Pix.VW / 2.0, 90)
+	var o = Vector2(vw, vh) / 2.0 - f * SCALE * zoom
+	o.x = clampf(o.x, vw - vw * zoom, 0.0)
+	o.y = clampf(o.y, vh - vh * zoom, 0.0)
+	return o.round()
+
+
+func _set_zoom(dz: float) -> void:
+	zoom = clampf(zoom + dz, 1.0, 2.0)
+	Sfx.play("click", -8)
 
 
 ## Dark wall with a neon trim either side of an indoor room on wide screens.
@@ -282,6 +315,10 @@ func _process(dt: float) -> void:
 		Game.tick(d)
 		shop.sim(d)
 		street.sim(d)
+	elif not title_mode and story == null and cine == null and not paused and (overlay != null or convo != null):
+		# the clock stops behind popups and conversations, but the street keeps living:
+		# cyclists, walkers and boats carry on while you bet on the races or chat
+		street.sim(dt)
 	if pl.walk_on and overlay == null:
 		if pl.get("stun", 0.0) > 0:
 			pl.stun -= dt
@@ -302,6 +339,10 @@ func _process(dt: float) -> void:
 			if thump_t <= 0:
 				thump_t = 60.0 / 124.0
 				Sfx.play("thump", -4.0 - dd / 10.0)
+	if dj_t > 0:
+		dj_t -= dt
+		if dj_t <= 0:
+			_radio_ui()
 	if Game.rave > 0:
 		Game.rave -= dt
 		Music.player.pitch_scale = 0.8 if Game.rave > 0 else 1.0
@@ -344,7 +385,12 @@ func _process(dt: float) -> void:
 	if shake > 0:
 		shake -= dt
 		wp = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake * 14
-	world.position = world_base + wp
+	if title_mode or story != null or cine != null:
+		zoom = 1.0
+	if zoom_box:
+		zoom_box.visible = not title_mode and story == null and cine == null
+	world.scale = Vector2.ONE * SCALE * zoom
+	world.position = world_base + wp + _zoom_offset()
 	var party_now = Game.party != null
 	if party_now and not had_party:
 		shake_screen(0.25)
@@ -419,6 +465,20 @@ func _make_theme() -> Theme:
 	return th
 
 
+## A shopper with a gold ? block wants a recommendation.
+func _ask_popup(c: Dictionary) -> void:
+	var who = {"robot": "A robot shopper", "cyborg": "A cyborg shopper", "human": "A shopper", "alien": "An alien shopper"}.get(c.kind, "A shopper")
+	popup(who + " asks", func(v):
+		v.add_child(label(c.q.text, 18))
+		for i in c.q.opts.size():
+			var o = c.q.opts[i]
+			v.add_child(btn(o.l, func():
+				close_popup()
+				var msg = shop.answer(c, i)
+				if msg != "":
+					Game.say(msg, false))))
+
+
 func _toggle_fx() -> void:
 	fx_on = not fx_on
 	fx_btn.text = "FX: on" if fx_on else "FX: off"
@@ -448,7 +508,7 @@ func _update_player(dt: float) -> void:
 	var sp = base * (1.6 if Game.volt > 0 and pl.ride == "" and not pl.drive else 1.0) * dt
 	var k = Vector2(Input.get_axis("ui_left", "ui_right"), Input.get_axis("ui_up", "ui_down"))
 	if k != Vector2.ZERO:
-		pl.path = []; pl.act = {}; pl.seat = -1; street.fishing = null; pl.dance = false
+		pl.path = []; pl.act = {}; pl.seat = -1; street.fishing = null; pl.dance = false; pl.couch = false
 		pl.face = (2 if k.x < 0 else 3) if absf(k.x) > absf(k.y) else (1 if k.y < 0 else 0)
 		var np = pl.pos + k.normalized() * sp
 		if _ok(np):
@@ -511,6 +571,7 @@ func _walk_to(r: Dictionary) -> void:
 		return
 	pl.act = r
 	pl.seat = -1
+	pl.couch = false
 	pl.dance = false
 	var t: Vector2 = r.to
 	if pl.scene == "in":
@@ -535,6 +596,11 @@ func _arrive() -> void:
 func _arrive_with(a: Dictionary) -> void:
 	match a.get("act", ""):
 		"exit": _go_out()
+		"till":
+			# back behind the counter: serve customers again
+			if pl.walk_on and pl.scene == "in":
+				_toggle_walk()
+				Game.say("Back behind the counter.", false)
 		"crate":
 			var id = Game.s.slots[a.i]
 			if id == null:
@@ -590,6 +656,14 @@ func _arrive_with(a: Dictionary) -> void:
 		"kit":
 			Game.say("You make a cup of synth-caf in your tiny galley.", false)
 			give("mug")
+		"tv":
+			hboat.channel = (hboat.channel + 1) % 3
+			Game.say(["Music videos.", "The canal cam: live from outside your window.", "Robo-race replays."][hboat.channel], false)
+		"console": toys.open_snake()
+		"synth": toys.open_synth()
+		"couch":
+			pl.couch = true
+			Game.say("You sink into the couch. Ahh.", false)
 
 
 func _spot(id: String) -> void:
@@ -845,19 +919,27 @@ func _unhandled_input(e: InputEvent) -> void:
 		pl.path = []; pl.act = {}
 		return
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
-		var p: Vector2 = (e.position - world_base) / SCALE
+		if e.position.y > world_base.y + 720:
+			return
+		var p: Vector2 = (e.position - world_base - _zoom_offset()) / (SCALE * zoom)
 		if pl.scene != "out":
 			p.x -= Pix.ROOM_OX
 		if p.y > 144:
 			return
 		if pl.scene == "in":
+			var qa = shop.ask_at(p)
+			if qa != null:
+				_ask_popup(qa)
+				return
 			var pk = shop.pet_at(p)
 			if pk != null:
 				_pet_popup(pk)
 				return
 		if not pl.walk_on:
-			Game.say("Tap Walk to move your shopkeeper around.", false)
-			return
+			# no need to press Walk first: clicking the floor steps out from behind the counter
+			if pl.scene == "in" and shop.click(p).get("act", "") == "till":
+				return
+			_toggle_walk()
 		match pl.scene:
 			"in": _walk_to(shop.click(p))
 			"out": _walk_to(street.click(p))
@@ -878,6 +960,8 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_W: _toggle_walk()
 			KEY_D: _toggle_dance()
 			KEY_F11: Settings.set_v("fullscreen", not bool(Settings.d.fullscreen))
+			KEY_EQUAL, KEY_KP_ADD: _set_zoom(0.5)
+			KEY_MINUS, KEY_KP_SUBTRACT: _set_zoom(-0.5)
 			KEY_E, KEY_ENTER: _interact()
 			KEY_ESCAPE: _settings()
 			KEY_B:
@@ -957,7 +1041,7 @@ func _interact() -> void:
 			return _stop_drive()
 		if pl.ride != "":
 			return _dismount()
-		if street.fishing != null and street.fishing.st == "bite":
+		if street.fishing != null and (street.fishing.st == "bite" or street.fishing.st == "reel"):
 			return street.catch_fish()
 	var view = {"in": shop, "out": street, "casino": casino, "hboat": hboat, "club": club}[pl.scene]
 	var off = Vector2(street.cam_x, 0) if pl.scene == "out" else Vector2.ZERO
@@ -978,9 +1062,9 @@ func _toggle_walk() -> void:
 	pl.walk_on = not pl.walk_on
 	pl.scene = "in"; pl.pos = Vector2(26, 96); pl.path = []; pl.seat = -1; pl.ride = ""; pl.drive = false; pl.dance = false
 	street.fishing = null
-	walk_btn.text = "Stop walking" if pl.walk_on else "Walk"
+	walk_btn.text = "Back to till" if pl.walk_on else "Walk"
 	if pl.walk_on:
-		Game.say("Walk mode: nobody gets served while you're away from the register!" if Game.staff("clerk") == 0 else "Walk mode: your clerk bots cover the register.", false)
+		Game.say("Out from behind the counter: nobody gets served until you click the counter to go back!" if Game.staff("clerk") == 0 else "Out from behind the counter: your clerk bots cover the register.", false)
 
 
 ## Dance on the spot (D key / left shoulder). Works anywhere you can walk.
@@ -1160,6 +1244,16 @@ func _build_ui() -> void:
 	toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	toasts.theme = theme
 	ui.add_child(toasts)
+	zoom_box = HBoxContainer.new()
+	zoom_box.add_theme_constant_override("separation", 6)
+	zoom_box.theme = theme
+	var zm = btn("-", _set_zoom.bind(-0.5))
+	var zp = btn("+", _set_zoom.bind(0.5))
+	for zb in [zm, zp]:
+		zb.custom_minimum_size = Vector2(48, 40)
+		zb.tooltip_text = "Zoom"
+		zoom_box.add_child(zb)
+	ui.add_child(zoom_box)
 	var panel = PanelContainer.new()
 	hud_panel = panel
 	panel.position = Vector2(0, 720)
@@ -1214,6 +1308,7 @@ func _build_ui() -> void:
 	radio_row.add_child(hp_btn)
 	v.add_child(radio_row)
 	Music.track_changed.connect(_radio_ui)
+	Music.track_changed.connect(_dj_chatter)
 	var tabs = HBoxContainer.new()
 	v.add_child(tabs)
 	for t in ["stock", "shop", "staff", "pets", "party", "chain", "goals", "research", "charts", "club"]:
@@ -1280,7 +1375,45 @@ func _tune(d: int) -> void:
 		Music.set_on(true)
 
 
+## Robot DJs: now and then the station's host talks over the change of track.
+const RADIO_DJS := ["DJ Retrograde", "Funkatron 5000", "Selector Moonbeam", "AURA-9", "Static Pete", "MC Uplink", "HAL-Calm"]
+var dj_last := ""
+var dj_line := ""
+var dj_t := 0.0
+
+
+func _dj_chatter() -> void:
+	if not Music.on or Music.trk.is_empty() or title_mode:
+		return
+	var now = String(Music.trk.name)
+	var prev = dj_last
+	dj_last = now
+	if prev == "" or randf() > 0.4:
+		return
+	var S = Music.STATIONS[Music.station]
+	var dj = RADIO_DJS[Music.station % RADIO_DJS.size()]
+	var f = Game.dayf()
+	var tod = "this morning" if f < 0.3 else "this afternoon" if f < 0.6 else "tonight"
+	var lines = [
+		"That was %s. And this next one is %s, only on %s!" % [prev, now, S.n],
+		"Beep boop, Amsterdam. %s here %s. Coming up: %s." % [dj, tod, now],
+		"This next song goes out to everyone down at %s on the canal. Here's %s." % [Game.s.name, now],
+		"%s %s, and it's %s. Here's %s." % [S.n, "keeping you dry" if street.rainy() else "keeping it warm", Game.date_str(Game.s.m), now],
+		"My circuits are tingling. Turn it up for %s!" % now,
+		"Request line is open. A listener with 400 implants asked for %s. Who am I to say no?" % now,
+	]
+	if Game.s.club.owned:
+		lines.append("Big night at %s tonight, they tell me. Warm up with %s." % [Game.s.club.name, now])
+	dj_line = "%s: \"%s\"" % [dj, lines.pick_random()]
+	dj_t = 7.0
+	Game.say("On the radio · " + dj_line, false)
+	_radio_ui()
+
+
 func _radio_ui() -> void:
+	if dj_t > 0 and dj_line != "":
+		radio_lbl.text = "ON AIR  " + dj_line
+		return
 	var S = Music.STATIONS[Music.station]
 	radio_lbl.text = "RADIO  %s  ·  %s" % [S.n, ("Now playing: %s · %s" % [Music.trk.name, S.d]) if Music.on and not Music.trk.is_empty() else "off · " + S.d]
 
@@ -1375,12 +1508,14 @@ func _rebuild() -> void:
 				content.add_child(dr)
 			_note("Vibe %d. More vibe brings more shoppers." % Game.vibe())
 			for u in Game.UPGRADES:
+				if u.has("need") and Game.up(u.need) == 0:
+					continue
 				var n = Game.up(u.id)
 				var mx = int(u.get("max", 1))
 				var c = Game.up_cost(u)
 				var owned = n >= mx
 				_row(Color("#2f8a5a") if owned else Color("#1e2742"), u.n + (" (%d/%d)" % [n, mx] if mx > 1 else ""), u.d + (" +%d vibe." % u.v if u.v > 0 else ""),
-					[label("Owned", 16, Color("#5dff9a"))] if owned else [btn("Buy " + Game.money(c), Game.buy_upgrade.bind(u.id), Game.s.cash < c)])
+					([label("Owned", 16, Color("#5dff9a"))] + ([btn("Remove", Game.remove_upgrade.bind(u.id))] if Game.REMOVABLE.has(u.id) else [])) if owned else [btn("Buy " + Game.money(c), Game.buy_upgrade.bind(u.id), Game.s.cash < c)])
 		"staff":
 			for st in Game.STAFF:
 				var n = Game.staff(st.id)
@@ -1412,7 +1547,7 @@ func _rebuild() -> void:
 			if Game.s.loan > 0:
 				_note("Owed to Don Vinnie: %s · vig %s a month, collected by Sal at month end · %d missed payment(s). Repay him at his booth in the Lucky 7." % [Game.money(Game.s.loan), Game.money(Game.vig_due()), int(Game.s.loan_strikes)], Color("#ff5a6a"))
 			var nv = Game.s.vends.size()
-			_note("Street vending machines: you own %d of 6, earning about %s a month. Buy them on the canal street in Walk mode." % [nv, Game.money(Game.vend_income())])
+			_note("Street vending machines: you own %d of 6, earning about %s a month. Walk up to them on the canal street to buy one." % [nv, Game.money(Game.vend_income())])
 			var need = mini(80, 40 + Game.s.br.size() * 5)
 			_note("Branches send profit every month based on your rep and each city's favourite genres. Managers add 25%%. %s" % ("You need rep %d to open your next branch." % need if Game.s.rep < need else ""))
 			for c in Game.CITIES:
@@ -1753,13 +1888,18 @@ func _settings() -> void:
 		v.add_child(grid)
 		var wrow = HBoxContainer.new()
 		wrow.add_child(label("Window size  ", 16))
+		var scr = DisplayServer.screen_get_usable_rect(DisplayServer.window_get_current_screen()).size
 		for i in Settings.WINDOWS.size():
 			var w = Settings.WINDOWS[i]
 			var b = btn("%dx%d" % [w[0], w[1]], func(): Settings.set_v("window", i); _settings())
 			b.toggle_mode = true
-			b.button_pressed = int(S.window) == i
+			b.button_pressed = int(S.window) == i and not S.fullscreen
+			# sizes bigger than the screen would just be shrunk to the same size, so grey them out
+			b.disabled = scr.x > 0 and i > 0 and (w[0] > scr.x or w[1] > scr.y)
 			wrow.add_child(b)
 		v.add_child(wrow)
+		if S.fullscreen:
+			v.add_child(label("Window sizes apply when fullscreen is off.", 13, Color("#93a8cc")))
 		var mrow = HBoxContainer.new()
 		mrow.add_child(label("Music volume  ", 16))
 		var sl = HSlider.new()

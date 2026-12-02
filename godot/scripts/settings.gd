@@ -3,7 +3,9 @@ extends Node
 
 const PATH := "user://settings.json"
 var d := {"fullscreen": false, "window": 1, "music_vol": 0.8, "sfx_vol": 0.8, "bloom": true, "palette": false, "lights": true, "scanlines": true, "shake": true, "reflections": false, "canal_cine": true}
-const WINDOWS := [[960, 810], [1280, 1080], [1600, 1350]]
+## Window sizes. The game stretches to any shape, so these are plain 16:9 sizes; one that is
+## bigger than the screen is shrunk to fit, which is why only sizes that fit are offered.
+const WINDOWS := [[1280, 720], [1600, 900], [1920, 1080], [2560, 1440]]
 
 
 func _ready() -> void:
@@ -17,6 +19,10 @@ func _ready() -> void:
 		d.palette = false
 		d.reflections = false
 		d.ver = 2
+	# v3: new 16:9 window sizes (the old tall ones all ended up the same size on a 1080p screen)
+	if int(d.get("ver", 1)) < 3:
+		d.window = 1
+		d.ver = 3
 		var f = FileAccess.open(PATH, FileAccess.WRITE)
 		if f:
 			f.store_string(JSON.stringify(d))

@@ -70,6 +70,7 @@ func spawn() -> void:
 		"g": g, "kind": kind, "spr": [1, 3].pick_random(), "pp": randi() % PP_N, "x": DOOR.x, "y": DOOR.y, "st": "in", "t": 0.0,
 		"shell": SHELL.pick_random(), "glow": GLOW.pick_random(), "skin": SKIN.pick_random(), "shirt": SHIRT.pick_random(),
 		"walk": 0.0, "moving": false, "face": 0, "wait": 0.0, "carry": 0, "bub": "", "bt": 0.0, "seat": -1,
+		"ask": randf() < 0.2, "asked": false,
 	}
 	var i: int = Game.s.slots.find(g.id)
 	if i < 0:
@@ -92,6 +93,8 @@ func browse(c: Dictionary) -> String:
 		Game.s.rep -= 0.2 if Game.s.slots.has(g.id) else 0.1
 		return "miss"
 	var chance = 0.6 * Game.buy_mult() * (1.3 if Game.party != null else 1.0)
+	if c.get("helped", false):
+		chance = 0.97
 	if randf() > chance:
 		return "browse"
 	var q = mini(u, randi_range(4, 9))
@@ -101,6 +104,78 @@ func browse(c: Dictionary) -> String:
 	c.qty = q
 	c.amt = q * Game.lp(Game.year()) * Game.PRICES[Game.s.price].mult
 	return "buy"
+
+
+# ---------- shopper questions ----------
+const HINT := {"rock": "neon night drives and retro synths", "soul": "smooth grooves with a ton of bass", "country": "twangy songs about life on Mars",
+	"jazz": "clever, complicated, slightly weird music", "reggae": "slow, floaty low-gravity basslines", "disco": "dance tracks written by AIs",
+	"punk": "loud, angry, anti-corporate noise", "newwave": "catchy, glittery hologram bands", "metal": "heavy, loud and clanky stuff",
+	"synth": "calm, spacey zero-gravity vibes", "hiphop": "beats and rhymes you feel in your implants", "gabber": "insanely fast kicks for dancing till sunrise",
+	"lofi": "rainy-window beats for studying"}
+const ACTS := {"rock": ["Night Runner", "Chrome Sunset"], "soul": ["The Brass Androids", "Velvet Circuit"], "country": ["Dusty Rover", "Olympus Mons Boys"],
+	"jazz": ["Qubit Quartet", "Miles Away"], "reggae": ["Crater Dub", "Selene Sound"], "disco": ["G.L.I.T.C.H.", "Mirrorball 9"],
+	"punk": ["The Firewalls", "Rust Riot"], "newwave": ["Prism Kids", "Holo Hearts"], "metal": ["Gearbox", "Iron Lung 3000"],
+	"synth": ["Lagrange", "Drift"], "hiphop": ["MC Synapse", "Lil Byte"], "gabber": ["Kick Kanaal", "Hardcore Henk"], "lofi": ["Rainy Bot", "Tram Window"]}
+
+
+## Builds a question from a shopper: a favourite act, or a gift for a friend. The right answer is
+## the genre they actually came for.
+func make_q(c: Dictionary) -> Dictionary:
+	var y = Game.year()
+	var g: Dictionary = c.g
+	var others = Game.GENRES.filter(func(x): return x.id != g.id and Game.pop(x, y) > 0)
+	others.shuffle()
+	var opts = [{"l": g.n, "ok": true}]
+	for o in others.slice(0, 2):
+		opts.append({"l": o.n, "ok": false})
+	opts.shuffle()
+	opts.append({"l": "Sorry, I'm not sure", "skip": true})
+	var text: String
+	if randf() < 0.5 and ACTS.has(g.id):
+		text = "\"I loved the new %s album. What should I try next?\"" % ACTS[g.id].pick_random()
+	else:
+		text = "\"I'm looking for a gift. My friend loves %s. What should I get?\"" % HINT.get(g.id, "good music")
+	return {"text": text, "opts": opts}
+
+
+func ask_at(p: Vector2):
+	for c in cust:
+		if c.st == "ask" and absf(c.x - p.x) < 8 and p.y > c.y - 34 and p.y < c.y + 3:
+			return c
+	return null
+
+
+## The player's answer: index into c.q.opts. Returns what the shopper says.
+func answer(c: Dictionary, i: int) -> String:
+	if not cust.has(c) or c.st != "ask":
+		return ""
+	var o: Dictionary = c.q.opts[i]
+	Game.s.flags.ans = 1
+	c.bub = ""; c.bt = 0.0
+	if o.get("skip", false):
+		leave(c)
+		return "They shrug and wander out."
+	if o.ok:
+		c.helped = true
+		c.st = "dig"; c.t = 0.6
+		Game.s.rep = minf(100.0, Game.s.rep + 1.0)
+		c.bub = "h"; c.bt = 1.2
+		Sfx.play("coin", -10)
+		return ["\"Perfect, thank you!\"", "\"Oh, nice pick. I'll take it.\"", "\"You really know your stuff.\""].pick_random()
+	Game.s.rep -= 0.3
+	leave(c, "x")
+	return ["\"Hmm, not really what I meant.\"", "\"That's not it at all.\"", "\"Never mind, thanks.\""].pick_random()
+
+
+func _auto_answer(c: Dictionary) -> void:
+	c.bub = ""; c.bt = 0.0
+	if Game.staff("clerk") > 0 and randf() < 0.4 + 0.15 * Game.staff("clerk"):
+		c.helped = true
+		c.st = "dig"; c.t = 0.6
+		floats.append({"x": c.x, "y": c.y - 22, "t": "+", "life": 1.0})
+	else:
+		Game.s.rep -= 0.2
+		leave(c)
 
 
 func pay(c: Dictionary) -> void:
@@ -176,10 +251,19 @@ func sim(dt: float) -> void:
 			"in":
 				if at:
 					c.st = "dig"; c.t = 3.0 + randf() * 2.0; c.face = dig_face()
+			"ask":
+				# waiting for an answer; after a while they give up (a clerk bot may step in)
+				c.face = 0
+				if c.t <= 0:
+					_auto_answer(c)
 			"dig":
 				c.face = dig_face()
 				c.flip = c.get("flip", 0.0) + dt
-				if c.t <= 0:
+				if c.t <= 0 and c.get("ask", false) and not c.get("asked", false):
+					c.asked = true
+					c.q = make_q(c)
+					c.st = "ask"; c.t = 14.0; c.bub = "ask"; c.bt = 14.0
+				elif c.t <= 0:
 					var o = browse(c)
 					if o == "buy":
 						# pull the records out of the crate, then carry them to the till
@@ -277,7 +361,7 @@ func click(p: Vector2) -> Dictionary:
 	if p.x > 222 and p.y > 26 and p.y < 100:
 		return {"to": Vector2(238, 99), "act": "exit"}
 	if p.x >= 4 and p.x <= 62 and p.y >= 78 and p.y <= 107:
-		return {"to": Vector2(26, 96), "act": ""}
+		return {"to": Vector2(26, 96), "act": "till"}
 	if Game.up("lava") > 0:
 		for i in LOUNGE.size():
 			var b: Vector2 = LOUNGE[i]
@@ -372,9 +456,8 @@ func _draw() -> void:
 	text(130, 14.5, String(Game.s.name).to_upper(), 8, C("#ffd1f4") if Game.up("neon") > 0 else C("#c8f8ff"), true, 118, sc)
 	# posters
 	var pc = ["#ff4fd8", "#4ff3ff", "#c6ff4f", "#ffb24f", "#b48cff"]
-	var np = 5 if Game.up("posters") > 0 else 1
-	for i in np:
-		var x = 74 + i * 23 if Game.up("posters") > 0 else 160
+	for i in 1:
+		var x = 160
 		var yy = 22
 		var c = C(pc[i])
 		R(x, yy, 16, 22, Color(0.04, 0.05, 0.12, 0.85)); R(x, yy, 16, 1, c); R(x, yy + 21, 16, 1, c); R(x, yy, 1, 22, c); R(x + 15, yy, 1, 22, c)
@@ -429,7 +512,9 @@ func _draw() -> void:
 	if robber != null:
 		items.append([robber.y, _draw_robber])
 	for c in cust:
-		items.append([c.y if c.st != "seat" else LOUNGE[c.seat].y + 4, _cust.bind(c)])
+		# a shopper sitting down (or about to) is drawn between the chair back and its front
+		var near_seat = c.st == "seat" or (c.st == "to_seat" and c.seat >= 0 and Vector2(c.x, c.y).distance_to(LOUNGE[c.seat] + Vector2(6, 5)) < 6)
+		items.append([LOUNGE[c.seat].y + 4 if near_seat else c.y, _cust.bind(c)])
 	if pl.walk_on and pl.scene == "in":
 		items.append([pl.pos.y, _player])
 	items.sort_custom(func(a, b): return a[0] < b[0])
@@ -497,6 +582,9 @@ func _record_wall() -> void:
 				Rf(x2 + 4.5, y2 - 1, 1, 1, C("#7a8aa0"))
 				cover(x2, y2, 10, held[(r * 6 + c2 + 3 + o) % held.size()], (r * 6 + c2) * 7 + o + 3, r * 6 + c2 + 2)
 		text(152, 26, "STAFF PICKS", 3, C("#ffd27a"), false)
+	else:
+		for i in 4:
+			_holo_poster(i, 74 + i * 20, 21)
 	R(70, 19, 122, 1, C("#2a2a34"))
 	for k in 5:
 		var lx = 80 + k * 25
@@ -597,7 +685,8 @@ func _cust(c: Dictionary) -> void:
 	if c.st == "seat":
 		var b: Vector2 = LOUNGE[c.seat]
 		var h = roundf(sin(tp * 2.0 + c.seat) * 0.6)
-		_clip_person(c, b.x + 6, b.y + 8 + h, b.y + 2 + h)
+		# feet on the seat line, so the chair's front hides the legs and only the upper body shows
+		_clip_person(c, b.x + 6, b.y + 5 + h, b.y + 2 + h)
 		return
 	if c.st == "dance":
 		var d = dance_pose(tp, c.x * 0.37 + c.y)
@@ -653,6 +742,17 @@ func _bubble(c: Dictionary) -> void:
 		return
 	var x = roundf(c.x) - 4
 	var y = roundf(c.y) - (34 if people_tall() else 28)
+	if c.bub == "ask":
+		# a gold question block, bobbing and blinking: click it to answer
+		var bob = roundf(sin(tp * 4.0) * 0.8)
+		var gold = C("#ffd24f") if int(tp * 3.0) % 2 else C("#ffb024")
+		R(x - 1, y - 1 + bob, 10, 10, C("#5a3410"))
+		R(x, y + bob, 8, 8, gold)
+		R(x, y + bob, 8, 1, C("#fff0a0")); R(x, y + bob, 1, 8, C("#fff0a0"))
+		R(x + 7, y + bob, 1, 8, C("#c87810")); R(x, y + 7 + bob, 8, 1, C("#c87810"))
+		R(x + 1, y + 1 + bob, 1, 1, C("#5a3410")); R(x + 6, y + 1 + bob, 1, 1, C("#5a3410")); R(x + 1, y + 6 + bob, 1, 1, C("#5a3410")); R(x + 6, y + 6 + bob, 1, 1, C("#5a3410"))
+		R(x + 3, y + 2 + bob, 2, 1, C("#5a3410")); R(x + 5, y + 3 + bob, 1, 1, C("#5a3410")); R(x + 4, y + 4 + bob, 1, 1, C("#5a3410")); R(x + 4, y + 6 + bob, 1, 1, C("#5a3410"))
+		return
 	R(x, y, 8, 8, C("#e8f4ff")); R(x + 3, y + 8, 2, 1, C("#e8f4ff"))
 	var col = C("#e0306a") if c.bub == "h" else C("#e0302a") if c.bub == "x" else C("#333")
 	text(x + 4, y + 7, "♥" if c.bub == "h" else c.bub, 7, col)
@@ -681,6 +781,54 @@ func _dance_floor() -> void:
 	Rf(x0 - 1, y0 - 1, FLOOR.size.x + 2, T, C("#4ff3ff")); Rf(x0 - 1, y0 + FLOOR.size.y + 1 - T, FLOOR.size.x + 2, T, C("#ff4fd8"))
 
 
+## Holo posters: four animated gig posters projected on the wall, with a hologram shimmer.
+func _holo_poster(i: int, x: float, y: float) -> void:
+	var cols = [C("#ff4fd8"), C("#4ff3ff"), C("#c6ff4f"), C("#ffb24f")]
+	var c: Color = cols[i]
+	var w = 18.0
+	var h = 25.0
+	var flick = sin(tp * 17.0 + i * 3.1) > 0.985
+	var a = 0.55 if flick else 1.0
+	# projector beam from the ceiling and the glowing panel
+	draw_primitive(PackedVector2Array([Vector2(x + w / 2 - 1, y - 2), Vector2(x + w / 2 + 1, y - 2), Vector2(x + w, y), Vector2(x, y)]),
+		PackedColorArray([Color(c, 0.3), Color(c, 0.3), Color(c, 0.08), Color(c, 0.08)]), PackedVector2Array())
+	Rf(x, y, w, h, Color(c.r * 0.12, c.g * 0.12, c.b * 0.2, 0.88 * a))
+	Rf(x, y, w, T, Color(c, a)); Rf(x, y + h - T, w, T, Color(c, a)); Rf(x, y, T, h, Color(c, a)); Rf(x + w - T, y, T, h, Color(c, a))
+	var cx = x + w / 2.0
+	match i:
+		0:  # a spinning record
+			var r = 5.0
+			draw_circle(Vector2(cx, y + 9), r, Color(0.04, 0.04, 0.06, a))
+			draw_arc(Vector2(cx, y + 9), r - 1.5, 0, TAU, 16, Color(1, 1, 1, 0.2 * a), T)
+			draw_circle(Vector2(cx, y + 9), 1.8, Color(c, a))
+			var ang = tp * 4.0
+			Rf(cx + cos(ang) * 3.2 - T / 2, y + 9 + sin(ang) * 3.2 - T / 2, T * 2, T * 2, Color(1, 1, 1, 0.7 * a))
+		1:  # a bouncing equaliser
+			for k in 5:
+				var hh = 2.0 + absf(sin(tp * (5.0 + k * 0.9) + k * 1.7)) * 9.0
+				Rf(x + 3 + k * 2.6, y + 15 - hh, 1.8, hh, Color.from_hsv(fmod(0.85 + k * 0.05, 1.0), 0.7, 1.0, a))
+		2:  # a singer in a sweeping spotlight
+			var sw = sin(tp * 1.3) * 3.0
+			draw_primitive(PackedVector2Array([Vector2(cx + sw, y + 2), Vector2(cx - 5 + sw, y + 16), Vector2(cx + 5 + sw, y + 16)]),
+				PackedColorArray([Color(c, 0.5 * a), Color(c, 0.05), Color(c, 0.05)]), PackedVector2Array())
+			R(cx - 1, y + 6, 3, 3, Color(0.02, 0.02, 0.05, a)); R(cx - 2, y + 9, 5, 6, Color(0.02, 0.02, 0.05, a))
+			R(cx + 2, y + 7, 1, 3, Color(0.02, 0.02, 0.05, a)); Rf(cx + 2, y + 6, 1, 1, Color(1, 1, 1, 0.6 * a))
+		3:  # a ringed planet with an orbiting moon
+			draw_circle(Vector2(cx, y + 9), 3.6, Color(c, a))
+			draw_circle(Vector2(cx - 1, y + 8), 1.4, Color(1, 1, 1, 0.35 * a))
+			draw_arc(Vector2(cx, y + 9), 6.0, -0.35, PI - 0.35, 14, Color(1, 1, 1, 0.6 * a), T)
+			var mo = tp * 1.5
+			Rf(cx + cos(mo) * 7.0, y + 9 + sin(mo) * 2.5, 1, 1, Color(1, 1, 1, a))
+	# the band's name as a line of glowing text blocks, and a date strip
+	text(cx, y + 20.5, ["NIGHT RUNNER", "VELVET CIRCUIT", "HOLO HEARTS", "LAGRANGE"][i], 2, Color(1, 1, 1, 0.9 * a), true, w - 3)
+	Rf(x + 4, y + 22, w - 8, T, Color(c, 0.7 * a))
+	# hologram scanline sweeping down and faint horizontal lines
+	var sy = fmod(tp * 9.0 + i * 6.0, h)
+	Rf(x + T, y + sy, w - T * 2, T, Color(1, 1, 1, 0.25 * a))
+	for k in range(2, int(h), 3):
+		Rf(x + T, y + k, w - T * 2, T, Color(0, 0, 0, 0.18))
+
+
 func _chair_back(i: int) -> void:
 	var b: Vector2 = LOUNGE[i]
 	var cc: Color = [C("#ff4fd8"), C("#4ff3ff"), C("#c6ff4f"), C("#ffb24f"), C("#b48cff")][i]
@@ -699,7 +847,7 @@ func _chair(i: int) -> void:
 		R(b.x, b.y + 1 + h, 12, 4, C("#3a3458")); R(b.x + 1, b.y + 1 + h, 10, 1, cc)
 		R(b.x - 1, b.y - 1 + h, 2, 5, C("#3a3458")); R(b.x + 11, b.y - 1 + h, 2, 5, C("#3a3458"))
 	if pl.walk_on and pl.scene == "in" and pl.get("seat", -1) == i:
-		shopkeeper(b.x + 6, b.y + 3 + h, 0, false, 0)
+		shopkeeper(b.x + 6, b.y + 5 + h, 0, false, 0)
 		R(b.x, b.y + 1 + h, 12, 4, C("#3a3458")); R(b.x + 1, b.y + 1 + h, 10, 1, cc)
 
 
