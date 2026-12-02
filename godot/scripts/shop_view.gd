@@ -103,7 +103,8 @@ func browse(c: Dictionary) -> String:
 		chance = 0.97
 	if randf() > chance:
 		return "browse"
-	var q = mini(u, randi_range(4, 9))
+	# half as many shoppers as before, so each one who buys takes home about twice as much
+	var q = mini(u, randi_range(9, 17) if Game.party == null else randi_range(4, 9))
 	Game.s.stock[g.id] = u - q
 	if u - q <= 0:
 		Game.say("Your %s crate is sold out! Restock it in the Stock tab." % g.n)
@@ -240,7 +241,9 @@ func step(c: Dictionary, dt: float) -> bool:
 
 func sim(dt: float) -> void:
 	var df = 1.0 - 0.6 * cos(TAU * Game.dayf())
-	if randf() < dt * Game.visits() / Game.PACE * df * (3.2 if Game.party != null else 1.0) and cust.size() < (32 if Game.party != null else 26):
+	# a normal day brings a steady trickle; a party or release night packs the place out
+	var rate = 3.2 if Game.party != null else 0.5
+	if randf() < dt * Game.visits() / Game.PACE * df * rate and cust.size() < (32 if Game.party != null else 14):
 		spawn()
 	for i in queue.size():
 		# the first in line steps right up to the counter; the rest wait behind
