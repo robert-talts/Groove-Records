@@ -194,8 +194,10 @@ func cpi(y: float) -> float:
 	return 1.0 + (y - 2070.0) * 0.11
 
 
+## Shelf price of an LP. It rises with inflation (cpi), so record sales keep pace
+## with rent and wages instead of getting squeezed in the later years.
 func lp(y: float) -> float:
-	return 4.0 + (y - 2070.0) * 0.25
+	return 4.0 * cpi(y)
 
 
 func up(id: String) -> int:

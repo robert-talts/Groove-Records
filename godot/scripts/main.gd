@@ -715,6 +715,27 @@ func _unhandled_input(e: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		return
 	if overlay != null:
+		# Esc, controller B or right-click backs out of any pop-up that has a way out
+		var back = (e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_ESCAPE) or (e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_B) \
+			or (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT)
+		if back:
+			_back_out()
+			get_viewport().set_input_as_handled()
+		return
+	# switch tabs: number keys 1-0, or the controller's right shoulder / triggers
+	if e is InputEventKey and e.pressed and not e.echo and e.keycode >= KEY_0 and e.keycode <= KEY_9:
+		var ti = (int(e.keycode) - int(KEY_1)) if e.keycode != KEY_0 else 9
+		var tabs_now = _tab_names()
+		if ti >= 0 and ti < tabs_now.size():
+			tab = tabs_now[ti]; _rebuild()
+		return
+	if e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_RIGHT_SHOULDER:
+		_cycle_tab(1); return
+	if e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_BACK:
+		_settings(); return
+	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT and pl.walk_on:
+		# right-click stops walking to wherever you were heading
+		pl.path = []; pl.act = {}
 		return
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 		var p: Vector2 = e.position / SCALE
@@ -773,6 +794,32 @@ func _bump() -> void:
 	pl.grace = 3.5
 	shake_screen(0.25)
 	Game.say(["Ouch! You collided with a cyclist.", "WHAM. Watch the bike lane!", "You and a rider go down in a heap. Sorry!", "\"Hey! Bike lane!\" Somebody's having a bad day."].pick_random(), false)
+
+
+const BACK_WORDS := ["Back", "Done", "Leave", "Not now", "Walk away", "Back away", "No thanks", "Close", "Maybe later"]
+
+
+## Press the pop-up's "back"/"leave" style button if it has one (choices in events have none).
+func _back_out() -> void:
+	for b in overlay.find_children("*", "Button", true, false):
+		for w in BACK_WORDS:
+			if b.text.begins_with(w) and not b.disabled:
+				b.pressed.emit()
+				return
+
+
+func _tab_names() -> Array:
+	var a = ["stock", "shop", "staff", "pets", "party", "chain", "goals", "research", "charts"]
+	if Game.s.club.owned:
+		a.append("club")
+	return a
+
+
+func _cycle_tab(d: int) -> void:
+	var a = _tab_names()
+	var i = a.find(tab)
+	tab = a[posmod(i + d, a.size())]
+	_rebuild()
 
 
 func _ride_key() -> void:
@@ -1566,7 +1613,9 @@ func _settings() -> void:
 		sl2.value_changed.connect(func(x): Settings.set_v("sfx_vol", x); Sfx.play("click"))
 		frow.add_child(sl2)
 		v.add_child(frow)
-		v.add_child(label("Controller: left stick or d-pad moves, A uses, Y walk mode, B bike/boat, X smoke, LB dance, Start pauses.", 14, Color("#93a8cc")))
+		v.add_child(label("Keyboard: arrows move · E or Enter uses · W walk mode · B bike/boat · D dance · Space pauses · 1-0 switch tabs · Esc settings or back · F11 fullscreen", 14, Color("#93a8cc")))
+		v.add_child(label("Mouse: click to walk or use things · right-click backs out of a pop-up or stops walking", 14, Color("#93a8cc")))
+		v.add_child(label("Controller: stick or d-pad moves · A uses · B back / bike · Y walk mode · X smoke · LB dance · RB next tab · Start pauses · Select settings", 14, Color("#93a8cc")))
 		v.add_child(btn("Done", func():
 			close_popup()
 			paused = was_paused if not title_mode else true)))

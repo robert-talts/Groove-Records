@@ -59,6 +59,17 @@ The Godot version goes beyond the web version where the engine allows:
 - **Tutorial:** a one-minute guided start (Mom walks you through stocking a crate, walking and stepping outside), skippable any time.
 - **Conversations:** the dialogue box with character portraits plays when you first meet Don Vinnie, Mira, Nova-9 and Zara (placeholder portraits for now).
 - **Fullscreen:** press F11 (or Settings > Fullscreen).
+- **Controls:** keyboard (arrows, E/Enter use, W walk, B ride, D dance, Space pause, 1-0 tabs, Esc settings/back), mouse (right-click backs out or stops walking) and controller (A use, B back/ride, Y walk, X smoke, LB dance, RB next tab, Start pause, Select settings). The full list is in Settings.
+
+## Building for release
+
+`export_presets.cfg` has Windows, Linux and macOS presets. With the Godot 4.7 export templates installed (Editor > Manage Export Templates), build all three with:
+
+```
+GODOT=/path/to/godot ./godot/tools/build_all.sh
+```
+
+Builds land in `godot/export/` (ignored by git). The macOS build is ad-hoc signed; for a notarized Mac release you need an Apple Developer account. Steam does not require notarization, but Mac players get fewer warnings with it.
 - **Walkman headphones:** the Headphones button on the radio bar cycles through 9 colours.
 - Dance mode: while walking, press Dance (D key / LB) to bust a move anywhere. The shop has a light-up dance floor where a couple of customers are always grooving; dance with them for hearts.
 
