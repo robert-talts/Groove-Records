@@ -57,6 +57,7 @@ const UPGRADES := [
 	{"id": "lava", "n": "Gravity lounge", "d": "Five floating chairs and a wall TV. Shoppers sit down, light up and chill.", "c": 600, "v": 6},
 	{"id": "fish", "n": "Neon aquarium", "d": "A wall tank of glowing fish. Very calming.", "c": 800, "v": 4},
 	{"id": "neon", "n": "Holo sign", "d": "A spinning holographic record in the window.", "c": 900, "v": 7},
+	{"id": "cass", "n": "Cassette wall", "d": "A wall of retro cassette tapes behind the crates. Tape fans come in to buy them; keep tapes stocked in the Stock tab. Without one, tape fans leave empty-handed.", "c": 700, "v": 2},
 	{"id": "booth", "n": "Neural listening pod", "d": "Preview albums straight into your brain: +7% buy chance.", "c": 1200, "v": 8},
 	{"id": "walkman", "n": "Radio Walkman", "d": "A pocket radio with 7 AI stations that generate new electronic tracks forever. Change stations anywhere.", "c": 150, "v": 1},
 	{"id": "decor", "n": "Interior designer", "d": "Unlocks the Decor picker at the top of this tab.", "c": 600, "v": 2},
@@ -288,6 +289,44 @@ func visits() -> float:
 	return (24.0 + s.rep * 0.5 + vibe() * 1.2 + branches() * 4) * PRICES[s.price].vis * fx("visits") * (1.15 if perk("fame") else 1.0)
 
 
+## Cassettes: the share of shoppers who come in for tapes (it climbs as the retro tape-deck craze
+## takes off), a box of 40 and what one sells for.
+const TAPE_K := [[2070.0, 0.05], [2075.0, 0.15], [2080.0, 0.3], [2085.0, 0.42], [2089.0, 0.38]]
+const TAPE_BOX := 40
+
+
+func tape_share(y: float) -> float:
+	if y <= TAPE_K[0][0]:
+		return TAPE_K[0][1]
+	for i in TAPE_K.size() - 1:
+		var a = TAPE_K[i]
+		var b = TAPE_K[i + 1]
+		if y <= b[0]:
+			return lerpf(a[1], b[1], (y - a[0]) / (b[0] - a[0]))
+	return TAPE_K[-1][1]
+
+
+func tape_price() -> float:
+	return lp(year()) * 0.55
+
+
+func tape_box_cost() -> float:
+	return TAPE_BOX * lp(year()) * 0.22 * fx("cost") * (0.85 if perk("haggle") else 1.0)
+
+
+func buy_tapes(n: int) -> bool:
+	var c = tape_box_cost() * n
+	if s.cash < c:
+		say("Not enough cash for that.", false)
+		Sfx.play("error", -4)
+		return false
+	s.cash -= c
+	Sfx.play("buy", -4)
+	s.tapes = int(s.get("tapes", 0)) + TAPE_BOX * n
+	changed.emit()
+	return true
+
+
 func crate_cost() -> float:
 	return 50.0 * lp(year()) * 0.4 * fx("cost") * (0.85 if perk("haggle") else 1.0) * (0.9 if rd("inv") else 1.0)
 
@@ -349,7 +388,7 @@ func new_mon() -> Dictionary:
 func fresh(name := "Groove Records") -> Dictionary:
 	return {
 		"v": 2, "name": name, "m": 0, "mt": 0.0, "cash": 2500.0, "rep": 25.0, "price": 1,
-		"slots": ["rock", "soul", null, null], "stock": {"rock": 150, "soul": 150},
+		"slots": ["rock", "soul", null, null], "stock": {"rock": 150, "soul": 150}, "tapes": 0,
 		"up": {}, "staff": {"clerk": 0, "buyer": 0, "guard": 0, "dj": 0}, "mon": new_mon(), "last": {},
 		"log": [], "debt": 0, "total_sold": 0, "goals_done": 0, "over": false,
 		"pets": {"dog": {"h": 80.0, "n": "Biscuit"}, "cat": {"h": 80.0, "n": "Pixel"}},

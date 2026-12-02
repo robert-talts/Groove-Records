@@ -86,12 +86,20 @@ func spawn() -> void:
 	c.flip = randf() * 2.0
 	c.tx = sp.x + randf_range(-3, 3)
 	c.ty = sp.y + randf_range(0, 2)
+	# some shoppers came for cassettes: they head for the tape wall (or look for one)
+	if not force_ask and not c.get("quick", false) and randf() < Game.tape_share(y) * (1.0 if Game.up("cass") > 0 else 0.5):
+		c.tape = true
+		c.ask = false
+		c.tx = 76.0 + randf() * 108.0
+		c.ty = 96.0 + randf() * 2.0
 	if Game.party != null:
 		Game.party.guests += 1
 	cust.append(c)
 
 
 func browse(c: Dictionary) -> String:
+	if c.get("tape", false):
+		return _browse_tapes(c)
 	var g: Dictionary = c.g
 	var u = int(Game.s.stock.get(g.id, 0))
 	if not Game.s.slots.has(g.id) or u <= 0:
@@ -110,6 +118,25 @@ func browse(c: Dictionary) -> String:
 		Game.say("Your %s crate is sold out! Restock it in the Stock tab." % g.n)
 	c.qty = q
 	c.amt = q * Game.lp(Game.year()) * Game.PRICES[Game.s.price].mult
+	return "buy"
+
+
+## A tape fan at the cassette wall: no wall or no tapes means a lost sale.
+func _browse_tapes(c: Dictionary) -> String:
+	var u = int(Game.s.get("tapes", 0))
+	if Game.up("cass") == 0 or u <= 0:
+		Game.s.mon.miss += 1
+		Game.s.rep -= 0.1
+		if Game.up("cass") > 0:
+			Game.say("Out of cassettes! Order a box in the Stock tab.", false)
+		return "miss"
+	var chance = 0.6 * Game.buy_mult() * (1.3 if Game.party != null else 1.0)
+	if randf() > chance:
+		return "browse"
+	var q = mini(u, randi_range(3, 8))
+	Game.s.tapes = u - q
+	c.qty = q
+	c.amt = q * Game.tape_price() * Game.PRICES[Game.s.price].mult
 	return "buy"
 
 
@@ -302,7 +329,7 @@ func sim(dt: float) -> void:
 		match c.st:
 			"in":
 				if at:
-					c.st = "dig"; c.t = (0.8 if c.get("quick", false) else 3.0 + randf() * 2.0); c.face = dig_face()
+					c.st = "dig"; c.t = (0.8 if c.get("quick", false) else 3.0 + randf() * 2.0); c.face = 1 if c.get("tape", false) else dig_face()
 			"vip_in":
 				if at:
 					c.st = "vip_wait"; c.face = 2
@@ -321,7 +348,7 @@ func sim(dt: float) -> void:
 				if c.t <= 0:
 					_auto_answer(c)
 			"dig":
-				c.face = dig_face()
+				c.face = 1 if c.get("tape", false) else dig_face()
 				c.flip = c.get("flip", 0.0) + dt
 				if c.t <= 0 and c.get("ask", false) and not c.get("asked", false):
 					c.asked = true
@@ -345,7 +372,7 @@ func sim(dt: float) -> void:
 						else:
 							leave(c)
 			"pull":
-				c.face = dig_face()
+				c.face = 1 if c.get("tape", false) else dig_face()
 				if c.t <= 0:
 					c.carry = 1; c.st = "q"; queue.append(c)
 			"sad":
@@ -367,7 +394,10 @@ func sim(dt: float) -> void:
 				c.wait += dt
 				if queue[0] != c and c.wait > 30.0 * (1.5 if Game.perk("patient") else 1.0):
 					queue.erase(c)
-					Game.s.stock[c.g.id] = int(Game.s.stock.get(c.g.id, 0)) + c.qty
+					if c.get("tape", false):
+						Game.s.tapes = int(Game.s.get("tapes", 0)) + c.qty
+					else:
+						Game.s.stock[c.g.id] = int(Game.s.stock.get(c.g.id, 0)) + c.qty
 					Game.s.rep -= 0.4; Game.s.mon.angry += 1; c.carry = 0
 					leave(c, "x")
 			"out":
@@ -404,6 +434,8 @@ func sim(dt: float) -> void:
 			for id in Game.s.slots:
 				if id != null and int(Game.s.stock.get(id, 0)) < 20 and Game.s.cash >= Game.crate_cost():
 					Game.buy_crate(id, 1)
+			if Game.up("cass") > 0 and int(Game.s.get("tapes", 0)) < 10 and Game.s.cash >= Game.tape_box_cost():
+				Game.buy_tapes(1)
 
 
 func _process(dt: float) -> void:
@@ -540,6 +572,8 @@ func _draw() -> void:
 	for fl in [[8, "#ff4f6a"], [12, "#ffb24f"], [16, "#ffe24f"], [20, "#ff4f6a"], [44, "#ff8a3d"], [48, "#ff4f6a"], [52, "#ffe24f"]]:
 		R(fl[0], 63, 1, 4, C("#3a8a4a")); R(fl[0] - 1, 61, 3, 2, C(fl[1]))
 	R(6, 66, 18, 1, C("#7a4a3a")); R(42, 66, 13, 1, C("#7a4a3a"))
+	if Game.up("cass") > 0:
+		_tape_wall(neon)
 	if Game.up("lava") > 0:
 		_tv(196, 71)
 	if Game.up("fish") > 0:
@@ -773,6 +807,37 @@ func _cust(c: Dictionary) -> void:
 		_held_bag(c)
 
 
+## One cassette, 6x4, with a coloured label and the two reel holes.
+func tape(x: float, y: float, c) -> void:
+	R(x, y, 6, 4, C("#1c1c24"))
+	Rf(x + T, y + T, 6 - T * 2, 1 + T, c)
+	Rf(x + 1 + T, y + 2, 1, 1, C("#d8d8e0")); Rf(x + 3 + T * 2, y + 2, 1, 1, C("#d8d8e0"))
+	Rf(x + 2 + T, y + 2 + T, 1 + T, T, C("#555"))
+	Rf(x, y, 6, T, Color(1, 1, 1, 0.3))
+
+
+## The cassette wall: two shelves of tapes along the back wall, labels in your crates' colours.
+## The shelves empty out as stock runs down.
+func _tape_wall(neon: Color) -> void:
+	R(68, 71, 124, 16, C("#0c1020")); R(68, 71, 124, T, neon); Rf(68, 87 - T, 124, T, Color(0.31, 0.95, 1, 0.4))
+	var sl = Game.s.slots.filter(func(x): return x != null)
+	var pal = sl.map(func(id): return C(Game.genre(id).c)) if sl.size() > 0 else [C("#ff4fd8"), C("#4ff3ff")]
+	var X = [C("#ff4fd8"), C("#4ff3ff"), C("#c6ff4f"), C("#ffb24f"), C("#e8f4ff"), C("#b48cff")]
+	var shown = mini(38, int(ceil(int(Game.s.get("tapes", 0)) / 2.0)))
+	var n = 0
+	for r in 2:
+		R(69, 77 + r * 8, 122, 1, C("#3a4458"))
+		for i in 19:
+			if n >= shown:
+				break
+			n += 1
+			var x = 71 + i * 6.3
+			var c = pal[(i + r) % pal.size()] if (i + r * 3) % 4 == 0 else X[(i * 5 + r * 2 + int(Game.s.m)) % X.size()]
+			tape(roundf(x * 3.0) / 3.0, 72 + r * 8, c)
+	if shown == 0:
+		text(130, 81, "OUT OF TAPES", 3, C("#ff8a8a"))
+
+
 ## A small stack of records carried at the hip, on the side they're facing.
 func _held_records(c: Dictionary) -> void:
 	var f = int(c.get("face", 0))
@@ -781,8 +846,12 @@ func _held_records(c: Dictionary) -> void:
 	if f == 1:
 		hx = c.x + 2
 		hy -= 1
-	cover(hx, hy, 6, c.g.id, int(c.get("crate", 0)) * 7 + 3, 1)
-	Rf(hx, hy, 6, T, Color(1, 1, 1, 0.35))
+	if c.get("tape", false):
+		for k in mini(3, int(c.get("qty", 3)) / 2 + 1):
+			tape(hx, hy + 1 + k * 2 - 2, GLOW[(int(c.get("crate", 0)) + k) % GLOW.size()])
+	else:
+		cover(hx, hy, 6, c.g.id, int(c.get("crate", 0)) * 7 + 3, 1)
+		Rf(hx, hy, 6, T, Color(1, 1, 1, 0.35))
 	R(hx + (5 if f != 2 else 0), hy + 2, 1, 2, C("#f1c27d"))
 
 

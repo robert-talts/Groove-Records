@@ -1191,7 +1191,9 @@ func _house(h: Dictionary, night: bool, dusk: bool) -> void:
 	elif i % 3 == 2 and w >= 32:
 		spr(AN[i % 6] + str(int(tp * 4 + i) % 3), x + w - 17, 38)
 		signs.append([x + w - 9, 54, C("#78dcff")])
-	if not h.get("cs", false) and not h.get("rld", false) and i % 4 == 1:
+	if not h.get("cs", false) and not h.get("rld", false) and i % 24 == 1:
+		_internet_cafe(x, w, night)
+	elif not h.get("cs", false) and not h.get("rld", false) and i % 4 == 1:
 		var nn = ["sMarket", "sShopping", "sMart"][i % 3]
 		if spr_w(nn) <= w:
 			spr(nn, x + int(w - spr_w(nn)) / 2, 70)
@@ -1589,6 +1591,28 @@ func _lane(b: Dictionary) -> void:
 		var bob = roundf(absf(sin(tp * 9 + b.x * 0.1)) * 0.6)
 		person({"kind": "human", "spr": b.spr, "pp": b.get("pp", 0), "face": 3 if f > 0 else 2}, x - f, 127 - bob)
 		R(x + 3 * f - (1 if f < 0 else 0), 120 - bob, 2, 1, C("#9aa6b8"))
+
+
+## An internet cafe: a glowing sign and rows of old CRT monitors in the window, people hunched
+## over keyboards, screens flickering between green text and game colours.
+func _internet_cafe(x: float, w: float, night: bool) -> void:
+	R(x + 2, 72, w - 4, 9, C("#06101e")); Rf(x + 2, 72, w - 4, T, C("#4ff3ff")); Rf(x + 2, 81 - T, w - 4, T, C("#4ff3ff"))
+	text(x + w / 2, 78.5, "INTERNET CAFE", 3, C("#c8f8ff"), true, w - 6, C("#4ff3ff"))
+	signs.append([x + w / 2, 76, C("#4ff3ff")])
+	R(x + 4, 86, w - 16, 13, C("#0c1424") if night else C("#1a2a3a"))
+	var n = int((w - 18) / 7)
+	for k in n:
+		var mx = x + 5 + k * 7
+		var flick = int(tp * 3.0 + k * 1.7) % 7
+		var sc = [C("#3aff6a"), C("#4f8aff"), C("#ff4fd8"), C("#3aff6a"), C("#ffd27a"), C("#3aff6a"), C("#4ff3ff")][flick]
+		R(mx, 89, 6, 5, C("#c8c4b4")); R(mx + 1, 90, 4, 3, sc.darkened(0.3))
+		R(mx + 1, 90 + (int(tp * 6 + k) % 3), 3, T, sc)
+		R(mx + 2, 94, 2, 1, C("#8a8678"))
+		glow(mx + 3, 91, 6, sc, 0.25)
+		# someone hunched over the keyboard in front of every other screen
+		if k % 2 == 0:
+			R(mx + 1, 95, 4, 4, C("#1a1a24")); R(mx + 2, 93, 2, 2, C("#2a2a34"))
+	R(x + 4, 98, w - 16, 1, C("#3a3a48"))
 
 
 ## A skateboard: coloured deck, grip tape and glowing wheels.

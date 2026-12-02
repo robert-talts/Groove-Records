@@ -1839,6 +1839,14 @@ func _rebuild() -> void:
 					var trend = "rising" if d > 0.03 else "falling" if d < -0.03 else "steady"
 					_row(Color(g.c), g.n, "%d in crate%s · %d%% of demand, %s" % [u, " (low!)" if u < 20 else "", int(Game.pop(g, y) / tot * 100), trend],
 						[btn("+1 crate", func(): Game.buy_crate(id, 1)), btn("+3", func(): Game.buy_crate(id, 3)), btn("Clear", Game.clear_slot.bind(i))])
+			# cassettes, sold from the tape wall
+			var share = int(Game.tape_share(y) * 100)
+			if Game.up("cass") > 0:
+				var tu = int(Game.s.get("tapes", 0))
+				_row(Color("#e8f4ff"), "Cassettes", "%d on the wall%s · %s each · a box of %d costs %s · about %d%% of shoppers want tapes" % [tu, " (low!)" if tu < 10 else "", Game.money(Game.tape_price() * Game.PRICES[Game.s.price].mult), Game.TAPE_BOX, Game.money(Game.tape_box_cost()), share],
+					[btn("+1 box", func(): Game.buy_tapes(1)), btn("+3", func(): Game.buy_tapes(3))])
+			else:
+				_note("About %d%% of shoppers come in looking for cassettes. Build a Cassette wall in the Shop tab to sell them tapes." % share, Color("#93a8cc"))
 		"shop":
 			if Game.up("decor") > 0:
 				var dr = HBoxContainer.new()
