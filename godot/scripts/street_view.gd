@@ -567,13 +567,13 @@ func _house(h: Dictionary, night: bool, dusk: bool) -> void:
 			var lit = float(posmod(hsh * 7919, 100)) / 100.0 < dark * 0.8
 			R(wx - 1, wy - 1, 8, 11, tr); R(wx, wy, 6, 9, (C("#ffd27a") if hsh % 5 else C("#ffe8c0")) if lit else C("#c88aa0") if dusk else C("#7fa8c0"))
 			# only some lit windows at night show someone at home
-			var who = posmod(hsh * 31, 100) if lit else 100
-			if who < 12:
+			var who = posmod(hsh * 31, 1000) if lit else 1000
+			if who < 35:
 				# someone at home: a silhouette that sways slowly behind the glass
 				var sc2 = Color(0.16, 0.09, 0.12)
 				var off = roundf((sin(tp * 0.45 + hsh) + 1.0))
 				R(wx + 1 + off, wy + 1, 2, 3, sc2); R(wx + off, wy + 4, 4, 5, sc2); R(wx + off - (1 if off > 0 else 0), wy + 5, 1, 3, sc2)
-			elif who < 15:
+			elif who < 50:
 				# a cat on the windowsill
 				var cc2 = Color(0.16, 0.09, 0.12)
 				R(wx + 1, wy + 6, 4, 3, cc2); R(wx + 1, wy + 5, 1, 1, cc2); R(wx + 3, wy + 5, 1, 1, cc2)
