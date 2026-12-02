@@ -242,6 +242,10 @@ func _ready() -> void:
 	Game.ask.connect(func(e): events.append(e); _next_event())
 	Game.robbery.connect(_start_robbery)
 	Game.heatwave_hits.connect(_heatwave_card)
+	# tips also open in the dialogue box once, so they aren't lost in the message log
+	Game.hint_shown.connect(func(msg):
+		if convo == null and overlay == null and not title_mode and story == null and cine == null:
+			talk([["Tip", msg]]))
 	_title()
 
 
@@ -2033,7 +2037,7 @@ func _rebuild() -> void:
 			else:
 				var sv: Dictionary = L.get("served", {"beer": L.beers})
 				var drinks = ", ".join(Game.DRINKS.filter(func(d): return sv.has(d.id)).map(func(d): return "%d %s" % [int(sv[d.id]), {"beer": "beers", "wine": "wines", "cock": "cocktails"}[d.id]]))
-				_note("Last night: %d guests, %s · takings %s · wages & rent %s · net %s%s" % [int(L.guests), drinks, Game.money(L.rev), Game.money(L.costs), Game.money(L.net),
+				_note("Last night: %d guests, %s · takings %s · wages & rent %s · net %s%s" % [int(L.guests), drinks, Game.money(L.rev), Game.money(L.costs), ("-" if float(L.net) < 0 else "") + Game.money(L.net),
 					(" · " + ", ".join(L.notes)) if L.notes.size() > 0 else ""], Color("#5dff9a") if L.net >= 0 else Color("#ff8a8a"))
 		"charts":
 			content.add_child(label("What people want, " + Game.date_str(Game.s.m), 16, Color("#c6ff4f")))
@@ -2055,7 +2059,8 @@ func _rebuild() -> void:
 				content.add_child(h)
 			var L: Dictionary = Game.s.last
 			if not L.is_empty():
-				_note("Last month (%s): sold %d records for %s · branches %s · vending %s · rent %s · wages %s · net %s · walked out %d" % [L.label, int(L.sold), Game.money(L.rev), Game.money(L.get("br", 0)), Game.money(L.get("vend", 0)), Game.money(L.rent), Game.money(L.wages), Game.money(L.net), int(L.angry)])
+				_note("Last month (%s): sold %d records for %s · branches %s · vending %s · stock bought %s · rent %s · wages %s · net %s · walked out %d" % [L.label, int(L.sold), Game.money(L.rev), Game.money(L.get("br", 0)), Game.money(L.get("vend", 0)), Game.money(L.get("goods", 0)), Game.money(L.rent), Game.money(L.wages), ("-" if float(L.net) < 0 else "") + Game.money(L.net), int(L.angry)],
+					Color("#5dff9a") if float(L.net) >= 0 else Color("#ff8a8a"))
 			for line in Game.s.log:
 				_note(line)
 

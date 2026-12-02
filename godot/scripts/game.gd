@@ -7,6 +7,7 @@ signal toast(msg: String)
 signal ask(e: Dictionary)  # {t, x, o: [[label, Callable(returns String)]]}
 signal robbery
 signal heatwave_hits
+signal hint_shown(msg: String)
 
 ## Time: a day is 3 minutes at 1x (morning to night), and a month is 3 days.
 const DAY := 180.0
@@ -321,6 +322,7 @@ func buy_tapes(n: int) -> bool:
 		Sfx.play("error", -4)
 		return false
 	s.cash -= c
+	spend_goods(c)
 	Sfx.play("buy", -4)
 	s.tapes = int(s.get("tapes", 0)) + TAPE_BOX * n
 	changed.emit()
@@ -365,11 +367,12 @@ func fit(c: Dictionary, y: float) -> float:
 
 
 func br_est(c: Dictionary, lv: int, y: float) -> float:
-	return (lv * (380 * cpi(y) * (0.5 + s.rep / 100.0) * fit(c, y) * (1.2 if perk("franchise") else 1.0) * (1.25 if s.mgr.has(c.id) else 1.0) * (1.15 if rd("fos") else 1.0)) - lv * 260 * cpi(y)) * BILL
+	# a branch only clears its costs with a good reputation and a city that likes what's hot
+	return (lv * (240 * cpi(y) * (0.4 + s.rep / 125.0) * fit(c, y) * (1.2 if perk("franchise") else 1.0) * (1.25 if s.mgr.has(c.id) else 1.0) * (1.15 if rd("fos") else 1.0)) - lv * (240 + 30 * lv) * cpi(y)) * BILL
 
 
 func vend_price(i: int) -> float:
-	return roundf(VENDS[i][2] * 20 * K() * PRICE / 10.0) * 10.0
+	return roundf(VENDS[i][2] * 40 * K() * PRICE / 10.0) * 10.0
 
 
 func vend_income() -> float:
@@ -411,6 +414,7 @@ func buy_vend_cases(n: int) -> bool:
 		Sfx.play("error", -4)
 		return false
 	s.cash -= c
+	spend_goods(c)
 	s.vsupply = int(s.get("vsupply", 0)) + VEND_CASE * n
 	Sfx.play("buy", -4)
 	changed.emit()
@@ -448,7 +452,67 @@ func vend_day(part: float) -> float:
 
 # ---------- state ----------
 func new_mon() -> Dictionary:
-	return {"rev": 0.0, "sold": 0, "miss": 0, "angry": 0, "snack": 0.0}
+	return {"rev": 0.0, "sold": 0, "miss": 0, "angry": 0, "snack": 0.0, "goods": 0.0}
+
+
+## One-time tips that point at money being left on the table. Each fires once per save.
+func hint(id: String, msg: String) -> void:
+	if not s.has("hints"):
+		s.hints = {}
+	if s.hints.has(id) or _hinted:
+		return
+	_hinted = true  # one new tip a month, so they don't pile up
+	s.hints[id] = s.m
+	say("TIP: " + msg)
+	hint_shown.emit(msg)
+
+
+## Look at the month that just ended and suggest the most useful next step.
+var _hinted := false
+
+
+func month_hints() -> void:
+	_hinted = false
+	var L: Dictionary = s.last
+	var M: Dictionary = s.mon
+	var y = year()
+	if up("cass") == 0 and int(M.get("tape_miss", 0)) >= 8:
+		hint("cass", "%d shoppers came in for cassettes this month and left with nothing. Build a Cassette wall (Shop tab) to serve them, then stock tapes in the Stock tab." % int(M.tape_miss))
+	if int(M.get("miss_empty", 0)) >= 25:
+		hint("empty", "%d shoppers found an empty crate this month. Restock earlier in the Stock tab, or hire the Buyer AI to reorder for you." % int(M.miss_empty))
+	if int(M.get("miss_genre", 0)) >= 40:
+		hint("genres", "%d shoppers wanted a genre you don't carry. Check the Charts tab, swap a slow genre out, or buy Extra crates for more slots." % int(M.miss_genre))
+	if int(L.get("angry", 0)) >= 8:
+		hint("queue", "%d customers gave up waiting in line. Hire a clerk (Staff tab) so the till moves faster." % int(L.angry))
+	if float(L.get("net", 0)) < 0:
+		s.loss_streak = int(s.get("loss_streak", 0)) + 1
+	else:
+		s.loss_streak = 0
+	if int(s.get("loss_streak", 0)) >= 2:
+		hint("loss", "Two losing months in a row. The Goals tab shows where the money goes: stock bought, rent and wages against what you sold. Cut staff you can't afford, or stock what's hot.")
+	if float(s.rep) < 15 and s.m >= 2:
+		hint("rep", "Your rep is low, so fewer people come in. Answer shoppers' questions (the gold ? blocks), keep crates full, and add upgrades that lift the vibe.")
+	if s.vends.is_empty() and s.cash > vend_price(0) * 2:
+		hint("vend", "Vending machines on the canal earn money while you work. Walk up to one and click it to buy it. Restock it at the avondwinkel.")
+	if not s.club.owned and s.cash > club_price():
+		hint("club", "You can afford the old printing house now. It's a club for sale past the Huis van Geluk: door money and drinks every night.")
+	var cheapest = 1e18
+	for c in CITIES:
+		if int(s.br.get(c.id, 0)) == 0:
+			cheapest = minf(cheapest, branch_cost(c, 0))
+	if s.br.is_empty() and s.cash > cheapest * 1.2:
+		hint("branch", "You could open your first branch. The Chain tab has the world map: Groove Records on another continent.")
+	if float(s.loan) > 0:
+		s.loan_months = int(s.get("loan_months", 0)) + 1
+	else:
+		s.loan_months = 0
+	if int(s.get("loan_months", 0)) >= 3:
+		hint("loan", "You've owed Don Vinnie for three months. The vig comes out every month; repay him at his booth in the Huis van Geluk when you can.")
+
+
+## Money spent on stock (crates, tapes, vending cases, club drinks) counts against the month.
+func spend_goods(c: float) -> void:
+	s.mon.goods = float(s.mon.get("goods", 0.0)) + c
 
 
 func fresh(name := "Groove Records") -> Dictionary:
@@ -508,7 +572,8 @@ func balcony_cost() -> float:
 
 
 func branch_cost(c: Dictionary, lv: int) -> float:
-	return c.c * K() * PRICE * (0.8 * lv if lv > 0 else 1.0)
+	# each step up (shop, megastore, flagship) costs a lot more than the last
+	return c.c * K() * PRICE * 1.5 * pow(1.0 + lv, 1.6)
 
 
 func buy_balcony() -> bool:
@@ -584,6 +649,7 @@ func club_order(id: String, n: int, quiet := false) -> bool:
 	if s.cash < c or n <= 0:
 		return false
 	s.cash -= c
+	spend_goods(c)
 	if not quiet:
 		Sfx.play("clink")
 	s.club[id] = int(s.club.get(id, 0)) + d.size * n
@@ -717,6 +783,7 @@ func buy_crate(id: String, n: int) -> bool:
 		Sfx.play("error", -4)
 		return false
 	s.cash -= c
+	spend_goods(c)
 	s.flags.bought_crate = 1
 	Sfx.play("buy", -4)
 	s.stock[id] = int(s.stock.get(id, 0)) + 50 * n
@@ -970,13 +1037,15 @@ func month_end() -> void:
 	var br_net = float(M.get("br", 0.0))
 	var club_net = float(M.get("club", 0.0))
 	loan_collect()
-	var net = M.rev + M.snack + vinc + br_net - rent - wages + club_net
+	var goods = float(M.get("goods", 0.0))
+	var net = M.rev + M.snack + vinc + br_net - rent - wages + club_net - goods
 	s.yr.streak = s.yr.streak + 1 if net > 0 else 0
 	s.yr.best = maxi(s.yr.best, s.yr.streak)
-	s.last = {"label": date_str(s.m), "rev": M.rev, "sold": M.sold, "rent": rent, "wages": wages, "net": net, "miss": M.miss, "angry": M.angry, "vend": vinc, "br": br_net, "club": club_net}
-	say("%s: records %s, branches %s, vending %s, rent & wages %s" % [date_str(s.m), money(M.rev), money(br_net), money(vinc), money(rent + wages)]
+	s.last = {"label": date_str(s.m), "rev": M.rev, "sold": M.sold, "rent": rent, "wages": wages, "net": net, "miss": M.miss, "angry": M.angry, "vend": vinc, "br": br_net, "club": club_net, "goods": goods}
+	say("%s: records %s, branches %s, vending %s, stock bought %s, rent & wages %s · net %s" % [date_str(s.m), money(M.rev), money(br_net), money(vinc), money(goods), money(rent + wages), ("-" if net < 0 else "") + money(net)]
 		+ (", %s %s" % [s.club.name, money(club_net)] if s.club.owned else ""))
 	check_goals()
+	month_hints()
 	if s.cash < 0:
 		s.debt += 1
 		if s.debt >= 3:

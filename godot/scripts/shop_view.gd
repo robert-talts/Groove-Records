@@ -112,6 +112,8 @@ func browse(c: Dictionary) -> String:
 	var u = int(Game.s.stock.get(g.id, 0))
 	if not Game.s.slots.has(g.id) or u <= 0:
 		Game.s.mon.miss += 1
+		var mk = "miss_empty" if Game.s.slots.has(g.id) else "miss_genre"
+		Game.s.mon[mk] = int(Game.s.mon.get(mk, 0)) + 1
 		Game.s.rep -= 0.2 if Game.s.slots.has(g.id) else 0.1
 		return "miss"
 	var chance = 0.6 * Game.buy_mult() * (1.3 if Game.party != null else 1.0)
@@ -134,6 +136,8 @@ func _browse_tapes(c: Dictionary) -> String:
 	var u = int(Game.s.get("tapes", 0))
 	if Game.up("cass") == 0 or u <= 0:
 		Game.s.mon.miss += 1
+		if Game.up("cass") == 0:
+			Game.s.mon.tape_miss = int(Game.s.mon.get("tape_miss", 0)) + 1
 		Game.s.rep -= 0.1
 		if Game.up("cass") > 0:
 			Game.say("Out of cassettes! Order a box in the Stock tab.", false)
@@ -200,11 +204,11 @@ func answer(c: Dictionary, i: int) -> String:
 	if o.ok:
 		c.helped = true
 		c.st = "dig"; c.t = 0.6
-		Game.s.rep = minf(100.0, Game.s.rep + 1.0)
+		Game.s.rep = minf(100.0, Game.s.rep + 0.6)
 		c.bub = "h"; c.bt = 1.2
 		Sfx.play("coin", -10)
 		return ["\"Perfect, thank you!\"", "\"Oh, nice pick. I'll take it.\"", "\"You really know your stuff.\""].pick_random()
-	Game.s.rep -= 0.3
+	Game.s.rep -= 0.5
 	leave(c, "x")
 	return ["\"Hmm, not really what I meant.\"", "\"That's not it at all.\"", "\"Never mind, thanks.\""].pick_random()
 
