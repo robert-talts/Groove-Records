@@ -54,6 +54,7 @@ The Godot version goes beyond the web version where the engine allows:
 - **Don Vinnie's loans:** 1% vig a month on the balance (12% a year, half a credit card), collected by Sal at the end of each month. Miss a payment and it's added to the debt; miss more and the Don's guys wreck a crate, then the Don empties your till.
 - **Achievements:** 18 achievements, shown in the Goals tab, saved per player, and sent to Steam when the GodotSteam extension is installed (set `STEAM_APP_ID` in `scripts/achievements.gd`).
 - **Autosave:** the game saves at the end of every month and when you close the window, keeps the previous save as a backup, and loads the backup if a save is ever damaged.
+- **Club balcony:** an upgrade in the Club tab (+150 capacity, a bigger crowd, a little rep). Smokers and drinkers lean on the rail, and you can climb the stairs to look out over the floor.
 - **Club theme nights:** book a Guest DJ night, Canal Hardstyle rave, Bot-Pop disco or Sunday day party from the Club tab.
 - **Free play:** after January 2090 you can keep playing with no end date.
 - **Tutorial:** a one-minute guided start (Mom walks you through stocking a crate, walking and stepping outside), skippable any time.

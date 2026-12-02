@@ -358,7 +358,22 @@ const CLUB_EVENTS := [
 
 
 func new_club() -> Dictionary:
-	return {"seen": 0, "owned": false, "name": "Trouw", "entry": 1, "beer": 0, "staff": {"bar": 0, "bouncer": 0, "dj": 0}, "rep": 50.0, "last": {}}
+	return {"seen": 0, "owned": false, "name": "Trouw", "entry": 1, "beer": 0, "staff": {"bar": 0, "bouncer": 0, "dj": 0}, "rep": 50.0, "last": {}, "balcony": false}
+
+
+const BALCONY_COST := 15000.0
+
+
+func buy_balcony() -> bool:
+	var c = BALCONY_COST * K()
+	if not s.club.owned or s.club.balcony or s.cash < c:
+		return false
+	s.cash -= c
+	s.club.balcony = true
+	Sfx.play("buy")
+	say("The balcony is built at %s: room for 150 more, and the smokers have somewhere to go." % s.club.name)
+	changed.emit()
+	return true
 
 
 func club_price() -> float:
@@ -425,7 +440,10 @@ func club_night() -> float:
 	s.club_event = ""
 	var demand = (80.0 + float(C.rep) * 4.0 + int(st.dj) * 120.0) * e[2] * randf_range(0.85, 1.15) * (ev[3] if ev else 1.0)
 	var door_cap = 60 + int(st.bouncer) * 150
-	var guests = int(minf(demand, minf(CLUB_CAP, door_cap)))
+	var cap = CLUB_CAP + (150 if C.balcony else 0)
+	if C.balcony:
+		demand *= 1.1
+	var guests = int(minf(demand, minf(cap, door_cap)))
 	var want = int(guests * (ev[4] if ev else 2.0))
 	var beers = mini(want, mini(int(st.bar) * 150, int(C.beer)))
 	C.beer = int(C.beer) - beers
@@ -436,7 +454,7 @@ func club_night() -> float:
 	var costs = (wages + CLUB_RENT) * k
 	var net = rev - costs
 	s.cash += net
-	var target = 40.0 + int(st.dj) * 12.0 + (5.0 if int(C.entry) == 0 else -5.0 if int(C.entry) == 2 else 0.0) + (ev[5] * 3.0 if ev else 0.0)
+	var target = 40.0 + (4.0 if C.balcony else 0.0) + int(st.dj) * 12.0 + (5.0 if int(C.entry) == 0 else -5.0 if int(C.entry) == 2 else 0.0) + (ev[5] * 3.0 if ev else 0.0)
 	var notes = []
 	if want > 0 and beers < want * 0.7:
 		target -= 15.0

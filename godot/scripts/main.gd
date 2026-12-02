@@ -439,6 +439,8 @@ func _ok(p: Vector2) -> bool:
 		"casino":
 			return p.x >= 8 and p.x <= 248 and p.y >= 104 and p.y <= 142
 		"club":
+			if pl.get("balcony", false):
+				return p.x >= 28 and p.x <= 70 and p.y >= 56 and p.y <= 58
 			return p.x >= 8 and p.x <= 192 and p.y >= 96 and p.y <= 142
 		"hboat":
 			return p.x >= 10 and p.x <= 246 and p.y >= 104 and p.y <= 140
@@ -505,6 +507,12 @@ func _arrive_with(a: Dictionary) -> void:
 		"spot": _spot(a.spot)
 		"cexit": _leave_casino()
 		"clexit": _leave_club()
+		"stairs":
+			pl.balcony = not pl.get("balcony", false)
+			pl.pos = Vector2(34, 57) if pl.balcony else Vector2(34, 100)
+			pl.path = []
+			if pl.balcony:
+				Game.say("You climb up to the balcony. The whole floor is moving below you.", false)
 		"bar": _club_bar()
 		"dj": Game.say("The DJ doesn't even look up. The kick drum rattles your ribs." if not Game.s.club.owned else "Your DJ throws you a nod. The floor is going off.", false)
 		"forsale": _club_offer()
@@ -605,6 +613,7 @@ func _go_club() -> void:
 
 
 func _leave_club() -> void:
+	pl.balcony = false
 	pl.scene = "out"; pl.pos = Vector2(street.CLUBDOOR, 104); pl.path = []
 	if club_prev_station >= 0 and Music.on:
 		Music.tune(club_prev_station - Music.station, Music.STATIONS.size())
@@ -1376,6 +1385,10 @@ func _rebuild() -> void:
 				er.add_child(eb)
 			er.add_child(label("   cheaper doors pull a bigger crowd", 14, Color("#93a8cc")))
 			content.add_child(er)
+			if not C.get("balcony", false):
+				var bc = Game.BALCONY_COST * Game.K()
+				_row(Color("#ff4fd8"), "Balcony", "A mezzanine above the floor: +150 capacity, a bigger crowd, a little rep, and somewhere for the smokers. %s" % Game.money(bc),
+					[btn("Build it", func(): Game.buy_balcony(), Game.s.cash < bc)])
 			var cc = Game.BEER_CRATE_COST * Game.K()
 			_row(Color("#c8a040"), "Beer", "%d in stock · a crate of %d costs %s · each guest drinks about 2, at %s a beer" % [int(C.beer), Game.BEER_CRATE, Game.money(cc), Game.money(Game.BEER_PRICE * Game.K())],
 				[btn("+2 crates", func(): Game.club_restock(2), Game.s.cash < cc * 2), btn("+5 crates", func(): Game.club_restock(5), Game.s.cash < cc * 5)])

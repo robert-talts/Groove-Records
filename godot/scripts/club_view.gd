@@ -29,6 +29,14 @@ func crowd_size() -> int:
 
 
 func click(p: Vector2) -> Dictionary:
+	var bal = bool(Game.s.club.get("balcony", false))
+	if bal and pl.get("balcony", false):
+		# up on the balcony: the stairs take you back down, anything else walks along the rail
+		if p.x >= 24 and p.x <= 76 and p.y >= 60 and p.y <= 100:
+			return {"to": Vector2(66, 57), "act": "stairs"}
+		return {"to": Vector2(clampf(p.x, 28, 70), 57), "act": ""}
+	if bal and p.x >= 24 and p.x <= 76 and p.y >= 40 and p.y <= 100:
+		return {"to": Vector2(34, 100), "act": "stairs"}
 	if p.x < 22 and p.y > 48 and p.y < 104:
 		return {"to": Vector2(10, 112), "act": "clexit"}
 	if p.x >= 196 and p.y >= 66 and p.y <= 108:
@@ -117,12 +125,14 @@ func _draw() -> void:
 		draw_set_transform(Vector2(lx, ly), 0, Vector2(18, 6))
 		draw_circle(Vector2.ZERO, 1, lc)
 		draw_set_transform(Vector2.ZERO)
+	if bool(club.get("balcony", false)):
+		_balcony()
 	# crowd dancing (and the player, sorted by depth)
 	var n = crowd_size()
 	var items = []
 	for i in n:
 		items.append([crowd[i].y, _dancer.bind(crowd[i])])
-	if pl.walk_on:
+	if pl.walk_on and not pl.get("balcony", false):
 		items.append([pl.pos.y, func(): hero(pl, pl.pos.x, pl.pos.y, pl.face if pl.moving else 0)])
 	# two regulars leaning on the bar with a beer
 	for rg in [[186.0, 110.0, 1, "#b48cff", 1.3], [178.0, 116.0, 3, "#c6ff4f", 2.9]]:
@@ -140,6 +150,38 @@ func _draw() -> void:
 		lcol.a = 0.55
 		draw_line(Vector2(128, 62), end, lcol, 0.5)
 	screen_fx(0.45)
+
+
+## The balcony upgrade: a mezzanine on the left with a rail, stairs and smokers watching the floor.
+func _balcony() -> void:
+	var steel = C("#3a3644")
+	var rail = C("#c8a040")
+	# stairs climbing from the dance floor up to the balcony
+	for k in 8:
+		var sx = 30 + k * 5
+		var sy = 96 - k * 5
+		R(sx, sy, 8, 2, steel); R(sx, sy, 8, 1, C("#5a5466"))
+	R(29, 62, 1, 36, steel); R(74, 62, 1, 6, steel)
+	# the deck, its underside and a little light strip
+	R(22, 58, 54, 3, C("#26222e")); R(22, 61, 54, 2, C("#141218")); R(22, 61, 54, 1, C("#ff4fd8"))
+	R(24, 63, 2, 33, steel); R(70, 63, 2, 6, steel)
+	# people up there, leaning on the rail; some smoke, some drink
+	var folks = [[32.0, 1, "#ff8a3d", "smoke"], [42.0, 3, "#4ff3ff", "beer"], [53.0, 1, "#b48cff", "smoke"], [63.0, 3, "#e8e4dc", ""]]
+	for f in folks:
+		person({"kind": "human", "spr": f[1], "face": 0, "shirt": f[2]}, f[0], 57)
+		if f[3] == "beer":
+			held("beer", f[0], 57, 0, f[0])
+		elif f[3] == "smoke":
+			R(f[0] + 3, 49, 3, 1, C("#f4f1e8")); R(f[0] + 5, 49, 1, 1, C("#ff8a3d") if int(tp * 3 + f[0]) % 2 else C("#ffd27a"))
+			for k in 3:
+				var q = fmod(tp * 0.35 + k * 0.33 + f[0] * 0.01, 1.0)
+				draw_circle(Vector2(f[0] + 6 + q * 4 + sin(tp + k) * 1.5, 47 - q * 16), 0.8 + q * 2.0, Color(0.85, 0.85, 0.9, 0.35 * (1.0 - q)))
+	if pl.walk_on and pl.get("balcony", false):
+		hero(pl, pl.pos.x, pl.pos.y, pl.face if pl.moving else 0)
+	# railing in front of everyone up there
+	R(22, 50, 54, 1, rail)
+	for x in range(22, 77, 4):
+		R(x, 50, 1, 8, rail)
 
 
 ## The resident robot DJ: chrome head, shades, gold chain, headphones, nodding on the beat.

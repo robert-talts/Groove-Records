@@ -49,12 +49,17 @@ func apply() -> void:
 		if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN:
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 		var w = WINDOWS[clampi(int(d.window), 0, WINDOWS.size() - 1)]
-		var scr = DisplayServer.screen_get_usable_rect()
-		var size = Vector2i(w[0], w[1])
-		if scr.size.y > 0 and size.y > scr.size.y - 40:
-			var k = float(scr.size.y - 40) / size.y
-			size = Vector2i(int(size.x * k), int(size.y * k))
-		DisplayServer.window_set_size(size)
+		# fit the window inside the usable screen area (both width and height), then centre it,
+		# so no part of the game ends up off the edge of the screen
+		var screen = DisplayServer.window_get_current_screen()
+		var scr = DisplayServer.screen_get_usable_rect(screen)
+		var size = Vector2(w[0], w[1])
+		if scr.size.x > 0 and scr.size.y > 0:
+			var k = minf(1.0, minf((scr.size.x - 40) / size.x, (scr.size.y - 60) / size.y))
+			size = (size * k).floor()
+		DisplayServer.window_set_size(Vector2i(size))
+		if scr.size.x > 0:
+			DisplayServer.window_set_position(scr.position + (scr.size - Vector2i(size)) / 2)
 	_apply_volume()
 
 
