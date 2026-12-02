@@ -7,6 +7,7 @@ const FLOOR := Rect2(72, 133, 60, 10)  # the light-up dance floor
 const LOUNGE := [Vector2(140, 124), Vector2(156, 127), Vector2(172, 124), Vector2(188, 127), Vector2(204, 124)]
 
 var pl: Dictionary  # shared player state (set by Main)
+var force_ask := false
 var cust: Array = []
 var queue: Array = []
 var floats: Array = []
@@ -75,6 +76,11 @@ func spawn() -> void:
 	var i: int = Game.s.slots.find(g.id)
 	if i < 0:
 		i = randi() % Game.s.slots.size()
+	if force_ask:
+		# the tutorial wants a shopper with a question, and soon
+		c.ask = true
+		c.quick = true
+		force_ask = false
 	var sp = crate_spot(i)
 	c.crate = i
 	c.flip = randf() * 2.0
@@ -250,7 +256,7 @@ func sim(dt: float) -> void:
 		match c.st:
 			"in":
 				if at:
-					c.st = "dig"; c.t = 3.0 + randf() * 2.0; c.face = dig_face()
+					c.st = "dig"; c.t = (0.8 if c.get("quick", false) else 3.0 + randf() * 2.0); c.face = dig_face()
 			"ask":
 				# waiting for an answer; after a while they give up (a clerk bot may step in)
 				c.face = 0

@@ -149,8 +149,10 @@ var tut_box: PanelContainer
 var tut_lbl: Label
 const TUT_STEPS := [
 	["Customers flip through your crates, so keep them full. Open the Stock tab and buy +1 crate.", "crate"],
-	["Click anywhere on the shop floor to step out from behind the counter and walk around (or press W).", "walk"],
+	["A shopper with a gold ? block wants a recommendation. Click the block and pick the genre that fits. Get it right and they buy.", "ans"],
+	["Click anywhere on the shop floor to step out from behind the counter and walk around. Click the counter to go back to serving.", "walk"],
 	["Walk out of the door on the right, onto the canal street.", "out"],
+	["Canal regulars with a gold ! over their heads have favours to ask. Walk up to one and click them.", "quest"],
 ]
 var cutscene
 var story = null  # intro story state {i, l, ch}
@@ -2126,7 +2128,7 @@ func _convo_end() -> void:
 # ---------- the one-minute tutorial ----------
 func _tut_start() -> void:
 	Game.s.flags.tut = 1
-	talk([["Mom", "Kiddo! A quick tour before it gets busy. Three things, I promise."]], func():
+	talk([["Mom", "Kiddo! A quick tour before it gets busy. Five little things, I promise."]], func():
 		tut = {"step": 0}
 		_tut_show())
 
@@ -2149,12 +2151,17 @@ func _tut_show() -> void:
 		h.add_child(tut_lbl)
 		h.add_child(btn("Skip tutorial", _tut_finish.bind(true)))
 	tut_lbl.text = "TUTORIAL %d/%d   %s" % [tut.step + 1, TUT_STEPS.size(), TUT_STEPS[tut.step][0]]
+	if TUT_STEPS[tut.step][1] == "ans":
+		_tut_force_question()
 	tut_box.visible = true
 
 
 func _tut_check() -> void:
 	var goal = TUT_STEPS[tut.step][1]
-	var ok = (goal == "crate" and Game.s.flags.has("bought_crate")) or (goal == "walk" and pl.walk_on) or (goal == "out" and pl.scene == "out")
+	if goal == "ans" and not shop.force_ask and not shop.cust.any(func(c): return c.st == "ask" or c.get("ask", false) and not c.get("asked", false)):
+		_tut_force_question()  # the last one gave up waiting: send another
+	var ok = (goal == "crate" and Game.s.flags.has("bought_crate")) or (goal == "walk" and pl.walk_on) or (goal == "out" and pl.scene == "out") \
+		or (goal == "ans" and Game.s.flags.has("ans")) or (goal == "quest" and not Game.s.get("quests", {}).is_empty())
 	if not ok:
 		return
 	Sfx.play("coin", -4)
@@ -2165,6 +2172,13 @@ func _tut_check() -> void:
 		_tut_show()
 
 
+## Makes sure a shopper with a question walks in for the tutorial step.
+func _tut_force_question() -> void:
+	shop.force_ask = true
+	if shop.cust.size() < 2:
+		shop.spawn()
+
+
 func _tut_finish(skipped: bool) -> void:
 	tut = null
 	Game.s.flags.tut_done = 1
@@ -2173,6 +2187,8 @@ func _tut_finish(skipped: bool) -> void:
 	if skipped:
 		return
 	talk([["Mom", "That's the canal. The Lucky 7, the old printing house and the racetrack are down the street. Your goals for the year are in the Goals tab."],
+		["Mom", "Biscuit loves a walk: click him in the shop and take him out. And if you buy a rod, the canal's full of fish. Click fast to reel, but mind the line."],
+		["Mom", "One day, when you're ready, the Chain tab has a world map. Groove Records on every continent... and the Moon. Dream big, kiddo."],
 		["You", "Got it, Mom. Let's do this."]])
 
 
