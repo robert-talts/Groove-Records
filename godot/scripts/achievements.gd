@@ -99,5 +99,5 @@ func unlock(id: String) -> void:
 	for a in LIST:
 		if a.id == id:
 			Game.say("Achievement unlocked: %s. %s" % [a.n, a.d], false)
-			Sfx.play("coin")
+			Sfx.play("achievement")
 	unlocked.emit(id)

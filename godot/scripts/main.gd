@@ -131,6 +131,7 @@ var shown_cash := 0.0
 var title_mode := false
 var title_t := 0.0
 var title_box: Control
+var title_bg: Control
 var had_party := false
 var convo = null  # a conversation in the dialogue box: {lines, i, ch, done}
 var tut = null    # the short tutorial: {step}
@@ -939,6 +940,7 @@ func popup(title: String, build: Callable) -> void:
 	var v = VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
 	overlay.add_child(v)
+	Sfx.play("open", -12, 1.0, 0.25)
 	var tl = label(title, 13, Color("#4ff3ff"))
 	tl.add_theme_font_override("font", PIX_FONT)
 	v.add_child(tl)
@@ -1446,6 +1448,7 @@ func _title() -> void:
 	pl.walk_on = false; pl.ride = ""; pl.drive = false; pl.scene = "out"
 	if not Music.on:
 		Music.set_on(true)
+	_title_backdrop()
 	title_box = VBoxContainer.new()
 	title_box.theme = theme
 	title_box.add_theme_constant_override("separation", 12)
@@ -1509,6 +1512,47 @@ func _close_title() -> void:
 	if title_box:
 		title_box.queue_free()
 		title_box = null
+	if title_bg:
+		title_bg.queue_free()
+		title_bg = null
+
+
+## Artist backdrop for the title screen: a looping video at res://art/title/title_loop.ogv
+## (Ogg Theora) or a still image at res://art/title/title_bg.png. Without either, the
+## title shows the live canal street at night.
+func _title_backdrop() -> void:
+	if title_bg:
+		title_bg.queue_free()
+		title_bg = null
+	var vid = "res://art/title/title_loop.ogv"
+	var img = "res://art/title/title_bg.png"
+	if ResourceLoader.exists(vid):
+		var vp = VideoStreamPlayer.new()
+		vp.stream = load(vid)
+		vp.expand = true
+		vp.loop = true
+		vp.volume_db = -80.0
+		vp.size = Vector2(1280, 720)
+		vp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		title_bg = vp
+		ui.add_child(vp)
+		vp.play()
+	elif ResourceLoader.exists(img):
+		var tr = TextureRect.new()
+		tr.texture = load(img)
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		tr.size = Vector2(1280, 720)
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		title_bg = tr
+		ui.add_child(tr)
+	if title_bg:
+		# darken it a touch so the logo and buttons stay readable
+		var shade = ColorRect.new()
+		shade.color = Color(0.02, 0.02, 0.06, 0.35)
+		shade.size = Vector2(1280, 720)
+		shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		title_bg.add_child(shade)
 
 
 func _slot_label(i: int) -> String:

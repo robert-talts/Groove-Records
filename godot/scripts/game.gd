@@ -474,6 +474,7 @@ func buy_crate(id: String, n: int) -> bool:
 	var c = crate_cost() * n
 	if s.cash < c:
 		say("Not enough cash for that.", false)
+		Sfx.play("error", -4)
 		return false
 	s.cash -= c
 	s.flags.bought_crate = 1

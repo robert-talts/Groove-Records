@@ -15,6 +15,18 @@ func _ready() -> void:
 		add_child(p)
 		players.append(p)
 	_build()
+	_load_overrides()
+
+
+## Sound files in res://audio/sfx/ (named like a sound here) replace the synthesised ones.
+func _load_overrides() -> void:
+	for name in ["chime", "till", "click", "buy", "coin", "jackpot", "tick", "card", "bell", "cheer", "splash", "bloop",
+			"bike_bell", "moto", "board", "vend", "clink", "door", "pop", "thump", "open", "error", "achievement"]:
+		for ext in ["wav", "ogg"]:
+			var p = "res://audio/sfx/%s.%s" % [name, ext]
+			if ResourceLoader.exists(p):
+				bank[name] = load(p)
+				break
 
 
 ## Play a sound. vol_db is relative; gap throttles repeats of the same sound (seconds).
