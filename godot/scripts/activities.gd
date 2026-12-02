@@ -464,12 +464,24 @@ func open_boss() -> void:
 			["You", "Thanks, Mr. Vinnie. Nice place."],
 			["Don Vinnie", "If you ever need cash, I lend to friends. One percent a month. Better than those damn credit card companies, right buddy?"]], open_boss)
 		return
-	var lines = ["\"You run that little record shop on the canal? Nice place. Be a shame if somebody... scratched the records.\"",
-		"\"Sit. Relax. Nobody leaves the Huis van Geluk unhappy. Broke, sometimes. But happy.\"",
-		"\"My mother loved Chrome Funk. You got any Lady Hydraulic? On vinyl? We should talk.\""]
-	var line = lines.pick_random()
+	# every visit opens with a word from the Don in the dialogue box, then his loan book
+	var owed0 = G.s.loan
+	var chats = [
+		[["Don Vinnie", "You run that little record shop on the canal? Nice place. Be a shame if somebody... scratched the records."], ["You", "Ha. Ha. Good one, Mr. Vinnie."]],
+		[["Don Vinnie", "Sit. Relax. Nobody leaves the Huis van Geluk unhappy. Broke, sometimes. But happy."]],
+		[["Don Vinnie", "My mother loved Chrome Funk. You got any Lady Hydraulic? On vinyl?"], ["You", "I'll keep an eye out."], ["Don Vinnie", "You do that. We should talk."]],
+		[["Don Vinnie", "The kid's back. Sal, get my friend a drink. The good stuff, not the robot stuff."]],
+		[["Don Vinnie", "You know what I like about vinyl? You can't download it. You gotta come see a guy. Respect."]],
+	]
+	var chat = chats.pick_random().duplicate()
+	if owed0 > 0:
+		chat.append(["Don Vinnie", ["Now. About that little balance of yours.", "Sal tells me you still owe. I'm sure it slipped your mind.", "We're friends. Friends pay their friends. Capisce?"].pick_random()])
+	m.talk(chat, _boss_book)
+
+
+## The Don's loan book: borrow or repay.
+func _boss_book() -> void:
 	m.popup("Don Vinnie \"The Needle\"", func(v):
-		v.add_child(m.label(line, 17))
 		var owed = G.s.loan
 		v.add_child(m.label("You owe the Don %s. The vig is %s a month (1%%, about 12%% a year), and Sal collects it at the end of every month. Miss it and the Don gets... creative." % [money(owed), money(G.vig_due())] if owed > 0 else "\"Need cash? I lend to friends. One percent a month. Better than those damn credit card companies, right buddy? Sal comes by to collect.\"", 15, Color("#93a8cc")))
 		var bs = []
@@ -481,7 +493,7 @@ func open_boss() -> void:
 				G.s.loan += a
 				G.s.loan_base = float(G.s.get("loan_base", 0.0)) + a
 				G.say("Don Vinnie slides you %s. \"Pay me back when you can.\"" % money(a), false)
-				open_boss(), owed + a > cap))
+				_boss_book(), owed + a > cap))
 		if owed > 0:
 			var rp = minf(owed, maxf(0, G.s.cash))
 			bs.append(m.btn("Repay " + money(rp), func():
@@ -492,7 +504,7 @@ func open_boss() -> void:
 					G.s.loan_strikes = 0
 					G.s.flags.debt_free = 1
 				G.say("Paid in full. \"Pleasure doing business.\"" if G.s.loan <= 0 else "You repay %s. The Don nods." % money(rp), false)
-				open_boss(), rp <= 0))
+				_boss_book(), rp <= 0))
 		bs.append(m.btn("Back away slowly", m.close_popup))
 		hrow(v, bs))
 

@@ -73,6 +73,22 @@ func _ready() -> void:
 		houses.append(h)
 		x += w
 		i += 1
+	# one shopfront becomes the internet cafe: the first wide enough house with nothing in front of it
+	for h in houses:
+		if h.w < 30 or h.x < 40 or h.get("cs", false) or h.get("rld", false) or h.get("cheese", false) or h.get("souv", false) or h.get("automat", false):
+			continue
+		var clear = true
+		for tx in TREES:
+			if tx + 20 > h.x and tx - 20 < h.x + h.w:
+				clear = false
+		# nor a vending machine, cart, food stand, bench or chess table in front of it
+		var props = spots().map(func(sp): return float(sp.x)) + [98.0]
+		for px in props:
+			if px + 16 > h.x and px - 16 < h.x + h.w:
+				clear = false
+		if clear:
+			h.cafe = true
+			break
 
 
 # ---------- simulation ----------
@@ -1191,7 +1207,7 @@ func _house(h: Dictionary, night: bool, dusk: bool) -> void:
 	elif i % 3 == 2 and w >= 32:
 		spr(AN[i % 6] + str(int(tp * 4 + i) % 3), x + w - 17, 38)
 		signs.append([x + w - 9, 54, C("#78dcff")])
-	if not h.get("cs", false) and not h.get("rld", false) and i % 24 == 1:
+	if h.get("cafe", false):
 		_internet_cafe(x, w, night)
 	elif not h.get("cs", false) and not h.get("rld", false) and i % 4 == 1:
 		var nn = ["sMarket", "sShopping", "sMart"][i % 3]
