@@ -840,15 +840,15 @@ func _cust(c: Dictionary) -> void:
 		var st = load_art("res://art/characters/people_sit.png")
 		var pp = int(c.get("pp", 0))
 		if c.kind == "human" and st != null and (pp + 1) * 32 <= st.get_width():
-			var fh2 = st.get_height()
-			var top = roundf(b.y + 3 + h) - (fh2 - 1)
-			draw_texture_rect_region(st, Rect2(roundf(b.x + 6) - 8, top, 16, fh2), Rect2(pp * 32 + (16 if drag else 0), 0, 16, fh2))
+			var top = roundf(b.y + h) + SIT_TOP
+			draw_texture_rect_region(st, Rect2(roundf(b.x + 6) - 8, top, 16, 16), Rect2(pp * 32 + (16 if drag else 0), 0, 16, 16))
 			if smoker and not drag:
-				# the cigarette rests in the hand on the armrest, smouldering
-				R(b.x + 11, b.y + 1 + h, 2, 1, C("#f4f1e8"))
-				R(b.x + 13, b.y + 1 + h, 1, 1, C("#ff8a3d") if int(tp * 3 + c.seat) % 2 else C("#ffd27a"))
+				# the cigarette rests between the fingers on the right knee, smouldering
+				R(b.x + 10, top + 13, 2, 1, C("#f4f1e8"))
+				R(b.x + 12, top + 13, 1, 1, C("#ff8a3d") if int(tp * 3 + c.seat) % 2 else C("#ffd27a"))
 			return
-		_clip_person(c, b.x + 6, b.y + 5 + sit_drop() + h, b.y + 2 + h)
+		# robots, cyborgs and aliens have their own seated drawing: knees forward, lap on the seat
+		person(c.merged({"moving": false, "face": 0, "sit": true}), b.x + 6, roundf(b.y + h) + 5)
 		if smoker:
 			# a cigarette in hand, raised to the lips now and then, its tip glowing
 			var t = people_tex()
@@ -936,6 +936,11 @@ func _held_bag(c: Dictionary) -> void:
 	R(bx + 1, by - 2, 4, 2, C(c.g.c)); R(bx + 2, by - 2, 2, 1, C("#141824"))
 	R(bx, by, 6, 7, C("#ff4fd8")); R(bx, by, 6, 1, C("#ffd1f4")); R(bx + 2, by + 3, 2, 2, C("#ffffff"))
 	R(bx + 1, by - 1, 1, 1, C("#c83aa0")); R(bx + 4, by - 1, 1, 1, C("#c83aa0"))
+
+
+## Seated frames are 16 px tall with the lap on row 14: drawn this far above the chair's seat
+## line, the lap rests on the cushion and the chair front hides the tucked-in shoes.
+const SIT_TOP := -13
 
 
 ## How far a sitting person sinks below standing height (about a third of their sprite).
@@ -1069,7 +1074,11 @@ func _chair(i: int) -> void:
 	var h = roundf(sin(tp * 2.0 + i) * 0.6)
 	Rf(b.x, b.y + 9, 12, 1, Color(0, 0, 0, 0.35)); Rf(b.x + 3, b.y + 8 + h, 6, T, Color(0.31, 0.95, 1, 0.9))
 	if pl.walk_on and pl.scene == "in" and pl.get("seat", -1) == i:
-		shopkeeper(b.x + 6, b.y + 5 + sit_drop() + h, 0, false, 0)
+		var sks = load_art("res://art/characters/shopkeeper_sit.png")
+		if sks:
+			draw_texture_rect_region(sks, Rect2(roundf(b.x + 6) - 8, roundf(b.y + h) + SIT_TOP, 16, 16), Rect2(0, 0, 16, 16))
+		else:
+			shopkeeper(b.x + 6, b.y + 5 + sit_drop() + h, 0, false, 0)
 	if not obj("chair", Rect2(b.x - 1, b.y - 1 + h, 14, 9), false, cc.lerp(Color.WHITE, 0.6)):
 		_chair_front(b, cc, h)
 

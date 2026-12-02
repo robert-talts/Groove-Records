@@ -477,14 +477,23 @@ func person(o: Dictionary, x: float, y: float) -> void:
 	Rf(x - 3 - T, y - T, 7, 1 + T, Color(0, 0, 0, 0.32))
 	if o.kind == "alien":
 		var sk = C("#a8ff9a")
-		R(x - 1, y - 3, 1, 3 - s, sk); R(x + 1, y - 3, 1, 2 + s, sk); R(x - 2, y - 7, 4, 4, C("#2a3a4a")); R(x - 3, y - 7, 1, 3, sk); R(x + 2, y - 7, 1, 3, sk)
+		if o.get("sit", false):
+			R(x - 3, y - 3, 2, 2, sk); R(x + 1, y - 3, 2, 2, sk)  # knees up on the seat
+		else:
+			R(x - 1, y - 3, 1, 3 - s, sk); R(x + 1, y - 3, 1, 2 + s, sk)
+		R(x - 2, y - 7, 4, 4, C("#2a3a4a")); R(x - 3, y - 7, 1, 3, sk); R(x + 2, y - 7, 1, 3, sk)
 		R(x - 3, y - 12, 6, 4, sk); R(x - 2, y - 13, 4, 1, sk); R(x - 1, y - 8, 2, 1, sk)
 		R(x - 2, y - 11, 2, 1, C("#05060c")); R(x + 1, y - 11, 2, 1, C("#05060c")); R(x - 2, y - 14, 1, 1, C("#6ac85a")); R(x + 1, y - 14, 1, 1, C("#6ac85a"))
 		return
 	var shell: Color = C(o.get("shell", "#c8d0dc"))
 	var glow: Color = C(o.get("glow", "#4ff3ff"))
 	var dk = C("#4a5468")
-	R(x - 2, y - 4, 2, 4 - s, dk); R(x + 1, y - 4, 2, 3 + s, dk)
+	if o.get("sit", false):
+		# seated: thighs pointing forward as two knee blocks, hands resting on them
+		R(x - 3, y - 4, 3, 2, dk); R(x + 1, y - 4, 3, 2, dk)
+		R(x - 3, y - 4, 1, 1, C("#9aa6b8")); R(x + 3, y - 4, 1, 1, C("#9aa6b8"))
+	else:
+		R(x - 2, y - 4, 2, 4 - s, dk); R(x + 1, y - 4, 2, 3 + s, dk)
 	if o.kind == "cyborg":
 		R(x - 3, y - 9, 6, 5, C(o.get("shirt", "#3a5a7a"))); R(x - 2, y - 13, 4, 4, C(o.get("skin", "#f1c27d")))
 		R(x, y - 13, 2, 4, C("#9aa6b8")); R(x + 1, y - 12, 1, 1, C("#ff3a3a")); R(x - 1, y - 12, 1, 1, C("#111")); R(x - 2, y - 14, 4, 1, C(o.get("hair", "#222")))
