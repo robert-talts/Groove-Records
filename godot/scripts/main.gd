@@ -316,6 +316,9 @@ func _draw_side() -> void:
 
 # ---------- loop ----------
 func _process(dt: float) -> void:
+	# time played: real time with a game open (not on the title screen), saved with the game
+	if not title_mode and not Game.s.is_empty():
+		Game.s.played = float(Game.s.get("played", 0.0)) + minf(dt, 1.0)
 	dt = minf(dt, 0.05)
 	if title_mode:
 		title_t += dt
@@ -2194,7 +2197,7 @@ func _title_backdrop() -> void:
 
 func _slot_label(i: int) -> String:
 	var inf = Game.slot_info(i)
-	return "Slot %d: empty" % i if inf.is_empty() else "Slot %d: %s · %s · %s" % [i, inf.name, inf.date, Game.money(inf.cash)]
+	return "Slot %d: empty" % i if inf.is_empty() else "Slot %d: %s · %s · %s · %s played" % [i, inf.name, inf.date, Game.money(inf.cash), Game.played_str(inf.played)]
 
 
 func _load_slot(i: int) -> void:

@@ -1186,7 +1186,15 @@ func slot_info(i: int) -> Dictionary:
 		d = _read_save(slot_path(i) + ".bak")
 	if d == null:
 		return {}
-	return {"name": d.get("name", "?"), "date": date_str(int(d.get("m", 0))), "cash": float(d.get("cash", 0)), "at": float(d.get("saved_at", 0))}
+	return {"name": d.get("name", "?"), "date": date_str(int(d.get("m", 0))), "cash": float(d.get("cash", 0)), "at": float(d.get("saved_at", 0)), "played": float(d.get("played", 0))}
+
+
+## Time played as "12h 05m" (or "8m" under an hour).
+func played_str(secs: float) -> String:
+	var mins = int(secs / 60.0)
+	if mins < 60:
+		return "%dm" % mins
+	return "%dh %02dm" % [mins / 60, mins % 60]
 
 
 func latest_slot() -> int:
