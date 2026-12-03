@@ -79,4 +79,4 @@ Character, prop and neon sign sprites are from the **Cyberpunk / Sci-Fi City Ext
 
 ## Licence
 
-Copyright (c) 2026 the Groove Tycoon author. **All rights reserved.** The code is public so you can see the project and play the game, but you may not copy, modify, reuse or redistribute it without permission. Third-party fonts, sounds and sprites stay under their own licences. See [LICENSE](LICENSE).
+Copyright (c) 2026 Robert Talts. **All rights reserved.** The code is public so you can see the project and play the game, but you may not copy, modify, reuse or redistribute it without permission. Third-party fonts, sounds and sprites stay under their own licences. See [LICENSE](LICENSE).
