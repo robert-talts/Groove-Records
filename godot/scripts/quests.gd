@@ -64,7 +64,7 @@ static func talk(m, id: String) -> void:
 				lines.append([n.n, l])
 			m.talk(lines, func():
 				set_st(id, 1)
-				Game.say("New side quest from %s." % n.n, false))
+				Game.say(Settings.T("New side quest from %s.") % n.n, false))
 		1:
 			m.talk([[n.n, n.wait]])
 		2:
@@ -74,7 +74,7 @@ static func talk(m, id: String) -> void:
 				Game.s.cash += cash
 				Game.s.rep = minf(100.0, Game.s.rep + n.rep)
 				Sfx.play("coin")
-				Game.say("Side quest done: %s. +%s, +%d rep." % [n.n, Game.money(cash), n.rep])
+				Game.say(Settings.T("Side quest done: %s. +%s, +%d rep.") % [n.n, Game.money(cash), n.rep])
 				Game.changed.emit())
 		_:
 			m.talk([[n.n, _chatter(id)]])
@@ -82,7 +82,7 @@ static func talk(m, id: String) -> void:
 
 static func _chatter(id: String) -> String:
 	var hot = Game.hot(Game.year())
-	var tip = ("Everyone on the canal is into %s lately." % hot[0].n) if hot.size() > 0 else "Quiet week on the canal."
+	var tip = (Settings.T("Everyone on the canal is into %s lately.") % hot[0].n) if hot.size() > 0 else "Quiet week on the canal."
 	return {
 		"cat": "Mochi says hello. Well, she glared at me, which is the same thing. " + tip,
 		"record": "I play your shop's name in every set now. " + tip,
@@ -120,5 +120,5 @@ static func post_flyer(x: int) -> bool:
 		set_st("flyers", 2)
 		Game.say("All three flyers are up. Tell Yara!", false)
 	else:
-		Game.say("Flyer up (%d of 3)." % done.size(), false)
+		Game.say(Settings.T("Flyer up (%d of 3).") % done.size(), false)
 	return true

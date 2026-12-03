@@ -252,9 +252,9 @@ func _student(st: Dictionary) -> void:
 		R(st.x + (2 if face == 3 else -4), st.y - 8, 2, 3, C("#e8e4dc"))
 
 
-## The University of Amsterdam: two red-brick wings with tall arched windows either side of a
-## white stone portico (columns, a pediment with a clock, the name across the frieze), flags on
-## poles, broad steps, and lamps in the library windows at night.
+## The University of Amsterdam's Science Park building: a modern mid-rise of glass and pale
+## concrete. Horizontal floor bands, a grid of tall windows (offices and labs lit at night), a
+## coloured accent panel, a flat roof with the UvA sign and plant, a glass entrance with a canopy.
 func _uva_front(night: bool) -> void:
 	var x = UVA_X
 	var w = 150.0
@@ -262,75 +262,56 @@ func _uva_front(night: bool) -> void:
 	if a:
 		art_at(a, x, 100, w)
 		return
-	# old-Amsterdam colours, like the brick around De Wallen and the Oudemanhuispoort: deep
-	# red-brown brick, warm sandstone trim, white window frames, dark glass, dark green doors
-	var brick = C("#5e2c24")
-	var stone = C("#d8c9a8")
-	var dark = C("#45201a")
-	var frame = C("#f2efe6")
-	var door_c = C("#1f3a2e")
-	# wings
-	R(x, 22, w, 78, brick)
-	for yy in range(24, 100, 4):
-		R(x, yy, w, 1, dark.lerp(brick, 0.5))
-	R(x, 20, w, 3, stone); R(x, 98, w, 2, stone)
-	R(x, 56, w, 2, stone)
-	# tall arched windows on two floors, lit at night like library lamps
 	var f = Game.dayf()
-	var lit_t = clampf((f - 0.62) / 0.12, 0.0, 1.0)
-	for row in 2:
-		var wy = 28 + row * 32
-		for k in 5:
-			for side in [0, 1]:
-				var wx = x + 6 + k * 10 if side == 0 else x + w - 14 - k * 10
-				if wx > x + 44 and wx < x + w - 52:
-					continue
-				var lit = float(posmod(int(wx) * 7 + row * 13, 10)) / 10.0 < lit_t * 0.9
-				R(wx - 1, wy - 1, 8, 22, frame)
-				var glass = C("#ffd88a") if lit else (C("#8a6a78") if f > 0.55 and f < 0.75 else C("#2a3440"))
-				R(wx, wy + 2, 6, 18, glass)
-				R(wx + 1, wy, 4, 2, glass)
-				R(wx + 2.5, wy + 2, 1, 18, frame); R(wx, wy + 10, 6, 1, frame)
-				R(wx - 1, wy + 21, 8, 1, stone)
-	# the portico: pediment, frieze with the name, columns
-	var px = x + 46
-	var pw = 58.0
-	draw_colored_polygon(PackedVector2Array([Vector2(px - 2, 34), Vector2(px + pw / 2.0, 14), Vector2(px + pw + 2, 34)]), stone)
-	draw_colored_polygon(PackedVector2Array([Vector2(px + 4, 32), Vector2(px + pw / 2.0, 18), Vector2(px + pw - 4, 32)]), C("#d8ceb4"))
-	# a clock in the pediment
-	draw_circle(Vector2(px + pw / 2.0, 26), 4.0, C("#1a1a20")); draw_circle(Vector2(px + pw / 2.0, 26), 3.2, C("#f4f1e8"))
-	var ha = Game.dayf() * TAU * 2.0 - PI / 2.0
-	draw_line(Vector2(px + pw / 2.0, 26), Vector2(px + pw / 2.0 + cos(ha) * 2.0, 26 + sin(ha) * 2.0), C("#1a1a20"), 0.7)
-	draw_line(Vector2(px + pw / 2.0, 26), Vector2(px + pw / 2.0 + cos(ha * 12.0) * 2.8, 26 + sin(ha * 12.0) * 2.8), C("#1a1a20"), 0.5)
-	R(px - 2, 34, pw + 4, 8, stone)
-	text(px + pw / 2.0, 40.5, "UNIVERSITEIT VAN AMSTERDAM", 2, C("#2a1a12"), true, pw)
-	R(px - 2, 42, pw + 4, 1, C("#b8ae98"))
+	var lit_t = clampf((f - 0.6) / 0.12, 0.0, 1.0)
+	var concrete = C("#c8ccd0")
+	var band = C("#e4e6e8")
+	var frame = C("#3a4048")
+	var top = 6.0
+	R(x, top, w, 100 - top, concrete)
+	Rf(x + w - 1, top, 1, 100 - top, Color(0, 0, 0, 0.2))
+	# rooftop plant room and the sign
+	R(x + 12, top - 6, 44, 6, C("#9aa0a6")); R(x + 14, top - 5, 40, 1, C("#7a8086"))
 	for k in 6:
-		var cx = px + 3 + k * 10.2
-		R(cx, 43, 4, 51, stone); R(cx - 1, 43, 6, 2, C("#d8ceb4")); R(cx - 1, 92, 6, 2, C("#d8ceb4"))
-		Rf(cx + 3, 45, 1, 47, Color(0, 0, 0, 0.12))
-	# the doors: a tall arch with double doors, warm light inside at night
+		R(x + 16 + k * 6, top - 4, 3, 3, C("#5a6066"))
+	R(x + w - 52, top - 10, 44, 9, C("#141418"))
+	text(x + w - 30, top - 3.2, "UNIVERSITEIT VAN AMSTERDAM", 2, C("#ffffff"), true, 42)
+	R(x + w - 52, top - 10, 4, 9, C("#bc0031"))
+	# floors: a pale band, then a row of tall windows
+	var floors = 6
+	var fh = 13.0
+	for fl in floors:
+		var fy = top + 2 + fl * fh
+		R(x, fy, w, 2, band)
+		for k in 15:
+			var wx = x + 3 + k * 9.8
+			# a coloured accent panel up one corner of the facade
+			if k == 2 and fl < 5:
+				R(wx, fy + 2, 8, fh - 2, C("#4fb0a0") if fl % 2 == 0 else C("#3a9a8a"))
+				continue
+			var lit = float(posmod(int(wx) * 13 + fl * 7, 10)) / 10.0 < lit_t * 0.85
+			var glass = C("#ffe6a8") if lit else (C("#9a8aa8") if f > 0.55 and f < 0.75 else C("#5a7a90"))
+			R(wx, fy + 2, 8, fh - 2, frame)
+			R(wx + 0.5, fy + 2.5, 7, fh - 3, glass)
+			if not lit:
+				Rf(wx + 1, fy + 3, 2, fh - 5, Color(1, 1, 1, 0.2))
+			# blinds half down in some offices
+			if posmod(int(wx) + fl * 3, 5) == 0:
+				R(wx + 0.5, fy + 2.5, 7, 3, C("#d8d0c0"))
+	# ground floor: a glass lobby under a canopy
+	var gy = top + 2 + floors * fh
+	R(x, gy, w, 100 - gy, C("#2a3038"))
+	R(x + 2, gy + 2, w - 4, 100 - gy - 3, C("#ffe6a8") if lit_t > 0.3 else C("#4a6a80"))
+	for k in 16:
+		R(x + 2 + k * 9.2, gy + 2, 1, 100 - gy - 3, frame)
+	R(x - 2, gy - 1, w + 4, 2, C("#e8eaec"))
+	# entrance doors with the UvA red stripe
 	var dx = UVA_DOOR
-	R(dx - 8, 66, 16, 28, stone.darkened(0.2))
-	draw_circle(Vector2(dx, 66), 8.0, stone.darkened(0.2))
-	R(dx - 6, 66, 12, 28, C("#ffe0a0") if lit_t > 0.3 else door_c)
-	draw_circle(Vector2(dx, 66), 6.0, C("#ffe0a0") if lit_t > 0.3 else door_c)
-	R(dx - 0.5, 62, 1, 32, C("#10201a"))
-	# steps
-	for k in 3:
-		R(px - 4 - k * 3, 94 + k * 2, pw + 8 + k * 6, 2, C("#cfc6b0").darkened(k * 0.06))
-	# flags: Amsterdam's red-black-red with three crosses, and the university's red
-	for fl in [[x + 30, 0], [x + w - 30, 1]]:
-		R(fl[0], 4, 1, 18, C("#2a2a2a"))
-		var wave = sin(tp * 2.0 + fl[0]) * 0.8
-		if fl[1] == 0:
-			R(fl[0] + 1, 5 + wave, 10, 2, C("#c8102e")); R(fl[0] + 1, 7 + wave, 10, 2, C("#141414")); R(fl[0] + 1, 9 + wave, 10, 2, C("#c8102e"))
-			for k in 3:
-				R(fl[0] + 3 + k * 3, 7 + wave, 1, 2, C("#ffffff"))
-		else:
-			R(fl[0] + 1, 5 + wave, 10, 6, C("#bc0031")); R(fl[0] + 3, 7 + wave, 6, 2, C("#ffffff"))
+	R(dx - 9, gy + 1, 18, 100 - gy - 1, C("#1a2028"))
+	R(dx - 8, gy + 2, 7, 100 - gy - 2, C("#bfe0f0") if lit_t <= 0.3 else C("#fff0c8")); R(dx + 1, gy + 2, 7, 100 - gy - 2, C("#bfe0f0") if lit_t <= 0.3 else C("#fff0c8"))
+	R(dx - 9, gy - 3, 18, 2, C("#bc0031"))
 	if lit_t > 0.3:
-		glow(dx, 80, 18, C("#ffd88a"), 0.25)
+		glow(dx, gy + 6, 22, C("#ffe6a8"), 0.25)
 
 
 ## Plain ground-floor walls a tagger can paint: [x, y] spots, away from doors, shop windows,
@@ -733,7 +714,7 @@ func _land_fish(f: Array) -> void:
 		Game.s.flags.koi = 1
 		get_tree().current_scene.punch(0.06)
 	fish_anim = {"t0": tp, "x0": fishing.bx, "x1": pl.pos.x + (-3 if fishing.bx < pl.pos.x else 3), "y1": pl.pos.y - 10, "c": f[3], "v": v}
-	Game.say("You caught %s! Sold on the spot for %s." % [f[0], Game.money(v)] if v > 0 else "You caught %s. Nobody wants to buy it." % f[0], false)
+	Game.say(Settings.T("You caught %s! Sold on the spot for %s.") % [f[0], Game.money(v)] if v > 0 else Settings.T("You caught %s. Nobody wants to buy it.") % f[0], false)
 	fishing = {"st": "wait", "t": 3 + randf() * 5, "bx": fishing.bx}
 
 
@@ -1328,7 +1309,9 @@ func _tree(x: float, night: bool) -> void:
 ## A bike rack with a row of parked bikes, very Amsterdam.
 func _bike_rack(x: float) -> void:
 	var cols = ["#c83a3a", "#3a6aa8", "#2a2a32", "#e8e4dc", "#3a8a4a"]
-	R(x - 14, 111, 30, 1, C("#7a8494"))
+	R(x - 14, 111, 37, 1, C("#7a8494"))
+	for k in 6:
+		R(x - 13 + k * 7, 111, 1, 4, C("#7a8494"))
 	for k in 4:
 		var bx = x - 10 + k * 7
 		_vehicle("bike", bx, 115, 1 if k % 2 == 0 else -1, false, cols[(int(x) / 7 + k) % cols.size()])

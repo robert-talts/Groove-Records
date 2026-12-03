@@ -125,7 +125,7 @@ func browse(c: Dictionary) -> String:
 	var q = mini(u, randi_range(9, 17) if Game.party == null else randi_range(4, 9))
 	Game.s.stock[g.id] = u - q
 	if u - q <= 0:
-		Game.say("Your %s crate is sold out! Restock it in the Stock tab." % g.n)
+		Game.say(Settings.T("Your %s crate is sold out! Restock it in the Stock tab.") % g.n)
 	c.qty = q
 	c.amt = q * Game.lp(Game.year()) * Game.PRICES[Game.s.price].mult
 	return "buy"
@@ -178,9 +178,9 @@ func make_q(c: Dictionary) -> Dictionary:
 	opts.append({"l": "Sorry, I'm not sure", "skip": true})
 	var text: String
 	if randf() < 0.5 and ACTS.has(g.id):
-		text = "\"I loved the new %s album. What should I try next?\"" % ACTS[g.id].pick_random()
+		text = Settings.T("\"I loved the new %s album. What should I try next?\"") % ACTS[g.id].pick_random()
 	else:
-		text = "\"I'm looking for a gift. My friend loves %s. What should I get?\"" % HINT.get(g.id, "good music")
+		text = Settings.T("\"I'm looking for a gift. My friend loves %s. What should I get?\"") % HINT.get(g.id, "good music")
 	return {"text": text, "opts": opts}
 
 

@@ -62,14 +62,14 @@ func open_blackjack() -> void:
 	if bj == null:
 		bj = {"st": "bet", "bet": 0, "p": [], "d": [], "msg": "The robot dealer shuffles. \"Place your bet.\""}
 	m.popup("Blackjack", func(v):
-		v.add_child(m.label("Cash %s · dealer stands on 17 · blackjack pays 3 to 2" % money(G.s.cash), 15, Color("#93a8cc")))
+		v.add_child(m.label(Settings.T("Cash %s · dealer stands on 17 · blackjack pays 3 to 2") % money(G.s.cash), 15, Color("#93a8cc")))
 		if bj.p.size() > 0:
 			v.add_child(m.label("Dealer" + ("" if bj.st == "play" else " (%d)" % hv(bj.d)), 15, Color("#93a8cc")))
 			var cs = []
 			for i in bj.d.size():
 				cs.append(CardView.new("card", "" if bj.st == "play" and i == 1 else bj.d[i].r, bj.d[i].s))
 			hrow(v, cs)
-			v.add_child(m.label("You (%d) · bet %s" % [hv(bj.p), money(bj.bet)], 15, Color("#93a8cc")))
+			v.add_child(m.label(Settings.T("You (%d) · bet %s") % [hv(bj.p), money(bj.bet)], 15, Color("#93a8cc")))
 			var ps = []
 			for c in bj.p:
 				ps.append(CardView.new("card", c.r, c.s))
@@ -126,8 +126,8 @@ func bj_end(r: String) -> void:
 	bj.st = "done"
 	var w = {"bj": bj.bet * 2.5, "win": bj.bet * 2.0, "push": bj.bet}.get(r, 0.0)
 	G.s.cash += w
-	bj.msg = {"bj": "Blackjack! You win %s." % money(w - bj.bet), "win": "You win %s." % money(w - bj.bet), "push": "Push. You get your bet back.",
-		"lose": "Dealer wins. You lose %s." % money(bj.bet), "bust": "Bust! You lose %s." % money(bj.bet)}[r]
+	bj.msg = {"bj": Settings.T("Blackjack! You win %s.") % money(w - bj.bet), "win": Settings.T("You win %s.") % money(w - bj.bet), "push": "Push. You get your bet back.",
+		"lose": Settings.T("Dealer wins. You lose %s.") % money(bj.bet), "bust": Settings.T("Bust! You lose %s.") % money(bj.bet)}[r]
 	open_blackjack()
 
 
@@ -150,7 +150,7 @@ func open_slots() -> void:
 	if slot == null:
 		slot = {"r": ["7", "7", "7"], "msg": "Pull the lever!", "spin": false}
 	m.popup("Huis van Geluk slots", func(v):
-		v.add_child(m.label("Cash %s · three of a kind pays: cherry 5x, lemon 8x, bell 12x, BAR 25x, 7 60x · any two cherries 2x" % money(G.s.cash), 15, Color("#93a8cc")))
+		v.add_child(m.label(Settings.T("Cash %s · three of a kind pays: cherry 5x, lemon 8x, bell 12x, BAR 25x, 7 60x · any two cherries 2x") % money(G.s.cash), 15, Color("#93a8cc")))
 		var rs = []
 		for x in slot.r:
 			rs.append(CardView.new("slot", x))
@@ -188,7 +188,7 @@ func spin(b: float) -> void:
 		Sfx.play("jackpot")
 	elif mult > 0:
 		Sfx.play("coin")
-	slot.msg = ("JACKPOT! " if mult >= 25 else "") + ("You win %s!" % money(pay) if pay > 0 else "Nothing. The machine blinks smugly.")
+	slot.msg = ("JACKPOT! " if mult >= 25 else "") + (Settings.T("You win %s!") % money(pay) if pay > 0 else "Nothing. The machine blinks smugly.")
 	open_slots()
 
 
@@ -305,7 +305,7 @@ func open_poker() -> void:
 	if pk == null:
 		pk = {"st": "stakes", "log": ["Three wiseguys look up from their cards. \"Sit down, shopkeeper.\""], "pot": 0, "B": 0}
 	m.popup("Texas Hold'em", func(v):
-		v.add_child(m.label("Cash %s%s" % [money(G.s.cash), " · pot %s · bets %s / %s" % [money(pk.pot), money(pk.B), money(pk.B * 2)] if pk.B else ""], 15, Color("#93a8cc")))
+		v.add_child(m.label(Settings.T("Cash %s%s") % [money(G.s.cash), Settings.T(" · pot %s · bets %s / %s") % [money(pk.pot), money(pk.B), money(pk.B * 2)] if pk.B else ""], 15, Color("#93a8cc")))
 		if pk.st != "stakes":
 			var row = []
 			for n in pk.npcs:
@@ -336,7 +336,7 @@ func open_poker() -> void:
 			var bs = []
 			for b in [10, 50, 200]:
 				var amt = roundf(b * K())
-				bs.append(m.btn(("Next hand" if pk.st == "done" else "Sit down") + ": %s stakes" % money(amt), pk_deal.bind(amt), G.s.cash < amt * 7))
+				bs.append(m.btn(("Next hand" if pk.st == "done" else "Sit down") + Settings.T(": %s stakes") % money(amt), pk_deal.bind(amt), G.s.cash < amt * 7))
 			bs.append(m.btn("Leave the table", func(): pk = null; m.close_popup()))
 			hrow(v, bs)
 		elif pk.st == "act":
@@ -358,7 +358,7 @@ func pk_deal(b: float) -> void:
 	pk.npcs = []
 	for n in ["Sal \"Two Cards\"", "Big Tony", "Lucky Lou"]:
 		pk.npcs.append({"n": n, "c": [d.pop_back(), d.pop_back()], "inn": true})
-	pk_log("Everyone antes %s. You're first to act." % money(b))
+	pk_log(Settings.T("Everyone antes %s. You're first to act.") % money(b))
 	open_poker()
 
 
@@ -368,10 +368,10 @@ func pk_respond(S: float, skip = null) -> void:
 			continue
 		if strength(n) + randf_range(-0.12, 0.12) > 0.4:
 			pk.pot += S
-			pk_log("%s calls." % n.n)
+			pk_log(Settings.T("%s calls.") % n.n)
 		else:
 			n.inn = false
-			pk_log("%s folds." % n.n)
+			pk_log(Settings.T("%s folds.") % n.n)
 
 
 func pk_next() -> void:
@@ -394,7 +394,7 @@ func pk_next() -> void:
 
 func pk_win(why: String) -> void:
 	G.s.cash += pk.pot
-	pk_log("%s You win %s!" % [why, money(pk.pot)])
+	pk_log(Settings.T("%s You win %s!") % [why, money(pk.pot)])
 	pk.st = "done"
 	open_poker()
 
@@ -415,12 +415,12 @@ func pk_show() -> void:
 	pk.reveal = true
 	for o in all:
 		if not o.get("me", false):
-			pk_log("%s shows %s." % [o.n, HNAME[o.e[0]]])
+			pk_log(Settings.T("%s shows %s.") % [o.n, HNAME[o.e[0]]])
 	if win.any(func(o): return o.get("me", false)):
 		G.s.cash += share
-		pk_log("You win %s with %s!" % [money(share), HNAME[best.e[0]]])
+		pk_log(Settings.T("You win %s with %s!") % [money(share), HNAME[best.e[0]]])
 	else:
-		pk_log("%s takes the pot with %s." % [best.n, HNAME[best.e[0]]])
+		pk_log(Settings.T("%s takes the pot with %s.") % [best.n, HNAME[best.e[0]]])
 	open_poker()
 
 
@@ -434,7 +434,7 @@ func pk_act(p: String) -> void:
 		for n in live():
 			if strength(n) + randf_range(-0.12, 0.12) > 0.62:
 				pk.pot += S
-				pk_log("%s bets %s." % [n.n, money(S)])
+				pk_log(Settings.T("%s bets %s.") % [n.n, money(S)])
 				pk_respond(S, n)
 				pk.to_call = S
 				pk.st = "call"
@@ -444,7 +444,7 @@ func pk_act(p: String) -> void:
 	if p == "bet":
 		G.s.cash -= S
 		pk.pot += S
-		pk_log("You bet %s." % money(S))
+		pk_log(Settings.T("You bet %s.") % money(S))
 		pk_respond(S)
 		if live().is_empty():
 			return pk_win("Everyone folds.")
@@ -483,7 +483,7 @@ func open_boss() -> void:
 func _boss_book() -> void:
 	m.popup("Don Vinnie \"The Needle\"", func(v):
 		var owed = G.s.loan
-		v.add_child(m.label("You owe the Don %s. The vig is %s a month (1%%, about 12%% a year), and Sal collects it at the end of every month. Miss it and the Don gets... creative." % [money(owed), money(G.vig_due())] if owed > 0 else "\"Need cash? I lend to friends. One percent a month. Better than those damn credit card companies, right buddy? Sal comes by to collect.\"", 15, Color("#93a8cc")))
+		v.add_child(m.label(Settings.T("You owe the Don %s. The vig is %s a month (1%%, about 12%% a year), and Sal collects it at the end of every month. Miss it and the Don gets... creative.") % [money(owed), money(G.vig_due())] if owed > 0 else "\"Need cash? I lend to friends. One percent a month. Better than those damn credit card companies, right buddy? Sal comes by to collect.\"", 15, Color("#93a8cc")))
 		var bs = []
 		var cap = 60000 * K()
 		for amt in [1000, 5000, 20000]:
@@ -492,7 +492,7 @@ func _boss_book() -> void:
 				G.s.cash += a
 				G.s.loan += a
 				G.s.loan_base = float(G.s.get("loan_base", 0.0)) + a
-				G.say("Don Vinnie slides you %s. \"Pay me back when you can.\"" % money(a), false)
+				G.say(Settings.T("Don Vinnie slides you %s. \"Pay me back when you can.\"") % money(a), false)
 				_boss_book(), owed + a > cap))
 		if owed > 0:
 			var rp = minf(owed, maxf(0, G.s.cash))
@@ -503,7 +503,7 @@ func _boss_book() -> void:
 					G.s.loan = 0.0
 					G.s.loan_strikes = 0
 					G.s.flags.debt_free = 1
-				G.say("Paid in full. \"Pleasure doing business.\"" if G.s.loan <= 0 else "You repay %s. The Don nods." % money(rp), false)
+				G.say("Paid in full. \"Pleasure doing business.\"" if G.s.loan <= 0 else Settings.T("You repay %s. The Don nods.") % money(rp), false)
 				_boss_book(), rp <= 0))
 		bs.append(m.btn("Back away slowly", m.close_popup))
 		hrow(v, bs))
@@ -519,7 +519,7 @@ func open_chess(i: int) -> void:
 		m.talk([["Chess bot", ["QUIET PLEASE. MOVE 4,812 IS CRITICAL.", "DO NOT TOUCH THE BOARD. I AM WINNING. PROBABLY.", "I HAVE BEEN THINKING ABOUT THIS MOVE SINCE 2061."].pick_random()]])
 		return
 	if ch == null or ch.i != i:
-		ch = {"i": i, "bot": BOTS[i], "st": "stake", "b": [], "sel": -1, "ply": 0, "last": [], "msg": "%s gestures at the empty stool." % BOTS[i].n}
+		ch = {"i": i, "bot": BOTS[i], "st": "stake", "b": [], "sel": -1, "ply": 0, "last": [], "msg": Settings.T("%s gestures at the empty stool.") % BOTS[i].n}
 		m.talk([[BOTS[i].n, ["CARE FOR A GAME, HUMAN?", "SIT. LOSE GRACEFULLY. IT IS GOOD FOR YOU.", "MY LAST OPPONENT WAS A TOASTER. YOU WILL DO."].pick_random()]], open_chess.bind(i))
 		return
 	# mid-game, update the board in place instead of rebuilding (and re-animating) the whole popup
@@ -530,7 +530,7 @@ func open_chess(i: int) -> void:
 		return
 	ch.ui_st = ch.st
 	m.popup("Chess · " + ch.bot.n, func(v):
-		v.add_child(m.label("Cash %s%s · %s" % [money(G.s.cash), " · stake %s, winner takes double" % money(ch.stake) if ch.has("stake") else "", ["", "easy", "medium", "hard"][ch.bot.d]], 15, Color("#93a8cc")))
+		v.add_child(m.label(Settings.T("Cash %s%s · %s") % [money(G.s.cash), Settings.T(" · stake %s, winner takes double") % money(ch.stake) if ch.has("stake") else "", ["", "easy", "medium", "hard"][ch.bot.d]], 15, Color("#93a8cc")))
 		if ch.b.size() == 64:
 			var top = HBoxContainer.new()
 			top.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -572,7 +572,7 @@ func open_chess(i: int) -> void:
 					ch.msg = "THE STAKE MUST BE MORE THAN NOTHING, HUMAN."
 					ch.msg_l.text = ch.msg
 				elif a > G.s.cash:
-					ch.msg = "YOU DO NOT HAVE %s. I CHECKED." % money(a)
+					ch.msg = Settings.T("YOU DO NOT HAVE %s. I CHECKED.") % money(a)
 					ch.msg_l.text = ch.msg
 				else:
 					chess_start(a)
@@ -636,14 +636,14 @@ func chess_end(r: String) -> void:
 		G.s.flags.chess_win = 1
 		G.s.cash += ch.stake * 2
 		G.s.rep = minf(100, G.s.rep + 2)
-		ch.msg = "CHECKMATE! You win %s. %s: \"RECALCULATING... GOOD GAME.\"" % [money(ch.stake), ch.bot.n]
+		ch.msg = Settings.T("CHECKMATE! You win %s. %s: \"RECALCULATING... GOOD GAME.\"") % [money(ch.stake), ch.bot.n]
 	elif r == "draw":
 		G.s.cash += ch.stake
 		ch.msg = "Draw. You get your stake back."
 	elif r == "resign":
-		ch.msg = "You resign. %s pockets %s." % [ch.bot.n, money(ch.stake)]
+		ch.msg = Settings.T("You resign. %s pockets %s.") % [ch.bot.n, money(ch.stake)]
 	else:
-		ch.msg = "Checkmate. %s pockets %s. \"PREDICTABLE.\"" % [ch.bot.n, money(ch.stake)]
+		ch.msg = Settings.T("Checkmate. %s pockets %s. \"PREDICTABLE.\"") % [ch.bot.n, money(ch.stake)]
 	open_chess(ch.i)
 
 
@@ -670,7 +670,7 @@ func chess_sq(q: int) -> void:
 				ch.last = mv
 				if chess_over():
 					return
-				ch.msg = "%s is thinking..." % ch.bot.n
+				ch.msg = Settings.T("%s is thinking...") % ch.bot.n
 				open_chess(ch.i)
 				await get_tree().create_timer(0.35).timeout
 				if ch == null or ch.st != "play":
@@ -697,16 +697,16 @@ func open_coffee() -> void:
 		return
 	var c = 8 * K()
 	m.popup("The Green Canal", func(v):
-		v.add_child(m.label("A cosy coffeeshop: lava lamps, slow Lunar Dub, and a menu longer than your record catalogue. You have %d joint(s)." % int(G.s.joints), 17))
+		v.add_child(m.label(Settings.T("A cosy coffeeshop: lava lamps, slow Lunar Dub, and a menu longer than your record catalogue. You have %d joint(s).") % int(G.s.joints), 17))
 		var cc = roundf(3 * K())
-		hrow(v, [m.btn("Buy a coffee (%s)" % money(cc), func():
+		hrow(v, [m.btn(Settings.T("Buy a coffee (%s)") % money(cc), func():
 			G.s.cash -= cc
 			m.close_popup()
 			Sfx.play("clink", -6, 0.8)
 			G.say("A strong canal coffee in a chunky mug. Perfect.", false)
 			m.give("mug"), G.s.cash < cc)])
-		hrow(v, [m.btn("Buy one and smoke it (%s)" % money(c), func(): buy_joint(true), G.s.cash < c),
-			m.btn("Buy one for later (%s)" % money(c), func(): buy_joint(false), G.s.cash < c), m.btn("Leave", m.close_popup)]))
+		hrow(v, [m.btn(Settings.T("Buy one and smoke it (%s)") % money(c), func(): buy_joint(true), G.s.cash < c),
+			m.btn(Settings.T("Buy one for later (%s)") % money(c), func(): buy_joint(false), G.s.cash < c), m.btn("Leave", m.close_popup)]))
 
 
 func buy_joint(now: bool) -> void:
@@ -731,27 +731,27 @@ func open_vend(i: int) -> void:
 		var per_day = int(G.vend_daily(i))
 		if own:
 			var st = G.vend_stock(i)
-			v.add_child(m.label("It's yours! %d of %d items left inside. It sells about %d a day at %s each, and snacks are free for you." % [st, G.VEND_CAP, per_day, money(G.VEND_PRICE * K())], 16))
+			v.add_child(m.label(Settings.T("It's yours! %d of %d items left inside. It sells about %d a day at %s each, and snacks are free for you.") % [st, G.VEND_CAP, per_day, money(G.VEND_PRICE * K())], 16))
 			if st <= 0:
 				v.add_child(m.label("It's EMPTY and earning nothing.", 16, Color("#ff8a8a")))
 		else:
-			v.add_child(m.label("It hums. For sale: %s. Sells about %d items a day at %s each; you restock it from the avondwinkel at %s an item." % [money(pr), per_day, money(G.VEND_PRICE * K()), money(G.VEND_COST * K())], 16))
+			v.add_child(m.label(Settings.T("It hums. For sale: %s. Sells about %d items a day at %s each; you restock it from the avondwinkel at %s an item.") % [money(pr), per_day, money(G.VEND_PRICE * K()), money(G.VEND_COST * K())], 16))
 		var col = VBoxContainer.new()
 		if own:
 			var sup = int(G.s.get("vsupply", 0))
 			var room = G.VEND_CAP - G.vend_stock(i)
-			col.add_child(m.btn("Refill it from your stock (%d items on hand)" % sup if sup > 0 else "No stock on hand: buy cases at the avondwinkel", func():
+			col.add_child(m.btn(Settings.T("Refill it from your stock (%d items on hand)") % sup if sup > 0 else "No stock on hand: buy cases at the avondwinkel", func():
 				var n = G.refill_vend(i)
 				Sfx.play("vend")
-				G.say("You load %d items into the machine. It's %s." % [n, "full" if G.vend_stock(i) >= G.VEND_CAP else "%d/%d" % [G.vend_stock(i), G.VEND_CAP]], false)
+				G.say(Settings.T("You load %d items into the machine. It's %s.") % [n, "full" if G.vend_stock(i) >= G.VEND_CAP else "%d/%d" % [G.vend_stock(i), G.VEND_CAP]], false)
 				open_vend(i), sup <= 0 or room <= 0))
 		if not own:
-			col.add_child(m.btn("Buy this machine (%s)" % money(pr), func():
+			col.add_child(m.btn(Settings.T("Buy this machine (%s)") % money(pr), func():
 				G.s.cash -= pr
 				G.s.vends[str(i)] = 1
 				G.vend_stock(i)
 				G.s.vstock[str(i)] = G.VEND_CAP  # it comes fully stocked
-				G.say("You bought the vending machine %s. It'll pay out every month." % info[1].to_lower())
+				G.say(Settings.T("You bought the vending machine %s. It'll pay out every month.") % info[1].to_lower())
 				open_vend(i), G.s.cash < pr))
 		# the machine up close: click a row (or a button) and watch it drop into the tray
 		var vv = VendView.new()
@@ -797,7 +797,7 @@ func open_avond() -> void:
 		v.add_child(m.label("\"Goedenavond! Crisps, fizz, smokes, VOLT. For your machines? I do cases.\"", 17))
 		var sup = int(G.s.get("vsupply", 0))
 		var cc = G.vend_case_cost()
-		v.add_child(m.label("A case of %d items costs %s (%s each); your machines sell them for %s each. You have %d items on hand." % [G.VEND_CASE, money(cc), money(G.VEND_COST * K()), money(G.VEND_PRICE * K()), sup], 15, Color("#93a8cc")))
+		v.add_child(m.label(Settings.T("A case of %d items costs %s (%s each); your machines sell them for %s each. You have %d items on hand.") % [G.VEND_CASE, money(cc), money(G.VEND_COST * K()), money(G.VEND_PRICE * K()), sup], 15, Color("#93a8cc")))
 		if mine.is_empty():
 			v.add_child(m.label("You don't own any vending machines yet. Buy one on the street first.", 15, Color("#ffd27a")))
 		else:
@@ -811,19 +811,19 @@ func open_avond() -> void:
 			var row = HBoxContainer.new()
 			row.add_theme_constant_override("separation", 8)
 			for n in [2, 6, 12]:
-				row.add_child(m.btn("Buy %d case%s (%s)" % [n, "" if n == 1 else "s", money(cc * n)], func():
+				row.add_child(m.btn(Settings.T("Buy %d case%s (%s)") % [n, "" if n == 1 else "s", money(cc * n)], func():
 					G.buy_vend_cases(n)
 					open_avond(), G.s.cash < cc * n))
 			v.add_child(row)
 			# the nephew will run the stock round to every machine for a small fee
 			var fee = roundf(5.0 * K() * mine.size())
-			v.add_child(m.btn("Have the nephew refill all my machines from my stock (%s)" % money(fee), func():
+			v.add_child(m.btn(Settings.T("Have the nephew refill all my machines from my stock (%s)") % money(fee), func():
 				G.s.cash -= fee
 				var total = 0
 				for i in mine:
 					total += G.refill_vend(i)
 				Sfx.play("vend")
-				G.say("The nephew pedals off with a crate on his bike. %d items loaded into your machines." % total, false)
+				G.say(Settings.T("The nephew pedals off with a crate on his bike. %d items loaded into your machines.") % total, false)
 				open_avond(), sup <= 0 or need <= 0 or G.s.cash < fee))
 		v.add_child(m.btn("Leave", m.close_popup)))
 
@@ -860,7 +860,7 @@ func smoke(kind := "") -> void:
 	if kind == "":
 		if j > 0 and c > 0:
 			m.popup("Smoke something?", func(v):
-				v.add_child(m.label("You have %d joint(s) and %d cigarette(s)." % [j, c], 17))
+				v.add_child(m.label(Settings.T("You have %d joint(s) and %d cigarette(s).") % [j, c], 17))
 				hrow(v, [m.btn("Joint", func(): m.close_popup(); smoke("joint")), m.btn("Cigarette", func(): m.close_popup(); smoke("cig")), m.btn("Never mind", m.close_popup)]))
 			return
 		kind = "joint" if j > 0 else "cig"
@@ -933,15 +933,15 @@ func open_rom(id: String) -> void:
 		v.add_child(m.label("%s · %s · %s" % [c.role, G.dialogue.stages[sg], hearts(r.a)], 14, Color("#ff4fd8")))
 		var col = VBoxContainer.new()
 		col.add_child(m.btn("Chat" + (" (you talked this month)" if r.chat == G.s.m else ""), rom_chat.bind(id), r.chat == G.s.m))
-		col.add_child(m.btn("Give a record: %s%s" % [G.genre(c.likes).n, "" if has_gift else " (stock it first)"], rom_gift.bind(id, "rec"), r.gift == G.s.m or not has_gift))
-		col.add_child(m.btn("Give flowers (%s)" % money(20 * k), rom_gift.bind(id, "flowers"), r.gift == G.s.m or G.s.cash < 20 * k))
+		col.add_child(m.btn(Settings.T("Give a record: %s%s") % [G.genre(c.likes).n, "" if has_gift else " (stock it first)"], rom_gift.bind(id, "rec"), r.gift == G.s.m or not has_gift))
+		col.add_child(m.btn(Settings.T("Give flowers (%s)") % money(20 * k), rom_gift.bind(id, "flowers"), r.gift == G.s.m or G.s.cash < 20 * k))
 		if sg >= 3:
 			col.add_child(m.btn("Ask on a date" + (" (already this month)" if r.date == G.s.m else ""), rom_date.bind(id), r.date == G.s.m))
 		if r.get("dating", false) and not r.get("partner", false) and r.a >= 95:
 			col.add_child(m.btn("Ask to be partners", func():
 				r.partner = true
 				m.close_popup()
-				G.say("%s says YES. You're partners now!" % c.name)))
+				G.say(Settings.T("%s says YES. You're partners now!") % c.name)))
 		col.add_child(m.btn("Say goodbye", m.close_popup))
 		v.add_child(col))
 
@@ -965,7 +965,7 @@ func rom_chat(id: String) -> void:
 				m.close_popup()
 				G.say("%s: %s %s" % [c.name, a[2], "(♥+)" if a[1] > 0 else "(♥-)" if a[1] < 0 else ""], false)
 				if stage(r) > before:
-					G.say("You and %s are now: %s." % [c.name, G.dialogue.stages[stage(r)]])))
+					G.say(Settings.T("You and %s are now: %s.") % [c.name, G.dialogue.stages[stage(r)]])))
 		v.add_child(col))
 
 
@@ -976,11 +976,11 @@ func rom_gift(id: String, what: String) -> void:
 	if what == "rec":
 		G.s.stock[c.likes] = int(G.s.stock[c.likes]) - 1
 		bump(r, 12)
-		G.say("%s hugs the %s record. \"How did you KNOW?\" (♥+)" % [c.name, G.genre(c.likes).n], false)
+		G.say(Settings.T("%s hugs the %s record. \"How did you KNOW?\" (♥+)") % [c.name, G.genre(c.likes).n], false)
 	else:
 		G.s.cash -= 20 * K()
 		bump(r, 6)
-		G.say("%s smiles at the flowers. (♥+)" % c.name, false)
+		G.say(Settings.T("%s smiles at the flowers. (♥+)") % c.name, false)
 	m.close_popup()
 
 
@@ -1003,7 +1003,7 @@ func rom_date(id: String) -> void:
 				G.say("%s: %s (♥+)" % [c.name, c.dates[o[0]]], false)
 				if not r.get("dating", false) and r.a >= 75:
 					r.dating = true
-					G.say("%s takes your hand. You're officially dating!" % c.name), G.s.cash < cost))
+					G.say(Settings.T("%s takes your hand. You're officially dating!") % c.name), G.s.cash < cost))
 		col.add_child(m.btn("Maybe later", m.close_popup))
 		v.add_child(col))
 
@@ -1035,7 +1035,7 @@ func open_races() -> void:
 	if race == null:
 		race = _new_field()
 	m.popup("Tulip Turf robo-racing", func(v):
-		v.add_child(m.label("Cash %s · six robo-horses, one winner. Better form, shorter odds. A winning bet pays its odds plus your stake back." % money(G.s.cash), 15, Color("#93a8cc")))
+		v.add_child(m.label(Settings.T("Cash %s · six robo-horses, one winner. Better form, shorter odds. A winning bet pays its odds plus your stake back.") % money(G.s.cash), 15, Color("#93a8cc")))
 		var view = RaceView.new(race.field)
 		view.clip_contents = true
 		if race.has("x"):
@@ -1051,7 +1051,7 @@ func open_races() -> void:
 			grid.add_theme_constant_override("h_separation", 8)
 			for i in race.field.size():
 				var h = race.field[i]
-				var b = m.btn("%d %s  %d/1" % [i + 1, h.n, h.odds], func(): race.pick = i; race.msg = "You like %s at %d/1." % [h.n, h.odds]; open_races())
+				var b = m.btn("%d %s  %d/1" % [i + 1, h.n, h.odds], func(): race.pick = i; race.msg = Settings.T("You like %s at %d/1.") % [h.n, h.odds]; open_races())
 				b.toggle_mode = true
 				b.button_pressed = race.pick == i
 				b.add_theme_color_override("font_color", Color(h.c))
@@ -1072,7 +1072,7 @@ func _race_go(amt: float, view, msg: Label) -> void:
 	race.bet = amt
 	race.st = "run"
 	var h = race.field[race.pick]
-	msg.text = "And they're off! You've got %s on %s." % [money(amt), h.n]
+	msg.text = Settings.T("And they're off! You've got %s on %s.") % [money(amt), h.n]
 	# hide the betting buttons while the race runs
 	for c in view.get_parent().get_children():
 		if c is GridContainer or c is HBoxContainer:
@@ -1096,12 +1096,12 @@ func _race_end(w: int, view) -> void:
 		var pay = race.bet * (h.odds + 1)
 		G.s.cash += pay
 		m.punch(0.05)
-		race.msg = "%s WINS! You collect %s at %d/1." % [h.n, money(pay), h.odds]
+		race.msg = Settings.T("%s WINS! You collect %s at %d/1.") % [h.n, money(pay), h.odds]
 		if h.odds >= 8:
 			G.s.flags.longshot = 1
 			G.s.rep = minf(100, G.s.rep + 1)
 			race.msg += " The whole canal heard about that longshot. +1 rep."
 	else:
-		race.msg = "%s wins. Your %s fades in the stretch. Better luck next race." % [h.n, race.field[race.pick].n]
+		race.msg = Settings.T("%s wins. Your %s fades in the stretch. Better luck next race.") % [h.n, race.field[race.pick].n]
 	race.st = "done"
 	open_races()

@@ -171,7 +171,7 @@ func _process(dt: float) -> void:
 				order.append(i)
 				if order.size() == 1:
 					fin_t = t
-					call_out.emit("%s wins it!" % h.n)
+					call_out.emit(Settings.T("%s wins it!") % h.n)
 					done.emit(i)
 		var lead = 0
 		for i in horses.size():
@@ -220,7 +220,7 @@ func _draw() -> void:
 			var cy = fmod(k * 13.0 + since * (18 + k % 5 * 6), VH + 10) - 6
 			Rr(cx, cy, 1, 1, Color(["#ff4fd8", "#4ff3ff", "#c6ff4f", "#ffd24f", "#ffffff"][k % 5]))
 		var font = PIXF
-		var txt = "%s WINS!" % horses[w].n.to_upper()
+		var txt = Settings.T("%s WINS!") % horses[w].n.to_upper()
 		var fs = 20
 		var tw = font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		var bx = (VW * K - tw) / 2.0

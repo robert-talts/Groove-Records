@@ -770,7 +770,7 @@ func _arrive_with(a: Dictionary) -> void:
 			if id == null:
 				Game.say("Empty crate. Pick a genre for it in the Stock tab.", false)
 			elif Game.buy_crate(id, 1):
-				Game.say("You restock the %s crate (+50)." % Game.genre(id).n, false)
+				Game.say(Settings.T("You restock the %s crate (+50).") % Game.genre(id).n, false)
 		"dance":
 			pl.dance = true
 			Game.say("You hit the dance floor!", false)
@@ -806,7 +806,7 @@ func _arrive_with(a: Dictionary) -> void:
 				Game.s.cash -= pc
 				give("waffle")
 				Sfx.play("coin", -8)
-				Game.say("A paper boat of poffertjes, buried in powdered sugar (%s). Perfect." % Game.money(pc), false)
+				Game.say(Settings.T("A paper boat of poffertjes, buried in powdered sugar (%s). Perfect.") % Game.money(pc), false)
 		"clexit": _leave_club()
 		"dealer": _dealer_offer()
 		"stairs":
@@ -897,7 +897,7 @@ func _spot(id: String) -> void:
 			give("kroket", 20.0)
 			Game.say(["You drop in a coin and pull open a little window. A hot croquette. Careful, it's lava inside.", "Click, flap, croquette. The most Amsterdam meal there is.", "You pick the fries this time. Mayo, obviously."].pick_random(), false)
 		else:
-			Game.say("Not even %s for a croquette? Rough day." % Game.money(price), false)
+			Game.say(Settings.T("Not even %s for a croquette? Rough day.") % Game.money(price), false)
 	elif id == "avond":
 		act.open_avond()
 	elif id == "vgm":
@@ -956,9 +956,9 @@ func _go_club() -> void:
 		club_prev_station = Music.station
 		Music.tune(3 - Music.station, Music.STATIONS.size())
 	if C.owned:
-		Game.say("Welcome back to %s. The floor's packed." % C.name, false)
+		Game.say(Settings.T("Welcome back to %s. The floor's packed.") % C.name, false)
 	elif int(C.seen) == 1:
-		Game.say("The bass hits you before the door even closes. %s is packed wall to wall." % C.name, false)
+		Game.say(Settings.T("The bass hits you before the door even closes. %s is packed wall to wall.") % C.name, false)
 	elif int(C.seen) == 2:
 		_club_offer.call_deferred()
 
@@ -973,11 +973,11 @@ func _leave_club() -> void:
 
 func _club_offer() -> void:
 	var price = Game.club_price()
-	popup("%s is for sale" % Game.s.club.name, func(v):
-		v.add_child(label("The owner leans over the bar: \"I'm getting too old for six a.m. closing times. Trouw could be yours for %s. You'd run the door, the bar and the bookings.\"" % Game.money(price), 18))
+	popup(Settings.T("%s is for sale") % Game.s.club.name, func(v):
+		v.add_child(label(Settings.T("The owner leans over the bar: \"I'm getting too old for six a.m. closing times. Trouw could be yours for %s. You'd run the door, the bar and the bookings.\"") % Game.money(price), 18))
 		v.add_child(label("Owning it: pick the entry price, hire bartenders, bouncers and a resident DJ, and keep the beer stocked. It pays out every night.", 15, Color("#93a8cc")))
 		var h = HBoxContainer.new()
-		h.add_child(btn("Buy it (%s)" % Game.money(price), func():
+		h.add_child(btn(Settings.T("Buy it (%s)") % Game.money(price), func():
 			if Game.buy_club():
 				close_popup()
 				_club_rename(true)
@@ -985,7 +985,7 @@ func _club_offer() -> void:
 		h.add_child(btn("Not now", close_popup))
 		v.add_child(h)
 		if Game.s.cash < price:
-			v.add_child(label("You need %s more. The FOR SALE sign stays up; tap it any time." % Game.money(price - Game.s.cash), 14, Color("#ff8a8a"))))
+			v.add_child(label(Settings.T("You need %s more. The FOR SALE sign stays up; tap it any time.") % Game.money(price - Game.s.cash), 14, Color("#ff8a8a"))))
 
 
 func _club_rename(first := false) -> void:
@@ -1001,7 +1001,7 @@ func _club_rename(first := false) -> void:
 			var nm = le.text.strip_edges()
 			Game.s.club.name = nm if nm != "" else "De Pers"
 			close_popup()
-			Game.say("The neon goes up: %s." % Game.s.club.name, false)
+			Game.say(Settings.T("The neon goes up: %s.") % Game.s.club.name, false)
 			tab = "club"
 			_rebuild())))
 
@@ -1015,14 +1015,14 @@ func give(item: String, secs := 30.0) -> void:
 func _dealer_offer() -> void:
 	var c = roundf(20 * Game.K())
 	talk([["Guy in a hoodie", ["Psst. Hey. You going to the rave tonight?", "Psst. Over here. Don't look at the drone.", "Yo, record man. You look like you need the colours turned up."].pick_random()],
-		["Guy in a hoodie", "Space E. Fresh off the orbital shuttle. Makes the lasers sing, man. %s." % Game.money(c)]], _dealer_choice.bind(c))
+		["Guy in a hoodie", Settings.T("Space E. Fresh off the orbital shuttle. Makes the lasers sing, man. %s.") % Game.money(c)]], _dealer_choice.bind(c))
 
 
 func _dealer_choice(c: float) -> void:
 	popup("A guy in a hoodie", func(v):
 		v.add_child(label("He holds out a tiny glowing capsule.", 18))
 		var h = HBoxContainer.new()
-		h.add_child(btn("Buy one and take it (%s)" % Game.money(c), func():
+		h.add_child(btn(Settings.T("Buy one and take it (%s)") % Game.money(c), func():
 			Game.s.cash -= c
 			Game.rave = 10.0
 			close_popup()
@@ -1070,10 +1070,10 @@ func _uva() -> void:
 	var taken = int(Game.s.get("lecture_m", -1)) == int(Game.s.m)
 	var lec = LECTURES[int(Game.s.m) % LECTURES.size()]
 	popup("Universiteit van Amsterdam", func(v):
-		v.add_child(label("Students spill down the steps between classes. A board by the door lists today's guest lecture: \"%s\"." % lec[0], 16))
+		v.add_child(label(Settings.T("Students spill down the steps between classes. A board by the door lists today's guest lecture: \"%s\".") % lec[0], 16))
 		var row = HBoxContainer.new()
 		row.add_theme_constant_override("separation", 12)
-		row.add_child(btn("Attend the lecture (%s)" % Game.money(c) if not taken else "Already went this month", func():
+		row.add_child(btn(Settings.T("Attend the lecture (%s)") % Game.money(c) if not taken else "Already went this month", func():
 			close_popup()
 			Game.s.cash -= c
 			Game.s.lecture_m = Game.s.m
@@ -1127,7 +1127,7 @@ func _mount(k: String) -> void:
 		pl.pos = Vector2(street.park.car, street.LANE_E)
 		var mc = street.my_car()
 		Sfx.play("moto", -4, 0.7)
-		Game.say("You slide into the %s. The dash lights up pink and the engine purrs." % (mc[1] if mc != null else "car"), false)
+		Game.say(Settings.T("You slide into the %s. The dash lights up pink and the engine purrs.") % (mc[1] if mc != null else "car"), false)
 		return
 	Sfx.play({"moto": "moto", "skate": "board", "bike": "bike_bell"}.get(k, "board"), -2)
 	Game.say("VRRRM. The motorcycle roars to life." if k == "moto" else "You kick off on your skateboard." if k == "skate" else "You hop on your bike. Ring ring!", false)
@@ -1136,6 +1136,14 @@ func _mount(k: String) -> void:
 func _dismount() -> void:
 	if pl.ride != "":
 		street.park[pl.ride] = pl.pos.x
+		# near a bike rack: lock the bike into the free slot at the end of it
+		if pl.ride == "bike" and pl.scene == "out":
+			for rx in street.BIKE_RACKS:
+				if absf(pl.pos.x - rx) < 26:
+					street.park.bike = rx + 18.0
+					Sfx.play("click", -6, 0.7)
+					Game.say("You lock your bike to the rack. Click it any time to ride again.", false)
+					break
 		pl.ride = ""
 		pl.pos.y = 113
 
@@ -1468,16 +1476,16 @@ func rob_event() -> void:
 			var bounty = roundf(500 * k)
 			Game.s.cash += bounty
 			Game.s.rep = minf(100, Game.s.rep + 6)
-			return "BANG! The robber drops. A police drone hauls him off, and there's a %s reward. +6 rep." % Game.money(bounty)])
+			return Settings.T("BANG! The robber drops. A police drone hauls him off, and there's a %s reward. +6 rep.") % Game.money(bounty)])
 	if Game.staff("guard") > 0:
 		o.append(["Signal your security mech", func():
 			shop.robber.st = "down"; shop.robber.t = 0.0
 			Game.s.rep = minf(100, Game.s.rep + 3)
 			return "Your security mech tackles him. Police are on the way. +3 rep."])
-	o.append(["Hand over the cash (%s)" % Game.money(take), func():
+	o.append([Settings.T("Hand over the cash (%s)") % Game.money(take), func():
 		Game.s.cash -= take
 		shop.robber.st = "flee"
-		return "He grabs %s and runs out into the rain." % Game.money(take)])
+		return Settings.T("He grabs %s and runs out into the rain.") % Game.money(take)])
 	if Game.up("gun") == 0 and Game.staff("guard") == 0:
 		o.append(["Refuse and stare him down", func():
 			shop.robber.st = "flee"
@@ -1522,7 +1530,7 @@ func _globe_info() -> void:
 	var total = 0.0
 	for id in Game.s.br:
 		total += float(Game.s.br_last.get(id, 0.0))
-	globe_info.add_child(label("Branches: %d · last month %s" % [Game.s.br.values().filter(func(x): return int(x) > 0).size(), Game.money(total)], 15, Color("#93a8cc")))
+	globe_info.add_child(label(Settings.T("Branches: %d · last month %s") % [Game.s.br.values().filter(func(x): return int(x) > 0).size(), Game.money(total)], 15, Color("#93a8cc")))
 	var city = null
 	for c in Game.CITIES:
 		if c.id == globe_sel:
@@ -1545,21 +1553,21 @@ func _globe_info() -> void:
 	pc.clicked.connect(_city_postcard.bind(city.id))
 	globe_info.add_child(pc)
 	var genres = ", ".join(city.g.map(func(x): return Game.genre(x).n))
-	globe_info.add_child(label("Loves %s" % genres, 16))
-	globe_info.add_child(label("City fit %d%%" % int(Game.fit(city, y) * 100), 16))
+	globe_info.add_child(label(Settings.T("Loves %s") % genres, 16))
+	globe_info.add_child(label(Settings.T("City fit %d%%") % int(Game.fit(city, y) * 100), 16))
 	if lv:
-		globe_info.add_child(label("Last month %s%s" % [Game.money(Game.s.br_last.get(city.id, 0)), " · manager hired" if Game.s.mgr.has(city.id) else ""], 16))
+		globe_info.add_child(label(Settings.T("Last month %s%s") % [Game.money(Game.s.br_last.get(city.id, 0)), " · manager hired" if Game.s.mgr.has(city.id) else ""], 16))
 	else:
-		globe_info.add_child(label("Estimated %s a month" % Game.money(Game.br_est(city, 1, y)), 16))
+		globe_info.add_child(label(Settings.T("Estimated %s a month") % Game.money(Game.br_est(city, 1, y)), 16))
 	if lv < 3:
 		var cost = Game.branch_cost(city, lv)
 		var b = btn(("Expand for " if lv else "Open a branch for ") + Game.money(cost), func(): Game.open_branch(city.id); _globe_info())
 		b.disabled = Game.s.cash < cost or (lv == 0 and Game.s.rep < need)
 		globe_info.add_child(b)
 		if lv == 0 and Game.s.rep < need:
-			globe_info.add_child(label("Needs rep %d." % need, 14, Color("#ff8a6a")))
+			globe_info.add_child(label(Settings.T("Needs rep %d.") % need, 14, Color("#ff8a6a")))
 	if lv > 0 and not Game.s.mgr.has(city.id):
-		globe_info.add_child(btn("Hire a manager (%s a month)" % Game.money(Game.MGR_WAGE * k * Game.BILL), func(): Game.hire_mgr(city.id); _globe_info()))
+		globe_info.add_child(btn(Settings.T("Hire a manager (%s a month)") % Game.money(Game.MGR_WAGE * k * Game.BILL), func(): Game.hire_mgr(city.id); _globe_info()))
 
 
 ## A special visitor at the counter: their lines in the dialogue box, then what the visit does.
@@ -1582,7 +1590,7 @@ func _vip_after(c: Dictionary) -> void:
 			var gid = Game.s.slots.filter(func(x): return x != null)
 			var g = gid[0] if gid.size() > 0 else "rock"
 			Game.s.stock[g] = int(Game.s.stock.get(g, 0)) + 40
-			Game.say("Henk's box: 40 of Mom's old %s records added to the crate." % Game.genre(g).n)
+			Game.say(Settings.T("Henk's box: 40 of Mom's old %s records added to the crate.") % Game.genre(g).n)
 			done.call()
 		"mira":
 			popup("Mira", func(pv):
@@ -1612,7 +1620,7 @@ func _vip_after(c: Dictionary) -> void:
 			if decor >= 4 and Game.vibe() < 40:
 				var fine = roundf(250 * k)
 				Game.s.cash -= fine
-				talk([["City inspector", "Too much clutter for the crowd you draw, and that gravity lounge is a fire hazard. That's a %s fine." % Game.money(fine)]], done)
+				talk([["City inspector", Settings.T("Too much clutter for the crowd you draw, and that gravity lounge is a fire hazard. That's a %s fine.") % Game.money(fine)]], done)
 			else:
 				talk([["City inspector", "Clean exits, sensible wiring. You pass. Your mother ran a tidy shop too."]], done)
 		"kosmo":
@@ -1669,7 +1677,7 @@ func _city_postcard(id: String) -> void:
 		pc.custom_minimum_size = Vector2(1024, 576)
 		v.add_child(pc)
 		var genres = ", ".join(city.g.map(func(x): return Game.genre(x).n))
-		v.add_child(label(("Last month %s. " % Game.money(Game.s.br_last.get(id, 0)) if lv else "No branch here yet. ") + "Locals love %s." % genres, 16, Color("#93a8cc")))
+		v.add_child(label((Settings.T("Last month %s. ") % Game.money(Game.s.br_last.get(id, 0)) if lv else "No branch here yet. ") + Settings.T("Locals love %s.") % genres, 16, Color("#93a8cc")))
 		v.add_child(btn("Back to the world map", func(): globe_sel = id; _world_map())))
 	if overlay:
 		overlay.custom_minimum_size = Vector2(1080, 0)
@@ -1682,18 +1690,18 @@ func _toggle_dog_walk() -> void:
 		if not pl.walk_on:
 			_toggle_walk()
 		street.dog = {"x": pl.pos.x, "y": pl.pos.y, "walk": 0.0, "dir": 1, "sniff": 0.0}
-		Game.say("%s grabs his leash and spins in circles. Head out the door for a walk!" % Game.s.pets.dog.n, false)
+		Game.say(Settings.T("%s grabs his leash and spins in circles. Head out the door for a walk!") % Game.s.pets.dog.n, false)
 	else:
-		Game.say("Walk's over. %s trots back to his spot." % Game.s.pets.dog.n, false)
+		Game.say(Settings.T("Walk's over. %s trots back to his spot.") % Game.s.pets.dog.n, false)
 
 
 func _pet_popup(k: String) -> void:
 	var P0 = Game.s.pets[k]
 	var h = int(P0.h)
-	popup("%s the %s" % [P0.n, k], func(v):
-		v.add_child(label(("Tail going a mile a minute." if k == "dog" else "Purring like a tiny engine.") if h >= 60 else ("Staring at the empty bowl. Pointedly." if h < 25 else "Doing fine, but would not say no to a snack.") + " Fullness: %d%%." % h, 18))
+	popup(Settings.T("%s the %s") % [P0.n, k], func(v):
+		v.add_child(label(("Tail going a mile a minute." if k == "dog" else "Purring like a tiny engine.") if h >= 60 else ("Staring at the empty bowl. Pointedly." if h < 25 else "Doing fine, but would not say no to a snack.") + Settings.T(" Fullness: %d%%.") % h, 18))
 		var row = HBoxContainer.new()
-		row.add_child(btn("Feed (%s)" % Game.money(6 * Game.K()), func():
+		row.add_child(btn(Settings.T("Feed (%s)") % Game.money(6 * Game.K()), func():
 			if Game.feed(k):
 				shop.go_bowl(k)
 			close_popup(), h > 90))
@@ -1805,7 +1813,7 @@ func _build_ui() -> void:
 	var tabs = HBoxContainer.new()
 	v.add_child(tabs)
 	for t in ["stock", "shop", "staff", "pets", "party", "chain", "goals", "research", "charts", "club", "houseboat"]:
-		var tb = btn(t.capitalize(), func(): tab = t; _rebuild())
+		var tb = btn(Settings.T(t.capitalize()), func(): tab = t; _rebuild())
 		tb.icon = UiArt.icon(t, Color("#4ff3ff"), 2)
 		tabs.add_child(tb)
 		if t == "club":
@@ -1829,7 +1837,7 @@ func _build_ui() -> void:
 
 
 func _hud() -> void:
-	lbl.Date.text = "%s · Day %d" % [Game.date_str(Game.s.m), Game.day_i() + 1]
+	lbl.Date.text = Settings.T("%s · Day %d") % [Game.date_str(Game.s.m), Game.day_i() + 1]
 	shown_cash = lerpf(shown_cash, Game.s.cash, 0.18) if absf(shown_cash - Game.s.cash) > 1 else Game.s.cash
 	lbl.Cash.text = Game.money(shown_cash)
 	lbl.Cash.add_theme_color_override("font_color", Color("#ff5a6a") if Game.s.cash < 0 else Color("#4ff3ff"))
@@ -1844,7 +1852,7 @@ func _hud() -> void:
 	dance_btn.visible = pl.walk_on
 	dance_btn.text = "Stop dancing" if pl.dance else "Dance"
 	smoke_btn.visible = n > 0
-	smoke_btn.text = "Smoke (%d)" % n
+	smoke_btn.text = Settings.T("Smoke (%d)") % n
 
 
 ## Cycle the Walkman headphone colour.
@@ -1858,7 +1866,7 @@ func _cycle_hp() -> void:
 	var nx = cols[(i + 1) % cols.size()]
 	Game.s.hp = nx[0]
 	hp_btn.add_theme_color_override("font_color", Color(nx[0]))
-	Game.say("%s headphones on." % nx[1], false)
+	Game.say(Settings.T("%s headphones on.") % nx[1], false)
 
 
 func _tune(d: int) -> void:
@@ -1888,15 +1896,15 @@ func _dj_chatter() -> void:
 	var f = Game.dayf()
 	var tod = "this morning" if f < 0.3 else "this afternoon" if f < 0.6 else "tonight"
 	var lines = [
-		"That was %s. And this next one is %s, only on %s!" % [prev, now, S.n],
-		"Beep boop, Amsterdam. %s here %s. Coming up: %s." % [dj, tod, now],
-		"This next song goes out to everyone down at %s on the canal. Here's %s." % [Game.s.name, now],
-		"%s %s, and it's %s. Here's %s." % [S.n, "keeping you dry" if street.rainy() else "keeping it warm", Game.date_str(Game.s.m), now],
-		"My circuits are tingling. Turn it up for %s!" % now,
-		"Request line is open. A listener with 400 implants asked for %s. Who am I to say no?" % now,
+		Settings.T("That was %s. And this next one is %s, only on %s!") % [prev, now, S.n],
+		Settings.T("Beep boop, Amsterdam. %s here %s. Coming up: %s.") % [dj, tod, now],
+		Settings.T("This next song goes out to everyone down at %s on the canal. Here's %s.") % [Game.s.name, now],
+		Settings.T("%s %s, and it's %s. Here's %s.") % [S.n, "keeping you dry" if street.rainy() else "keeping it warm", Game.date_str(Game.s.m), now],
+		Settings.T("My circuits are tingling. Turn it up for %s!") % now,
+		Settings.T("Request line is open. A listener with 400 implants asked for %s. Who am I to say no?") % now,
 	]
 	if Game.s.club.owned:
-		lines.append("Big night at %s tonight, they tell me. Warm up with %s." % [Game.s.club.name, now])
+		lines.append(Settings.T("Big night at %s tonight, they tell me. Warm up with %s.") % [Game.s.club.name, now])
 	dj_line = "%s: \"%s\"" % [dj, lines.pick_random()]
 	dj_t = 7.0
 	Game.say("On the radio · " + dj_line, false)
@@ -1908,7 +1916,7 @@ func _radio_ui() -> void:
 		radio_lbl.text = "ON AIR  " + dj_line
 		return
 	var S = Music.STATIONS[Music.station]
-	radio_lbl.text = "RADIO  %s  ·  %s" % [S.n, ("Now playing: %s · %s" % [Music.trk.name, S.d]) if Music.on and not Music.trk.is_empty() else "off · " + S.d]
+	radio_lbl.text = Settings.T("RADIO  %s  ·  %s") % [S.n, (Settings.T("Now playing: %s · %s") % [Music.trk.name, S.d]) if Music.on and not Music.trk.is_empty() else "off · " + S.d]
 
 
 func _menu_open() -> bool:
@@ -1970,7 +1978,7 @@ func _rebuild() -> void:
 				b.toggle_mode = true
 				b.button_pressed = Game.s.price == i
 				pr.add_child(b)
-			pr.add_child(label("   LP €%.2f  ·  a crate of 50 costs %s" % [Game.lp(y) * Game.PRICES[Game.s.price].mult, Game.money(Game.crate_cost())], 15, Color("#93a8cc")))
+			pr.add_child(label(Settings.T("   LP €%.2f  ·  a crate of 50 costs %s") % [Game.lp(y) * Game.PRICES[Game.s.price].mult, Game.money(Game.crate_cost())], 15, Color("#93a8cc")))
 			content.add_child(pr)
 			for i in Game.s.slots.size():
 				var id = Game.s.slots[i]
@@ -1987,16 +1995,16 @@ func _rebuild() -> void:
 					var u = int(Game.s.stock.get(id, 0))
 					var d = Game.pop(g, y) - Game.pop(g, y - 0.5)
 					var trend = "rising" if d > 0.03 else "falling" if d < -0.03 else "steady"
-					_row(Color(g.c), g.n, "%d in crate%s · %d%% of demand, %s" % [u, " (low!)" if u < 20 else "", int(Game.pop(g, y) / tot * 100), trend],
+					_row(Color(g.c), g.n, Settings.T("%d in crate%s · %d%% of demand, %s") % [u, " (low!)" if u < 20 else "", int(Game.pop(g, y) / tot * 100), trend],
 						[btn("+1 crate", func(): Game.buy_crate(id, 1)), btn("+3", func(): Game.buy_crate(id, 3)), btn("Clear", Game.clear_slot.bind(i))])
 			# cassettes, sold from the tape wall
 			var share = int(Game.tape_share(y) * 100)
 			if Game.up("cass") > 0:
 				var tu = int(Game.s.get("tapes", 0))
-				_row(Color("#e8f4ff"), "Cassettes", "%d on the wall%s · %s each · a box of %d costs %s · about %d%% of shoppers want tapes" % [tu, " (low!)" if tu < 10 else "", Game.money(Game.tape_price() * Game.PRICES[Game.s.price].mult), Game.TAPE_BOX, Game.money(Game.tape_box_cost()), share],
+				_row(Color("#e8f4ff"), "Cassettes", Settings.T("%d on the wall%s · %s each · a box of %d costs %s · about %d%% of shoppers want tapes") % [tu, " (low!)" if tu < 10 else "", Game.money(Game.tape_price() * Game.PRICES[Game.s.price].mult), Game.TAPE_BOX, Game.money(Game.tape_box_cost()), share],
 					[btn("+1 box", func(): Game.buy_tapes(1)), btn("+3", func(): Game.buy_tapes(3))])
 			else:
-				_note("About %d%% of shoppers come in looking for cassettes. Build a Cassette wall in the Shop tab to sell them tapes." % share, Color("#93a8cc"))
+				_note(Settings.T("About %d%% of shoppers come in looking for cassettes. Build a Cassette wall in the Shop tab to sell them tapes.") % share, Color("#93a8cc"))
 		"shop":
 			if Game.up("decor") > 0:
 				var dr = HBoxContainer.new()
@@ -2007,7 +2015,7 @@ func _rebuild() -> void:
 					b.button_pressed = Game.s.decor == d.id
 					dr.add_child(b)
 				content.add_child(dr)
-			_note("Vibe %d. More vibe brings more shoppers." % Game.vibe())
+			_note(Settings.T("Vibe %d. More vibe brings more shoppers.") % Game.vibe())
 			for u in Game.UPGRADES:
 				if (u.has("need") and Game.up(u.need) == 0) or String(u.id).begins_with("hb_"):
 					continue
@@ -2015,7 +2023,7 @@ func _rebuild() -> void:
 				var mx = int(u.get("max", 1))
 				var c = Game.up_cost(u)
 				var owned = n >= mx
-				_row(Color("#2f8a5a") if owned else Color("#1e2742"), u.n + (" (%d/%d)" % [n, mx] if mx > 1 else ""), u.d + (" +%d vibe." % u.v if u.v > 0 else ""),
+				_row(Color("#2f8a5a") if owned else Color("#1e2742"), u.n + (" (%d/%d)" % [n, mx] if mx > 1 else ""), u.d + (Settings.T(" +%d vibe.") % u.v if u.v > 0 else ""),
 					([label("Owned", 16, Color("#5dff9a"))] + ([btn("Remove", Game.remove_upgrade.bind(u.id))] if Game.REMOVABLE.has(u.id) else [])) if owned else [btn("Buy " + Game.money(c), Game.buy_upgrade.bind(u.id), Game.s.cash < c)])
 		"staff":
 			for st in Game.STAFF:
@@ -2025,45 +2033,45 @@ func _rebuild() -> void:
 					bs.append(btn("Let go", Game.fire.bind(st.id)))
 				if n < st.max:
 					bs.append(btn("Hire", Game.hire.bind(st.id)))
-				_row(Color("#2f8a5a") if n > 0 else Color("#1e2742"), st.n + (" × %d" % n if st.max > 1 else " (hired)" if n > 0 else ""), "%s Wage %s/month." % [st.d, Game.money(st.w * k * (0.8 if Game.perk("union") else 1.0) * Game.BILL)], bs)
-			_note("You always work the register yourself. Checkout takes %.1fs per customer." % Game.serve_dur())
+				_row(Color("#2f8a5a") if n > 0 else Color("#1e2742"), st.n + (" × %d" % n if st.max > 1 else " (hired)" if n > 0 else ""), Settings.T("%s Wage %s/month.") % [st.d, Game.money(st.w * k * (0.8 if Game.perk("union") else 1.0) * Game.BILL)], bs)
+			_note(Settings.T("You always work the register yourself. Checkout takes %.1fs per customer.") % Game.serve_dur())
 		"pets":
 			for pid in ["dog", "cat"]:
 				var P0 = Game.s.pets[pid]
 				var h = int(P0.h)
-				_row(Color("#b07a3a") if pid == "dog" else Color("#e0883a"), "%s the %s" % [P0.n, pid], "Fullness %d%% · %s" % [h, "happy, +3 vibe" if h >= 60 else "starving, -3 vibe" if h < 20 else "getting hungry" if h < 40 else "content"],
+				_row(Color("#b07a3a") if pid == "dog" else Color("#e0883a"), Settings.T("%s the %s") % [P0.n, pid], Settings.T("Fullness %d%% · %s") % [h, "happy, +3 vibe" if h >= 60 else "starving, -3 vibe" if h < 20 else "getting hungry" if h < 40 else "content"],
 					[btn("Feed " + Game.money(6 * k), func(): if Game.feed(pid): shop.go_bowl(pid), h > 90), btn("Pet", func(): Game.pat(pid))])
 			_note("Happy pets add vibe. They get hungry about every month and a half. Tap them in the shop too." + (" Your auto-feeder keeps them fed." if Game.rd("feeder") else " Research the Pet Auto-Feeder to feed them automatically."))
 		"party":
 			_note("Throw one party a day. The shop goes dark, the lights come up and about three times the shoppers pour in.")
 			if Game.party != null:
-				_note("Party in full swing! %ds left · %d guests · %d records · %s" % [int(Game.party.t), Game.party.guests, Game.party.sold, Game.money(Game.party.rev)], Color("#ff4fd8"))
+				_note(Settings.T("Party in full swing! %ds left · %d guests · %d records · %s") % [int(Game.party.t), Game.party.guests, Game.party.sold, Game.money(Game.party.rev)], Color("#ff4fd8"))
 			var used = Game.s.done.has(Game.party_key())
 			var busy = Game.party != null or used
 			_row(Color("#ff4fd8"), "Record store party", "DJ, lasers, cheap synth-caf. +5 rep.", [btn("Throw it " + Game.money(400 * k), Game.throw_party.bind("store"), busy or Game.s.cash < 400 * k)])
 			var held = Game.s.slots.filter(func(x): return x != null)
 			for gid in held:
-				_row(Color(Game.genre(gid).c), "Album release party: new %s album" % Game.genre(gid).n, "Its fans turn up in force and the genre stays hot all month. +8 rep.", [btn("Throw it " + Game.money(700 * k), Game.throw_party.bind("release", gid), busy or Game.s.cash < 700 * k)])
+				_row(Color(Game.genre(gid).c), Settings.T("Album release party: new %s album") % Game.genre(gid).n, "Its fans turn up in force and the genre stays hot all month. +8 rep.", [btn("Throw it " + Game.money(700 * k), Game.throw_party.bind("release", gid), busy or Game.s.cash < 700 * k)])
 		"chain":
 			if Game.s.loan > 0:
-				_note("Owed to Don Vinnie: %s · vig %s a month, collected by Sal at month end · %d missed payment(s). Repay him at his booth in the Huis van Geluk." % [Game.money(Game.s.loan), Game.money(Game.vig_due()), int(Game.s.loan_strikes)], Color("#ff5a6a"))
+				_note(Settings.T("Owed to Don Vinnie: %s · vig %s a month, collected by Sal at month end · %d missed payment(s). Repay him at his booth in the Huis van Geluk.") % [Game.money(Game.s.loan), Game.money(Game.vig_due()), int(Game.s.loan_strikes)], Color("#ff5a6a"))
 			var nv = Game.s.vends.size()
-			_note("Street vending machines: you own %d of 6, earning about %s a month. Walk up to them on the canal street to buy one." % [nv, Game.money(Game.vend_income())])
+			_note(Settings.T("Street vending machines: you own %d of 6, earning about %s a month. Walk up to them on the canal street to buy one.") % [nv, Game.money(Game.vend_income())])
 			var need = mini(80, 40 + Game.s.br.size() * 5)
 			var wm = btn("Open the world map", _world_map)
 			wm.icon = UiArt.icon("chain", Color("#4ff3ff"), 2)
 			content.add_child(wm)
-			_note("Branches send profit every month based on your rep and each city's favourite genres. Managers add 25%%. %s" % ("You need rep %d to open your next branch." % need if Game.s.rep < need else ""))
+			_note(Settings.T("Branches send profit every month based on your rep and each city's favourite genres. Managers add 25%%. %s") % (Settings.T("You need rep %d to open your next branch.") % need if Game.s.rep < need else ""))
 			for c in Game.CITIES:
 				var lv = int(Game.s.br.get(c.id, 0))
 				var cost = Game.branch_cost(c, lv)
 				var bs = []
 				if lv > 0 and not Game.s.mgr.has(c.id):
-					bs.append(btn("Manager %s/mo" % Game.money(Game.MGR_WAGE * k * Game.BILL), Game.hire_mgr.bind(c.id)))
+					bs.append(btn(Settings.T("Manager %s/mo") % Game.money(Game.MGR_WAGE * k * Game.BILL), Game.hire_mgr.bind(c.id)))
 				if lv < 3:
 					bs.append(btn(("Expand " if lv else "Open ") + Game.money(cost), Game.open_branch.bind(c.id), Game.s.cash < cost or (lv == 0 and Game.s.rep < need)))
 				var genres = ", ".join(c.g.map(func(x): return Game.genre(x).n))
-				_row(Color("#2f8a5a") if lv else Color("#1e2742"), c.n + (" · " + ["", "Shop", "Megastore", "Flagship"][lv] if lv else ""), "Loves %s · city fit %d%% · %s" % [genres, int(Game.fit(c, y) * 100), ("last month " + Game.money(Game.s.br_last.get(c.id, 0))) if lv else ("est. %s/mo" % Game.money(Game.br_est(c, 1, y)))], bs)
+				_row(Color("#2f8a5a") if lv else Color("#1e2742"), c.n + (" · " + ["", "Shop", "Megastore", "Flagship"][lv] if lv else ""), Settings.T("Loves %s · city fit %d%% · %s") % [genres, int(Game.fit(c, y) * 100), ("last month " + Game.money(Game.s.br_last.get(c.id, 0))) if lv else (Settings.T("est. %s/mo") % Game.money(Game.br_est(c, 1, y)))], bs)
 		"houseboat":
 			if Game.up("hboat") == 0:
 				_note("Buy the houseboat in the Shop tab first. Then kit out the cabin from here.")
@@ -2086,17 +2094,17 @@ func _rebuild() -> void:
 				if S.union.has(mem[0]):
 					names.append(mem[1])
 			if Story.done("landlord"):
-				_note("Canal Traders Union %d/%d: %s · rent pressure x%.2f" % [Story.union_size(), Story.UNION_TARGET, ", ".join(names) if names.size() > 0 else "nobody yet", Story.rent_mult()], Color("#93a8cc"))
+				_note(Settings.T("Canal Traders Union %d/%d: %s · rent pressure x%.2f") % [Story.union_size(), Story.UNION_TARGET, ", ".join(names) if names.size() > 0 else "nobody yet", Story.rent_mult()], Color("#93a8cc"))
 			if int(S.tape) > 0:
 				var pr = HBoxContainer.new()
-				pr.add_child(label("Mom's lost album: %d of 4 tapes%s   " % [int(S.tape), " · pressed!" if S.pressed else ""], 15, Color("#ffd27a")))
+				pr.add_child(label(Settings.T("Mom's lost album: %d of 4 tapes%s   ") % [int(S.tape), " · pressed!" if S.pressed else ""], 15, Color("#ffd27a")))
 				if int(S.tape) >= 4 and not S.pressed:
-					pr.add_child(btn("Press the album (%s)" % Game.money(Story.press_cost()), func(): Story.press(self); _rebuild(), Game.s.cash < Story.press_cost()))
+					pr.add_child(btn(Settings.T("Press the album (%s)") % Game.money(Story.press_cost()), func(): Story.press(self); _rebuild(), Game.s.cash < Story.press_cost()))
 				content.add_child(pr)
-			content.add_child(label("%d goals" % (2070 + Game.s.m / 12), 16, Color("#c6ff4f")))
+			content.add_child(label(Settings.T("%d goals") % (2070 + Game.s.m / 12), 16, Color("#c6ff4f")))
 			for g in Game.s.goals:
 				_row(Color("#2f8a5a") if g.done else Color("#1e2742"), g.t, "Complete" if g.done else "%d / %d" % [int(minf(g.n, Game.goal_prog(g))), int(g.n)], [])
-			_note("Career rank: %s · %d goals done. Goals reset every January and pay cash and reputation." % [Game.rank(), Game.s.goals_done])
+			_note(Settings.T("Career rank: %s · %d goals done. Goals reset every January and pay cash and reputation.") % [Game.rank(), Game.s.goals_done])
 			var got = []
 			var todo = []
 			for a in Achievements.LIST:
@@ -2104,7 +2112,7 @@ func _rebuild() -> void:
 					got.append(a.n)
 				else:
 					todo.append("%s (%s)" % [a.n, a.d])
-			_note("Achievements %d/%d: %s" % [got.size(), Achievements.LIST.size(), ", ".join(got) if got.size() > 0 else "none yet"], Color("#ffd24f"))
+			_note(Settings.T("Achievements %d/%d: %s") % [got.size(), Achievements.LIST.size(), ", ".join(got) if got.size() > 0 else "none yet"], Color("#ffd24f"))
 			if todo.size() > 0:
 				_note("Still to get: " + ", ".join(todo.slice(0, 6)) + (" ..." if todo.size() > 6 else ""))
 			var ps = []
@@ -2119,20 +2127,20 @@ func _rebuild() -> void:
 			_note("Romance · " + " · ".join(rs))
 		"research":
 			if Game.s.res.cur != "":
-				_note("Researching: %s · %d day(s) left" % [Game.s.res.cur, Game.s.res.left], Color("#4ff3ff"))
+				_note(Settings.T("Researching: %s · %d day(s) left") % [Game.s.res.cur, Game.s.res.left], Color("#4ff3ff"))
 			for r in Game.RESEARCH:
 				var done = Game.rd(r.id)
 				var locked = r.has("req") and not Game.rd(r.req)
 				var c = r.c * k
-				_row(Color("#2f8a5a") if done else Color("#1e2742"), r.n, r.d + (" · needs %s" % r.req if locked else ""),
-					[label("Done", 16, Color("#5dff9a"))] if done else [btn("Research %s · %d days" % [Game.money(c), r.mo], Game.start_research.bind(r.id), locked or Game.s.res.cur != "" or Game.s.cash < c)])
+				_row(Color("#2f8a5a") if done else Color("#1e2742"), r.n, r.d + (Settings.T(" · needs %s") % r.req if locked else ""),
+					[label("Done", 16, Color("#5dff9a"))] if done else [btn(Settings.T("Research %s · %d days") % [Game.money(c), r.mo], Game.start_research.bind(r.id), locked or Game.s.res.cur != "" or Game.s.cash < c)])
 		"club":
 			var C: Dictionary = Game.s.club
 			if not C.owned:
 				_note("You don't own a club yet. Visit the old printing house past the Huis van Geluk.")
 				return
 			var hdr = HBoxContainer.new()
-			hdr.add_child(label("%s  ·  rep %d  ·  %d beers, %d wines, %d cocktails in stock" % [C.name, int(C.rep), int(C.beer), int(C.get("wine", 0)), int(C.get("cock", 0))], 16, Color("#ff4fd8")))
+			hdr.add_child(label(Settings.T("%s  ·  rep %d  ·  %d beers, %d wines, %d cocktails in stock") % [C.name, int(C.rep), int(C.beer), int(C.get("wine", 0)), int(C.get("cock", 0))], 16, Color("#ff4fd8")))
 			hdr.add_child(btn("Rename", func(): _club_rename()))
 			content.add_child(hdr)
 			var er = HBoxContainer.new()
@@ -2147,16 +2155,16 @@ func _rebuild() -> void:
 			content.add_child(er)
 			if not C.get("balcony", false):
 				var bc = Game.balcony_cost()
-				_row(Color("#ff4fd8"), "Balcony", "A mezzanine above the floor: +150 capacity, a bigger crowd, a little rep, and somewhere for the smokers. %s" % Game.money(bc),
+				_row(Color("#ff4fd8"), "Balcony", Settings.T("A mezzanine above the floor: +150 capacity, a bigger crowd, a little rep, and somewhere for the smokers. %s") % Game.money(bc),
 					[btn("Build it", func(): Game.buy_balcony(), Game.s.cash < bc)])
 			# the bar: beer, and wine and cocktails once you order some (they go on the menu)
 			var auto = int(C.staff.get("mgr", 0)) > 0
 			for d in Game.DRINKS:
 				var cc = d.cost * Game.K()
 				var on = d.id == "beer" or C.get("menu", {}).get(d.id, false)
-				var info = "%d in stock · a %s of %d costs %s · %s a drink" % [int(C.get(d.id, 0)), d.unit, d.size, Game.money(cc), Game.money(d.price * Game.K())]
+				var info = Settings.T("%d in stock · a %s of %d costs %s · %s a drink") % [int(C.get(d.id, 0)), d.unit, d.size, Game.money(cc), Game.money(d.price * Game.K())]
 				if not on:
-					info = "Not on the menu yet. Order a %s of %d (%s) to start selling it at %s a drink. Guests who want it settle for beer, or nothing." % [d.unit, d.size, Game.money(cc), Game.money(d.price * Game.K())]
+					info = Settings.T("Not on the menu yet. Order a %s of %d (%s) to start selling it at %s a drink. Guests who want it settle for beer, or nothing.") % [d.unit, d.size, Game.money(cc), Game.money(d.price * Game.K())]
 				elif d.id == "cock":
 					info += " · takes the bartender twice as long"
 				if auto and on:
@@ -2179,7 +2187,7 @@ func _rebuild() -> void:
 			for w in Game.CLUB_STAFF:
 				var nn = int(C.staff.get(w.id, 0))
 				var mx = int(w.get("max", 6))
-				_row(Color("#3a5a7a"), ("%s × %d" % [w.n, nn]) if mx > 1 else (w.n + (" (hired)" if nn > 0 else "")), "%s · %s a night%s" % [w.d, Game.money(w.w * Game.K() * Game.NIGHT), " each" if mx > 1 else ""],
+				_row(Color("#3a5a7a"), ("%s × %d" % [w.n, nn]) if mx > 1 else (w.n + (" (hired)" if nn > 0 else "")), Settings.T("%s · %s a night%s") % [w.d, Game.money(w.w * Game.K() * Game.NIGHT), " each" if mx > 1 else ""],
 					[btn("Hire", Game.club_hire.bind(w.id, 1), nn >= mx), btn("Let go", Game.club_hire.bind(w.id, -1), nn <= 0)])
 			var L: Dictionary = C.last
 			if L.is_empty():
@@ -2187,7 +2195,7 @@ func _rebuild() -> void:
 			else:
 				var sv: Dictionary = L.get("served", {"beer": L.beers})
 				var drinks = ", ".join(Game.DRINKS.filter(func(d): return sv.has(d.id)).map(func(d): return "%d %s" % [int(sv[d.id]), {"beer": "beers", "wine": "wines", "cock": "cocktails"}[d.id]]))
-				_note("Last night: %d guests, %s · takings %s · wages & rent %s · net %s%s" % [int(L.guests), drinks, Game.money(L.rev), Game.money(L.costs), ("-" if float(L.net) < 0 else "") + Game.money(L.net),
+				_note(Settings.T("Last night: %d guests, %s · takings %s · wages & rent %s · net %s%s") % [int(L.guests), drinks, Game.money(L.rev), Game.money(L.costs), ("-" if float(L.net) < 0 else "") + Game.money(L.net),
 					(" · " + ", ".join(L.notes)) if L.notes.size() > 0 else ""], Color("#5dff9a") if L.net >= 0 else Color("#ff8a8a"))
 		"charts":
 			content.add_child(label("What people want, " + Game.date_str(Game.s.m), 16, Color("#c6ff4f")))
@@ -2209,7 +2217,7 @@ func _rebuild() -> void:
 				content.add_child(h)
 			var L: Dictionary = Game.s.last
 			if not L.is_empty():
-				_note("Last month (%s): sold %d records for %s · branches %s · vending %s · stock bought %s · rent %s · wages %s · net %s · walked out %d" % [L.label, int(L.sold), Game.money(L.rev), Game.money(L.get("br", 0)), Game.money(L.get("vend", 0)), Game.money(L.get("goods", 0)), Game.money(L.rent), Game.money(L.wages), ("-" if float(L.net) < 0 else "") + Game.money(L.net), int(L.angry)],
+				_note(Settings.T("Last month (%s): sold %d records for %s · branches %s · vending %s · stock bought %s · rent %s · wages %s · net %s · walked out %d") % [L.label, int(L.sold), Game.money(L.rev), Game.money(L.get("br", 0)), Game.money(L.get("vend", 0)), Game.money(L.get("goods", 0)), Game.money(L.rent), Game.money(L.wages), ("-" if float(L.net) < 0 else "") + Game.money(L.net), int(L.angry)],
 					Color("#5dff9a") if float(L.net) >= 0 else Color("#ff8a8a"))
 			for line in Game.s.log:
 				_note(line)
@@ -2284,7 +2292,7 @@ func _title() -> void:
 	var items = []
 	if latest > 0:
 		var inf = Game.slot_info(latest)
-		items.append(["Continue: %s, %s" % [inf.name, inf.date], func(): _load_slot(latest)])
+		items.append([Settings.T("Continue: %s, %s") % [inf.name, inf.date], func(): _load_slot(latest)])
 	items.append(["New game", _new_game])
 	if latest > 0:
 		items.append(["Load game", _load_menu])
@@ -2361,7 +2369,7 @@ func _title_backdrop() -> void:
 
 func _slot_label(i: int) -> String:
 	var inf = Game.slot_info(i)
-	return "Slot %d: empty" % i if inf.is_empty() else "Slot %d: %s · %s · %s · %s played" % [i, inf.name, inf.date, Game.money(inf.cash), Game.played_str(inf.played)]
+	return Settings.T("Slot %d: empty") % i if inf.is_empty() else Settings.T("Slot %d: %s · %s · %s · %s played") % [i, inf.name, inf.date, Game.money(inf.cash), Game.played_str(inf.played)]
 
 
 func _load_slot(i: int) -> void:
@@ -2457,6 +2465,19 @@ func _settings() -> void:
 		sl.value_changed.connect(func(x): Settings.set_v("music_vol", x))
 		mrow.add_child(sl)
 		v.add_child(mrow)
+		var lrow = HBoxContainer.new()
+		lrow.add_child(label("Language  ", 16))
+		var lob = OptionButton.new()
+		for li in Settings.LANGS.size():
+			lob.add_item(Settings.LANGS[li][1])
+			if Settings.LANGS[li][0] == str(S.get("lang", "en")):
+				lob.select(li)
+		lob.item_selected.connect(func(ix):
+			Settings.set_v("lang", Settings.LANGS[ix][0])
+			_rebuild()
+			_settings())
+		lrow.add_child(lob)
+		v.add_child(lrow)
 		var brow2 = HBoxContainer.new()
 		brow2.add_child(label("Brightness  ", 16))
 		var bsl = HSlider.new()
@@ -2619,7 +2640,7 @@ func _tut_show() -> void:
 		tut_lbl.custom_minimum_size = Vector2(780, 0)
 		h.add_child(tut_lbl)
 		h.add_child(btn("Skip tutorial", _tut_finish.bind(true)))
-	tut_lbl.text = "TUTORIAL %d/%d   %s" % [tut.step + 1, TUT_STEPS.size(), TUT_STEPS[tut.step][0]]
+	tut_lbl.text = Settings.T("TUTORIAL %d/%d   %s") % [tut.step + 1, TUT_STEPS.size(), Settings.T(TUT_STEPS[tut.step][0])]
 	if TUT_STEPS[tut.step][1] == "ans":
 		_tut_force_question()
 	tut_box.visible = true
@@ -2836,7 +2857,7 @@ func _start() -> void:
 	pl.walk_on = false; pl.scene = "in"; pl.pos = Vector2(26, 96); pl.ride = ""; pl.drive = false
 	walk_btn.text = "Walk"
 	_set_speed(1.0)
-	Game.say("Doors open! Welcome to %s." % Game.s.name, false)
+	Game.say(Settings.T("Doors open! Welcome to %s.") % Game.s.name, false)
 	if Game.up("walkman") > 0 and int(Game.s.radio) != Music.station:
 		Music.tune(int(Game.s.radio) - Music.station, Music.STATIONS.size())
 	_radio_ui()

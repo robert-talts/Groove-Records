@@ -107,7 +107,7 @@ func _draw() -> void:
 		R(206 + k * 10, 79, 2, 5, C("#c8d0dc")); R(205 + k * 10, 78, 4, 1, C("#9aa6b8"))
 	if Game.s.club.owned:
 		var beer = int(Game.s.club.beer)
-		text(226, 101, "BEER %d" % beer, 3, C("#ffd27a") if beer > 96 else C("#ff6a6a"))
+		text(226, 101, Settings.T("BEER %d") % beer, 3, C("#ffd27a") if beer > 96 else C("#ff6a6a"))
 	# exit on the left
 	R(2, 50, 20, 52, C("#08080c")); R(4, 52, 16, 50, C("#141218")); R(5, 44, 14, 5, C("#05060c")); text(12, 48.5, "EXIT", 4, C("#5dff9a"))
 	if not Game.s.club.owned and int(Game.s.club.seen) >= 2:

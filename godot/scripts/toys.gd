@@ -449,7 +449,7 @@ func open_console() -> void:
 		v.add_child(m.label("Pick a game. Arrow keys or WASD to move, Space to fire.", 15, Color("#93a8cc")))
 		for g in [["Neon Snake", "best_snake", "snake_best"], ["Space Debris", "debris", "best_debris"], ["Groove Maze", "maze", "best_maze"], ["Neon Raid", "raid", "best_raid"], ["Neon Stack", "stack", "best_stack"]]:
 			var best = int(Game.s.flags.get(g[2], 0))
-			v.add_child(m.btn("%s   (best %d)" % [g[0], best], open_game.bind(g[1]))))
+			v.add_child(m.btn(Settings.T("%s   (best %d)") % [g[0], best], open_game.bind(g[1]))))
 
 
 func open_game(id: String) -> void:
@@ -482,7 +482,7 @@ func open_game(id: String) -> void:
 func open_snake() -> void:
 	m.popup("Neon Snake", func(v):
 		var best = int(Game.s.flags.get("snake_best", 0))
-		v.add_child(m.label("Arrow keys to steer. Eat the records, don't bite your own tail. Best: %d" % best, 14, Color("#93a8cc")))
+		v.add_child(m.label(Settings.T("Arrow keys to steer. Eat the records, don't bite your own tail. Best: %d") % best, 14, Color("#93a8cc")))
 		var g = SnakeGame.new()
 		g.toys = self
 		v.add_child(g)
@@ -493,7 +493,7 @@ func open_snake() -> void:
 func snake_over(score: int) -> void:
 	if score > int(Game.s.flags.get("snake_best", 0)):
 		Game.s.flags.snake_best = score
-		Game.say("New Neon Snake high score: %d!" % score, false)
+		Game.say(Settings.T("New Neon Snake high score: %d!") % score, false)
 
 
 class SnakeGame extends Control:
@@ -583,7 +583,7 @@ class SnakeGame extends Control:
 		for i in body.size():
 			var c = Color("#c6ff4f") if i == 0 else Color("#4ff3ff").lerp(Color("#ff4fd8"), float(i) / maxf(1, body.size()))
 			draw_rect(Rect2(Vector2(body[i]) * cs + Vector2(2, 2), Vector2(cs - 4, cs - 4)), c)
-		draw_string(ThemeDB.fallback_font, Vector2(8, 22), "SCORE %d" % score, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("#ffd27a"))
+		draw_string(ThemeDB.fallback_font, Vector2(8, 22), Settings.T("SCORE %d") % score, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("#ffd27a"))
 		if dead:
 			draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.55))
 			draw_string(ThemeDB.fallback_font, Vector2(0, size.y / 2.0), "GAME OVER · click or press Space to play again", HORIZONTAL_ALIGNMENT_CENTER, size.x, 20, Color("#ff4fd8"))

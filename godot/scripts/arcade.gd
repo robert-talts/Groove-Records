@@ -49,14 +49,14 @@ class ArcadeBase extends Control:
 		Sfx.play("error", -6)
 		if score > int(Game.s.flags.get(best_key, 0)):
 			Game.s.flags[best_key] = score
-			Game.say("New high score: %d!" % score, false)
+			Game.say(Settings.T("New high score: %d!") % score, false)
 
 	func restart() -> void:
 		pass
 
 	func hud(title: String) -> void:
 		var f = ThemeDB.fallback_font
-		draw_string(f, Vector2(10, 22), "%s   SCORE %d   LIVES %d   BEST %d" % [title, score, lives, int(Game.s.flags.get(best_key, 0))], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("#ffd27a"))
+		draw_string(f, Vector2(10, 22), Settings.T("%s   SCORE %d   LIVES %d   BEST %d") % [title, score, lives, int(Game.s.flags.get(best_key, 0))], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("#ffd27a"))
 		if over:
 			draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.55))
 			draw_string(f, Vector2(0, size.y / 2.0), "GAME OVER  ·  Space to play again", HORIZONTAL_ALIGNMENT_CENTER, size.x, 22, Color("#ff4fd8"))
@@ -637,8 +637,8 @@ class Stack extends ArcadeBase:
 		draw_string(f, Vector2(px, oy + 16), "NEXT", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("#4ff3ff"))
 		for c in SHAPES[next_k]:
 			_cell(px + c.x * CELL, oy + 28 + c.y * CELL, Color(COLS[next_k]))
-		draw_string(f, Vector2(px, oy + 110), "LINES %d" % lines, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("#ffd27a"))
-		draw_string(f, Vector2(px, oy + 134), "LEVEL %d" % lvl, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("#ffd27a"))
+		draw_string(f, Vector2(px, oy + 110), Settings.T("LINES %d") % lines, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("#ffd27a"))
+		draw_string(f, Vector2(px, oy + 134), Settings.T("LEVEL %d") % lvl, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("#ffd27a"))
 		draw_string(f, Vector2(px, oy + 172), "Left/Right move", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("#93a8cc"))
 		draw_string(f, Vector2(px, oy + 190), "Up turn", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("#93a8cc"))
 		draw_string(f, Vector2(px, oy + 208), "Down drop faster", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("#93a8cc"))

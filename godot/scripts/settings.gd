@@ -2,7 +2,7 @@ extends Node
 ## Player settings (display, sound, effects), saved to user://settings.json. Autoloaded as "Settings".
 
 const PATH := "user://settings.json"
-var d := {"fullscreen": false, "window": 1, "music_vol": 0.8, "sfx_vol": 0.8, "bloom": true, "palette": false, "lights": true, "scanlines": true, "shake": true, "reflections": false, "canal_cine": true, "vangogh": true, "brightness": 1.0}
+var d := {"fullscreen": false, "window": 1, "music_vol": 0.8, "sfx_vol": 0.8, "bloom": true, "palette": false, "lights": true, "scanlines": true, "shake": true, "reflections": false, "canal_cine": true, "vangogh": true, "brightness": 1.0, "lang": "en"}
 ## Window sizes. The game stretches to any shape, so these are plain 16:9 sizes; one that is
 ## bigger than the screen is shrunk to fit, which is why only sizes that fit are offered.
 const WINDOWS := [[1280, 720], [1600, 900], [1920, 1080], [2560, 1440]]
@@ -68,6 +68,38 @@ func _apply_brightness() -> void:
 	_bright_rect.material.set_shader_parameter("brightness", b)
 
 
+## Languages: data/i18n/<code>.json maps each English UI string to its translation. Labels and
+## buttons whose text matches a key translate on their own; formatted strings go through T().
+const LANGS := [["en", "English"], ["de", "Deutsch"], ["es", "Español"], ["pt", "Português"], ["it", "Italiano"], ["nl", "Nederlands"]]
+var _tr_loaded := false
+
+
+func _load_translations() -> void:
+	if _tr_loaded:
+		return
+	_tr_loaded = true
+	for l in LANGS:
+		if l[0] == "en":
+			continue
+		var path = "res://data/i18n/%s.json" % l[0]
+		if not FileAccess.file_exists(path):
+			continue
+		var d = JSON.parse_string(FileAccess.open(path, FileAccess.READ).get_as_text())
+		if typeof(d) != TYPE_DICTIONARY:
+			continue
+		var t = Translation.new()
+		t.locale = l[0]
+		for k in d:
+			if str(d[k]) != "":
+				t.add_message(k, str(d[k]))
+		TranslationServer.add_translation(t)
+
+
+## Translate an English UI string into the chosen language (unchanged if there's no entry).
+func T(s: String) -> String:
+	return TranslationServer.translate(s)
+
+
 func get_v(k: String):
 	return d.get(k)
 
@@ -81,6 +113,8 @@ func set_v(k: String, v) -> void:
 
 
 func apply() -> void:
+	_load_translations()
+	TranslationServer.set_locale(str(d.get("lang", "en")))
 	_apply_brightness()
 	if DisplayServer.get_name() == "headless":
 		return

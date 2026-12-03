@@ -458,7 +458,7 @@ func vend_day(part: float) -> float:
 		inc += sold * VEND_PRICE * K()
 		if have - sold <= 0 and not s.flags.has("vempty" + str(i)):
 			s.flags["vempty" + str(i)] = 1
-			say("Your vending machine %s is empty. Buy stock at the avondwinkel and refill it." % VENDS[i][1].to_lower())
+			say(Settings.T("Your vending machine %s is empty. Buy stock at the avondwinkel and refill it.") % VENDS[i][1].to_lower())
 	return inc
 
 
@@ -489,13 +489,13 @@ func month_hints() -> void:
 	var M: Dictionary = s.mon
 	var y = year()
 	if up("cass") == 0 and int(M.get("tape_miss", 0)) >= 8:
-		hint("cass", "%d shoppers came in for cassettes this month and left with nothing. Build a Cassette wall (Shop tab) to serve them, then stock tapes in the Stock tab." % int(M.tape_miss))
+		hint("cass", Settings.T("%d shoppers came in for cassettes this month and left with nothing. Build a Cassette wall (Shop tab) to serve them, then stock tapes in the Stock tab.") % int(M.tape_miss))
 	if int(M.get("miss_empty", 0)) >= 25:
-		hint("empty", "%d shoppers found an empty crate this month. Restock earlier in the Stock tab, or hire the Buyer AI to reorder for you." % int(M.miss_empty))
+		hint("empty", Settings.T("%d shoppers found an empty crate this month. Restock earlier in the Stock tab, or hire the Buyer AI to reorder for you.") % int(M.miss_empty))
 	if int(M.get("miss_genre", 0)) >= 40:
-		hint("genres", "%d shoppers wanted a genre you don't carry. Check the Charts tab, swap a slow genre out, or buy Extra crates for more slots." % int(M.miss_genre))
+		hint("genres", Settings.T("%d shoppers wanted a genre you don't carry. Check the Charts tab, swap a slow genre out, or buy Extra crates for more slots.") % int(M.miss_genre))
 	if int(L.get("angry", 0)) >= 8:
-		hint("queue", "%d customers gave up waiting in line. Hire a clerk (Staff tab) so the till moves faster." % int(L.angry))
+		hint("queue", Settings.T("%d customers gave up waiting in line. Hire a clerk (Staff tab) so the till moves faster.") % int(L.angry))
 	if float(L.get("net", 0)) < 0:
 		s.loss_streak = int(s.get("loss_streak", 0)) + 1
 	else:
@@ -595,7 +595,7 @@ func buy_balcony() -> bool:
 	s.cash -= c
 	s.club.balcony = true
 	Sfx.play("buy")
-	say("The balcony is built at %s: room for 150 more, and the smokers have somewhere to go." % s.club.name)
+	say(Settings.T("The balcony is built at %s: room for 150 more, and the smokers have somewhere to go.") % s.club.name)
 	changed.emit()
 	return true
 
@@ -613,7 +613,7 @@ func buy_club() -> bool:
 	s.club.name = "De Pers"
 	s.club.beer = BEER_CRATE * 4
 	s.club.staff = {"bar": 1, "bouncer": 1, "dj": 0, "mgr": 0}
-	say("You bought the club for %s. It comes with one bartender, one bouncer and 4 crates of beer." % money(c))
+	say(Settings.T("You bought the club for %s. It comes with one bartender, one bouncer and 4 crates of beer.") % money(c))
 	changed.emit()
 	return true
 
@@ -636,7 +636,7 @@ func book_club_event(id: String) -> bool:
 			s.cash -= c
 			s.club_event = id
 			Sfx.play("buy")
-			say("Booked: %s at %s tonight." % [x[1], s.club.name], false)
+			say(Settings.T("Booked: %s at %s tonight.") % [x[1], s.club.name], false)
 			changed.emit()
 			return true
 	return false
@@ -669,7 +669,7 @@ func club_order(id: String, n: int, quiet := false) -> bool:
 		if not s.club.has("menu"):
 			s.club.menu = {}
 		if not s.club.menu.get(id, false) and not quiet:
-			say("%s is on the menu at %s now." % [d.n, s.club.name], false)
+			say(Settings.T("%s is on the menu at %s now.") % [d.n, s.club.name], false)
 		s.club.menu[id] = true
 	if not quiet:
 		changed.emit()
@@ -764,14 +764,14 @@ func club_night() -> float:
 					n -= 1
 				restock += cash0 - s.cash
 		if restock > 0:
-			notes.append("the manager reordered stock for %s" % money(restock))
+			notes.append(Settings.T("the manager reordered stock for %s") % money(restock))
 	C.last = {"guests": guests, "beers": beers, "served": served, "rev": rev, "costs": costs, "net": net, "notes": notes, "restock": restock}
 	if int(st.get("mgr", 0)) == 0:
 		if int(C.beer) < BEER_CRATE * 2:
-			say("%s is almost out of beer (%d left). Restock it in the Club tab." % [C.name, int(C.beer)], false)
+			say(Settings.T("%s is almost out of beer (%d left). Restock it in the Club tab.") % [C.name, int(C.beer)], false)
 		for d in DRINKS:
 			if d.id != "beer" and menu.get(d.id, false) and int(C.get(d.id, 0)) < d.size / 2:
-				say("%s is running low on %s (%d left)." % [C.name, d.n.to_lower(), int(C.get(d.id, 0))], false)
+				say(Settings.T("%s is running low on %s (%d left).") % [C.name, d.n.to_lower(), int(C.get(d.id, 0))], false)
 	return net
 
 
@@ -843,7 +843,7 @@ func remove_upgrade(id: String) -> void:
 	var back = roundf(u.c * K() * PRICE * 0.5)
 	s.cash += back
 	Sfx.play("click")
-	say("%s removed. You got %s back." % [u.n, money(back)])
+	say(Settings.T("%s removed. You got %s back.") % [u.n, money(back)])
 	changed.emit()
 
 
@@ -871,7 +871,7 @@ func start_research(id: String) -> void:
 			s.cash -= r.c * K()
 			s.res.cur = id
 			s.res.left = r.mo
-			say("Research started: %s. Ready in %d month(s)." % [r.n, r.mo])
+			say(Settings.T("Research started: %s. Ready in %d month(s).") % [r.n, r.mo])
 	changed.emit()
 
 
@@ -899,14 +899,14 @@ func feed(k: String) -> bool:
 	var p = s.pets[k]
 	var c = 6 * K()
 	if p.h > 90:
-		say("%s isn't hungry right now." % p.n, false)
+		say(Settings.T("%s isn't hungry right now.") % p.n, false)
 		return false
 	if s.cash < c:
 		say("Not enough cash for pet food.", false)
 		return false
 	s.cash -= c
 	p.h = 100.0
-	say("You fill %s's bowl." % p.n, false)
+	say(Settings.T("You fill %s's bowl.") % p.n, false)
 	changed.emit()
 	return true
 
@@ -917,7 +917,7 @@ func pat(k: String) -> void:
 	if not s.done.has(key):
 		s.done[key] = 1
 		s.rep = minf(100, s.rep + 1)
-		say("%s loves that. Customers think it's adorable. +1 rep." % p.n, false)
+		say(Settings.T("%s loves that. Customers think it's adorable. +1 rep.") % p.n, false)
 	else:
 		say("%s %s." % [p.n, "wags happily" if k == "dog" else "purrs"], false)
 
@@ -942,7 +942,7 @@ func throw_party(kind: String, gid := "") -> void:
 	party.dur = party.t
 	if gid != "":
 		s.fx.append({"k": "g_" + gid, "v": 1.6, "until": s.m + 1})
-	say("Party night! The lights go down and the doors fly open." if kind == "store" else "Release party for the new %s album! The lights go down..." % genre(gid).n)
+	say("Party night! The lights go down and the doors fly open." if kind == "store" else Settings.T("Release party for the new %s album! The lights go down...") % genre(gid).n)
 	changed.emit()
 
 
@@ -960,7 +960,7 @@ func tick(dt: float) -> void:
 		if party.t <= 0:
 			var rep = 5 if party.kind == "store" else 8
 			s.rep = minf(100, s.rep + rep)
-			say("The party wraps up: %d guests, %d records, %s. +%d rep." % [party.guests, party.sold, money(party.rev), rep])
+			say(Settings.T("The party wraps up: %d guests, %d records, %s. +%d rep.") % [party.guests, party.sold, money(party.rev), rep])
 			party = null
 	if high > 0:
 		high = maxf(0, high - dt)
@@ -1003,7 +1003,7 @@ func daily_bills() -> void:
 		if randf() < (0.02 if s.mgr.has(c.id) else 0.07) * part:
 			var loss = absf(br_est(c, lv, y)) * 0.8 + 200 * k * BILL
 			p -= loss
-			say("Break-in at the %s branch cost %s." % [c.n, money(loss)])
+			say(Settings.T("Break-in at the %s branch cost %s.") % [c.n, money(loss)])
 		s.br_last[c.id] = float(s.br_last.get(c.id, 0.0)) + p if day_i() > 0 else p
 		br_net += p
 	s.cash += vinc + br_net - rent - wages
@@ -1033,7 +1033,7 @@ func day_end() -> void:
 		if s.res.left <= 0:
 			for r in RESEARCH:
 				if r.id == s.res.cur:
-					say("Research complete: %s! %s" % [r.n, r.d])
+					say(Settings.T("Research complete: %s! %s") % [r.n, r.d])
 			s.res.done.append(s.res.cur)
 			s.res.cur = ""
 	if day_i() != 0 or s.mt >= MONTH:
@@ -1056,11 +1056,11 @@ func month_end() -> void:
 		var cut = net * 0.08
 		s.cash -= cut
 		net -= cut
-		say("Sal stops by for the Don's 8%%: %s." % money(cut), false)
+		say(Settings.T("Sal stops by for the Don's 8%%: %s.") % money(cut), false)
 	s.yr.streak = s.yr.streak + 1 if net > 0 else 0
 	s.yr.best = maxi(s.yr.best, s.yr.streak)
 	s.last = {"label": date_str(s.m), "rev": M.rev, "sold": M.sold, "rent": rent, "wages": wages, "net": net, "miss": M.miss, "angry": M.angry, "vend": vinc, "br": br_net, "club": club_net, "goods": goods}
-	say("%s: records %s, branches %s, vending %s, stock bought %s, rent & wages %s · net %s" % [date_str(s.m), money(M.rev), money(br_net), money(vinc), money(goods), money(rent + wages), ("-" if net < 0 else "") + money(net)]
+	say(Settings.T("%s: records %s, branches %s, vending %s, stock bought %s, rent & wages %s · net %s") % [date_str(s.m), money(M.rev), money(br_net), money(vinc), money(goods), money(rent + wages), ("-" if net < 0 else "") + money(net)]
 		+ (", %s %s" % [s.club.name, money(club_net)] if s.club.owned else ""))
 	check_goals()
 	month_hints()
@@ -1069,7 +1069,7 @@ func month_end() -> void:
 		if s.debt >= 3:
 			don_rescue()
 		else:
-			say("You're in the red. %d month(s) before the bank takes the keys. Don Vinnie at the Huis van Geluk is always \"happy to help\"." % (3 - s.debt))
+			say(Settings.T("You're in the red. %d month(s) before the bank takes the keys. Don Vinnie at the Huis van Geluk is always \"happy to help\".") % (3 - s.debt))
 	else:
 		s.debt = 0
 	s.m += 1
@@ -1078,8 +1078,8 @@ func month_end() -> void:
 	if s.m >= END_M and not s.endless:
 		s.over = true
 		s.flags.finished = 1
-		say("It's January 2090. %s made it through two decades of future music!" % s.name)
-		event("Twenty years of groove", "It's January 2090. %s survived two decades of future music. The canal throws you a party.\n\nKeep playing in free play? The years roll on with no end date." % s.name, [
+		say(Settings.T("It's January 2090. %s made it through two decades of future music!") % s.name)
+		event("Twenty years of groove", Settings.T("It's January 2090. %s survived two decades of future music. The canal throws you a party.\n\nKeep playing in free play? The years roll on with no end date.") % s.name, [
 			["Keep playing (free play)", func():
 				s.over = false
 				s.endless = true
@@ -1117,12 +1117,12 @@ func month_start() -> void:
 		s.done["s" + str(s.m)] = 1
 		var c = 150 * K()
 		event("King's Day", "The whole city turns orange, and every street along the canals becomes a flea market. Want to set up a record stall out front?", [
-			["Run a street stall (%s)" % money(c), func():
+			[Settings.T("Run a street stall (%s)") % money(c), func():
 				s.cash -= c
 				var g = roundf(randf_range(500, 1200) * K())
 				s.cash += g
 				s.rep += 4
-				return "You sold old stock from the canal bank all day. +%s, and half the city saw your shop." % money(g)],
+				return Settings.T("You sold old stock from the canal bank all day. +%s, and half the city saw your shop.") % money(g)],
 			["Stay inside", func():
 				s.fx.append({"k": "visits", "v": 1.1, "until": s.m + 1})
 				return "The orange crowds wander in anyway. A busy month."]])
@@ -1137,13 +1137,13 @@ func month_start() -> void:
 func new_year() -> void:
 	var done = s.goals.filter(func(g): return g.done).size()
 	if s.m > 0:
-		say("%d! Last year you finished %d of 3 goals." % [2070 + s.m / 12, done])
+		say(Settings.T("%d! Last year you finished %d of 3 goals.") % [2070 + s.m / 12, done])
 	s.yr = {"sold": 0, "rev": 0.0, "streak": 0, "best": 0}
 	var v = visits() * 12
 	var g = hot(year())[0]
 	s.goals = [
-		{"t": "Sell %d records this year" % int(roundf(v * 2 / 50) * 50), "k": "sold", "n": roundf(v * 2 / 50) * 50, "done": false},
-		{"t": "Reach %d reputation" % mini(95, int(s.rep / 5) * 5 + 15), "k": "rep", "n": mini(95, int(s.rep / 5) * 5 + 15), "done": false},
+		{"t": Settings.T("Sell %d records this year") % int(roundf(v * 2 / 50) * 50), "k": "sold", "n": roundf(v * 2 / 50) * 50, "done": false},
+		{"t": Settings.T("Reach %d reputation") % mini(95, int(s.rep / 5) * 5 + 15), "k": "rep", "n": mini(95, int(s.rep / 5) * 5 + 15), "done": false},
 		{"t": "Finish 3 months in a row in profit", "k": "streak", "n": 3, "done": false},
 	]
 	var av = PERKS.filter(func(p): return not s.perks.has(p.id))
@@ -1153,8 +1153,8 @@ func new_year() -> void:
 		for p in av.slice(0, 3):
 			o.append(["%s: %s" % [p.n, p.d], func():
 				s.perks.append(p.id)
-				return "Perk unlocked: %s." % p.n])
-		event("%d: pick a perk" % (2070 + s.m / 12), "A new year, a new trick up your sleeve. Perks last the rest of the game.", o)
+				return Settings.T("Perk unlocked: %s.") % p.n])
+		event(Settings.T("%d: pick a perk") % (2070 + s.m / 12), "A new year, a new trick up your sleeve. Perks last the rest of the game.", o)
 
 
 func goal_prog(g: Dictionary) -> float:
@@ -1173,7 +1173,7 @@ func check_goals() -> void:
 			var r = roundf(400 * K() * (1 + s.m / 80.0))
 			s.cash += r
 			s.rep = minf(100, s.rep + 3)
-			say("Goal complete: %s! +%s" % [g.t, money(r)])
+			say(Settings.T("Goal complete: %s! +%s") % [g.t, money(r)])
 
 
 func random_event() -> void:
@@ -1181,50 +1181,50 @@ func random_event() -> void:
 	var ids = s.slots.filter(func(x): return x != null)
 	var pick_id = ids.pick_random() if ids.size() > 0 else "rock"
 	var evs = [
-		func(): event("Canal leak!", "Canal water is seeping into the basement, right over your %s stock." % genre(pick_id).n, [
-			["Call a repair bot (%s)" % money(400 * k), func(): s.cash -= 400 * k; return "Patched in seconds. Not a sleeve got wet."],
+		func(): event("Canal leak!", Settings.T("Canal water is seeping into the basement, right over your %s stock.") % genre(pick_id).n, [
+			[Settings.T("Call a repair bot (%s)") % money(400 * k), func(): s.cash -= 400 * k; return "Patched in seconds. Not a sleeve got wet."],
 			["Grab a mop", func():
 				var l = int(int(s.stock.get(pick_id, 0)) * 0.4)
 				s.stock[pick_id] = int(s.stock.get(pick_id, 0)) - l
-				return "You saved most of it, but %d records are soaked." % l]]),
-		func(): event("Estate sale haul", "A family is selling great-grandpa's huge record collection for %s." % money(350 * k), [
+				return Settings.T("You saved most of it, but %d records are soaked.") % l]]),
+		func(): event("Estate sale haul", Settings.T("A family is selling great-grandpa's huge record collection for %s.") % money(350 * k), [
 			["Buy it all", func():
 				s.cash -= 350 * k
 				for id in ids: s.stock[id] = int(s.stock.get(id, 0)) + 40
 				return "Added 40 records to each of your crates."],
 			["Pass", func(): return "Somebody else got a great deal."]]),
 		func(): event("AI stream host", "The most popular AI host on the music feeds offers to plug your shop.", [
-			["Pay for the plug (%s)" % money(250 * k), func(): s.cash -= 250 * k; s.rep += 8; return "Your shop trended for a week. Rep up."],
+			[Settings.T("Pay for the plug (%s)") % money(250 * k), func(): s.cash -= 250 * k; s.rep += 8; return "Your shop trended for a week. Rep up."],
 			["No thanks", func(): return "The AI moves on to a sneaker store."]]),
 		func(): event("MegaCorp auto-store", "A fully automated MegaCorp music store just opened down the block. No staff, no soul, very cheap.", [
-			["Throw a block party (%s)" % money(600 * k), func(): s.cash -= 600 * k; s.rep += 6; return "Humans, cyborgs and robots all showed up for you."],
+			[Settings.T("Throw a block party (%s)") % money(600 * k), func(): s.cash -= 600 * k; s.rep += 6; return "Humans, cyborgs and robots all showed up for you."],
 			["Ignore them", func(): s.fx.append({"k": "visits", "v": 0.85, "until": s.m + 3}); return "Foot traffic will be down for a few months."]]),
 		func(): event("Solar flare warning", "A solar flare is coming. It could fry your electronics.", [
-			["Install shielding (%s)" % money(300 * k), func(): s.cash -= 300 * k; return "Shielded. The flare passed without a flicker."],
+			[Settings.T("Install shielding (%s)") % money(300 * k), func(): s.cash -= 300 * k; return "Shielded. The flare passed without a flicker."],
 			["Risk it", func():
 				if randf() < 0.5:
 					s.cash -= 900 * k
-					return "The flare fried your register. Repairs: %s." % money(900 * k)
+					return Settings.T("The flare fried your register. Repairs: %s.") % money(900 * k)
 				return "The flare missed you. Lucky."]]),
 		func(): event("Robot rights rally", "A robot rights march is passing your shop. The marchers would love a rest stop.", [
-			["Hand out free coolant (%s)" % money(200 * k), func(): s.cash -= 200 * k; s.rep += 5; return "The robots chanted your shop name for three blocks."],
+			[Settings.T("Hand out free coolant (%s)") % money(200 * k), func(): s.cash -= 200 * k; s.rep += 5; return "The robots chanted your shop name for three blocks."],
 			["Keep the doors shut", func(): s.rep -= 2; return "A few marchers posted angry reviews."]]),
 		func(): event("In-store gig", "A local band wants to play a set in your shop on Saturday.", [
 			["Host the gig", func():
 				s.rep += 5
 				if randf() < 0.25:
 					s.cash -= 300 * k
-					return "Packed house! Also one shattered holo-panel (%s)." % money(300 * k)
+					return Settings.T("Packed house! Also one shattered holo-panel (%s).") % money(300 * k)
 				return "Packed house and a great night."],
 			["Decline", func(): return "Maybe next time."]]),
 		func(): event("Record Store Day", "It's Record Store Day! Collectors are queueing down the canal before you even open.", [
-			["Order limited pressings (%s)" % money(500 * k), func():
+			[Settings.T("Order limited pressings (%s)") % money(500 * k), func():
 				s.cash -= 500 * k
 				s.fx.append({"k": "visits", "v": 1.5, "until": s.m + 1})
 				return "The queue goes round the block. Big month ahead."],
 			["Just open as usual", func(): s.fx.append({"k": "visits", "v": 1.15, "until": s.m + 1}); return "Still a busy day."]]),
 		func(): event("Tourist boat tour", "A canal tour company wants to make your shop a stop on their route, for a fee.", [
-			["Sign up (%s)" % money(350 * k), func(): s.cash -= 350 * k; s.fx.append({"k": "visits", "v": 1.25, "until": s.m + 2}); return "Boatloads of tourists for two months."],
+			[Settings.T("Sign up (%s)") % money(350 * k), func(): s.cash -= 350 * k; s.fx.append({"k": "visits", "v": 1.25, "until": s.m + 2}); return "Boatloads of tourists for two months."],
 			["No thanks", func(): return "The boats glide past."]]),
 		func(): event("Bootleggers", "Someone is selling bootleg copies of your bestsellers from a crate on the bridge.", [
 			["Report them to the police drones", func(): s.rep += 2; return "The drones swoop in. Order restored."],
@@ -1232,9 +1232,9 @@ func random_event() -> void:
 				s.loan += 300 * k
 				s.loan_base = float(s.get("loan_base", 0.0)) + 300 * k
 				s.rep += 4
-				return "The bootleggers vanish. The Don adds %s to your tab." % money(300 * k)]]),
+				return Settings.T("The bootleggers vanish. The Don adds %s to your tab.") % money(300 * k)]]),
 		func(): event("Viral vinyl", "A clip of a customer dancing in your shop is going viral.", [
-			["Ride the wave: free stickers (%s)" % money(150 * k), func(): s.cash -= 150 * k; s.rep += 7; return "Your stickers are on every laptop in Amsterdam."],
+			[Settings.T("Ride the wave: free stickers (%s)") % money(150 * k), func(): s.cash -= 150 * k; s.rep += 7; return "Your stickers are on every laptop in Amsterdam."],
 			["Let it ride", func(): s.rep += 3; return "A nice little bump."]]),
 		func(): event("Power cut", "The whole canal block loses power. The street goes dark.", [
 			["Run a candlelit acoustic hour", func(): s.rep += 4; return "Magic. People will talk about this one."],
@@ -1269,7 +1269,7 @@ func loan_collect() -> void:
 	if s.cash >= due:
 		s.cash -= due
 		s.loan_paid = float(s.get("loan_paid", 0.0)) + due
-		say("Sal from the Huis van Geluk collects the vig: %s. You still owe the Don %s." % [money(due), money(s.loan)], false)
+		say(Settings.T("Sal from the Huis van Geluk collects the vig: %s. You still owe the Don %s.") % [money(due), money(s.loan)], false)
 		return
 	# can't pay: the vig gets added to the debt, plus a strike
 	s.loan += due
@@ -1277,32 +1277,32 @@ func loan_collect() -> void:
 	var k = K()
 	match int(s.loan_strikes):
 		1:
-			event("Sal stops by", "Sal leans on your counter. \"The Don's vig was %s. You didn't have it. He added it to your tab. Don't make me come back.\"" % money(due), [["Nod nervously", func(): return "You now owe %s." % money(s.loan)]])
+			event("Sal stops by", Settings.T("Sal leans on your counter. \"The Don's vig was %s. You didn't have it. He added it to your tab. Don't make me come back.\"") % money(due), [["Nod nervously", func(): return Settings.T("You now owe %s.") % money(s.loan)]])
 		2:
 			var ids = s.slots.filter(func(x): return x != null)
 			var hit = ids.pick_random() if ids.size() > 0 else "rock"
 			var lost = int(int(s.stock.get(hit, 0)) * 0.5)
 			s.stock[hit] = int(s.stock.get(hit, 0)) - lost
 			s.rep = maxf(0, s.rep - 5)
-			event("A message from the Don", "Two of the Don's guys walk in, tip over your %s crate and stomp on %d records. \"Pay the vig.\"" % [genre(hit).n, lost], [["Clean up the mess", func(): return "-%d records, -5 rep. You owe %s." % [lost, money(s.loan)]]])
+			event("A message from the Don", Settings.T("Two of the Don's guys walk in, tip over your %s crate and stomp on %d records. \"Pay the vig.\"") % [genre(hit).n, lost], [["Clean up the mess", func(): return Settings.T("-%d records, -5 rep. You owe %s.") % [lost, money(s.loan)]]])
 		_:
 			var take = minf(maxf(0, s.cash), s.loan)
 			s.cash -= take
 			s.loan -= take
 			s.rep = maxf(0, s.rep - 10)
 			s.loan_strikes = 1
-			event("The Don collects", "The long black hover-car is back. Don Vinnie empties your till himself: %s. \"We're family, kid. Families pay.\"" % money(take), [["Say nothing", func(): return "-10 rep. You still owe %s." % money(s.loan)]])
+			event("The Don collects", Settings.T("The long black hover-car is back. Don Vinnie empties your till himself: %s. \"We're family, kid. Families pay.\"") % money(take), [["Say nothing", func(): return Settings.T("-10 rep. You still owe %s.") % money(s.loan)]])
 
 
 func don_rescue() -> void:
 	var need = ceilf((-s.cash + 1500 * K()) / 100.0) * 100.0
-	event("A visit from Don Vinnie", "The bank is about to change your locks. A long black hover-car pulls up outside, and Don Vinnie steps out. \"I like your shop, kid. Let me help. %s. One percent a month. Better than those damn credit card companies, right buddy? Sal comes by to collect.\"" % money(need), [
-		["Take the Don's money (%s)" % money(need), func():
+	event("A visit from Don Vinnie", Settings.T("The bank is about to change your locks. A long black hover-car pulls up outside, and Don Vinnie steps out. \"I like your shop, kid. Let me help. %s. One percent a month. Better than those damn credit card companies, right buddy? Sal comes by to collect.\"") % money(need), [
+		[Settings.T("Take the Don's money (%s)") % money(need), func():
 			s.cash += need
 			s.loan += need
 			s.loan_base = float(s.get("loan_base", 0.0)) + need
 			s.debt = 0
-			return "You're back in the black. You owe Don Vinnie %s (%s vig a month). Repay him at the Huis van Geluk." % [money(s.loan), money(vig_due())]],
+			return Settings.T("You're back in the black. You owe Don Vinnie %s (%s vig a month). Repay him at the Huis van Geluk.") % [money(s.loan), money(vig_due())]],
 		["Refuse, and let the bank take the shop", func():
 			s.over = true
 			return "\"Your funeral,\" says the Don. The bank changes the locks. Game over."]])

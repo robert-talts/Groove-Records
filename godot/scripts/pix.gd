@@ -63,6 +63,7 @@ const TS := 5.0  # world text is drawn at 5x and scaled down, so it stays crisp
 
 ## Pixel-font text at baseline y. maxw shrinks it to fit; glow adds a soft neon halo.
 func text(x: float, y: float, s: String, size: int, c, center := true, maxw := 0.0, glow_c = null) -> void:
+	s = Settings.T(s)
 	var col = c if c is Color else C(c)
 	var fs = int(size * TS)
 	var w = PIXFONT.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x / TS

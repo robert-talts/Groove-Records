@@ -58,7 +58,7 @@ static func goal() -> String:
 		if not S.pressed and int(S.tape) >= 4:
 			return "All four tapes found. Press Mom's album in the Goals tab."
 		return "Keep the music playing until the end of 2089."
-	return "Grow the Canal Traders Union to %d members before the city hall vote in 2082 (%d now). Help the canal regulars with their favours." % [UNION_TARGET, union_size()]
+	return Settings.T("Grow the Canal Traders Union to %d members before the city hall vote in 2082 (%d now). Help the canal regulars with their favours.") % [UNION_TARGET, union_size()]
 
 
 # ---------- the beats ----------
@@ -109,14 +109,14 @@ static func month(m) -> void:
 			["Oma Griet", "They bought half the canal this winter, dear. The cheese shop got the same letter. So did the night shop."],
 			["You", "Grandpa used to say: one shop alone is a target. A street together is a union."],
 			["Oma Griet", "Then start one. Help people out, and they'll stand with you."],
-			["", "New goal: the Canal Traders Union. Every member pushes your rent back down. Get %d members before the city hall vote." % UNION_TARGET]])
+			["", Settings.T("New goal: the Canal Traders Union. Every member pushes your rent back down. Get %d members before the city hall vote.") % UNION_TARGET]])
 		return
 	if mo >= 30 and not done("buyout2"):
 		mark("buyout2")
 		var price = roundf(60000.0 * Game.K() * Game.PRICE / 1000.0) * 1000.0
 		m.talk([["Celeste Vane", "Still here! Admirable. Neuro Tune has raised its offer."],
-			["Celeste Vane", "%s. For the shop, the stock, the name. You'd be set for life." % Game.money(price)]],
-			func(): _choice(m, "Neuro Tune's offer", "%s for Groove Records. Selling ends the story." % Game.money(price), [
+			["Celeste Vane", Settings.T("%s. For the shop, the stock, the name. You'd be set for life.") % Game.money(price)]],
+			func(): _choice(m, "Neuro Tune's offer", Settings.T("%s for Groove Records. Selling ends the story.") % Game.money(price), [
 				["No deal", func(): Game.say("\"Your loss,\" Celeste says, and her umbrella unfolds on its own on the way out.", false)],
 				["Sell Groove Records", func(): _sell(m, price)]]))
 		return
@@ -142,7 +142,7 @@ static func month(m) -> void:
 		for c in Game.CITIES:
 			if c.id == city:
 				cname = c.n
-		m.talk([["", "A package arrives from your new branch in %s." % cname],
+		m.talk([["", Settings.T("A package arrives from your new branch in %s.") % cname],
 			["Branch manager", "Boss, a customer traded this in. Said it was 'for the kid in Amsterdam'. It has your shop's old logo on it."],
 			["", "Inside: a reel labelled SIDE B, PART 1."],
 			["", "Mom's lost album: 3 of 4 tapes found."]])
@@ -170,7 +170,7 @@ static func month(m) -> void:
 		var win = (union_size() >= UNION_TARGET and Game.s.rep >= 70) or S.don
 		S.vote = "won" if win else "lost"
 		if win:
-			var how = "The Don's people had a quiet word with a few councillors. Nobody asks which word." if S.don and union_size() < UNION_TARGET else "%d canal shopkeepers stand up one after another and speak for the street." % union_size()
+			var how = "The Don's people had a quiet word with a few councillors. Nobody asks which word." if S.don and union_size() < UNION_TARGET else Settings.T("%d canal shopkeepers stand up one after another and speak for the street.") % union_size()
 			m.talk([["", "City hall. Neuro Tune wants the canal rezoned for a data tower."],
 				["", how],
 				["Mayor van Dijk", "The motion to rezone the canal... is rejected. The canal stays as it is."],
@@ -204,7 +204,7 @@ static func _check_union(m) -> void:
 			"club": ok = Game.s.club.owned
 		if ok:
 			S.union.append(mem[0])
-			Game.say("%s joins the Canal Traders Union (%d/%d). Your rent comes down a little." % [mem[1], union_size(), UNION_TARGET])
+			Game.say(Settings.T("%s joins the Canal Traders Union (%d/%d). Your rent comes down a little.") % [mem[1], union_size(), UNION_TARGET])
 			return
 
 
