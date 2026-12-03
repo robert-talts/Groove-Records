@@ -14,7 +14,9 @@ To make an app for Windows, Mac, Android or the web, use **Project → Export** 
 
 - **Walk** button (or W): control your shopkeeper. Click to walk, or use the arrow keys.
 - In the shop: click a crate to restock it, the counter to serve, a lounge chair to sit, a pet to feed or pet it, and the door to go outside.
-- On the canal street: click the coffeeshop, vending machines, romance characters, chess tables, the Lucky 7, your houseboat, your parked bike or motorcycle, or the canal to fish. **B** gets on or off your ride or boat.
+- Outside, the city is four districts on a tram ring: the canal (your shop, the robot park, the houseboats), De Wallen (coffeeshop, the Lucky 7 casino, the club), Museumplein (Van Gogh Museum, the university, the market) and the edge of town (Tulip Turf racetrack, warehouse raves, the Neuro Tune tower). Walk off either end of a street to reach the next one, or take the tram from a red T stop. **M** shows the city map.
+- Click shops, vending machines, characters, chess tables, your houseboat, your parked bike, motorcycle or car, or the canal to fish. **B** gets on or off your ride or boat. Cars and motorcycles stay on the road; bikes and skateboards use the bike lane.
+- **Settings** has the language (English, Deutsch, Español, Português, Italiano, Nederlands, 日本語, 中文), window size, brightness and effects.
 - **Smoke** appears once you have joints (coffeeshop) or cigarettes (vending machines).
 - Space pauses. The tabs under the game run the shop: Stock, Shop, Staff, Pets, Party, Chain, Goals, Research and Charts.
 - The game autosaves every month; **Save** saves right away, and the title screen offers **Continue**.
