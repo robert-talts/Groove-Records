@@ -1,0 +1,39 @@
+Groove Tycoon
+Copyright (c) 2026 the Groove Tycoon author (github.com/robert-talts). All rights reserved.
+
+This repository is public so people can see the project and play the game.
+Being able to see the code does not give you permission to use it.
+
+You MAY:
+  - view the source code and assets on GitHub;
+  - download and play the game, from this repository or from the official
+    builds on the Releases page, for your own personal, non-commercial use;
+  - share links to this repository or to its Releases page.
+
+You may NOT, without written permission from the copyright holder:
+  - copy, modify, merge or reuse the code, art, music, writing, characters or
+    story, in whole or in part, in another project;
+  - publish, upload, sell, or redistribute the game or any build of it,
+    modified or unmodified, on any store, website or service;
+  - make and distribute games or other works derived from this one.
+
+To ask for permission, open an issue on this repository.
+
+THE GAME IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED.
+IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY ARISING FROM THE USE OF THE GAME.
+
+Third-party material
+--------------------
+These parts are not covered by the terms above. They stay under their own
+licences, which are included next to them:
+
+  - Fonts in godot/art/fonts (Press Start 2P, VT323, DotGothic16, Fusion Pixel):
+    SIL Open Font License 1.1. See the OFL-*.txt files in that folder.
+  - Interface sounds in godot/audio/sfx by Kenney (www.kenney.nl): CC0.
+    See godot/audio/sfx/KENNEY_LICENSE.txt.
+  - Sprite pieces in sprites.png from the BeeZeeBox Cyberpunk packs
+    (beezeebox.itch.io), used under the pack licence. Get the packs from the
+    artist; they are not redistributed here.
+  - The world map in godot/art/globe/land.png, made from the global-land-mask
+    package (MIT) and NOAA GLOBE elevation data (public domain).

@@ -8,6 +8,12 @@ An 8-bit record shop sim. Run a record shop in an old canal house in Amsterdam f
 - Look after Biscuit the shop dog and Pixel the shop cat. Feed them, pet them and rename them (Pets tab). Happy pets add vibe.
 - Throw a record store party or an album release party (Party tab). The shop goes dark, the lights come up and the crowds pour in.
 
+## Download and play (Windows)
+
+1. Go to the [Releases page](https://github.com/robert-talts/Groove-Records/releases/latest) and download `GrooveTycoon_Windows.zip`.
+2. Unzip it and double-click `GrooveTycoon.exe`. Nothing to install.
+3. Windows may say "Windows protected your PC" because the game isn't signed. Click **More info → Run anyway**.
+
 ## Two versions
 
 - **Web version** (this folder: `index.html`, `game.js`, `style.css`, `dialogue.js`, `sprites.png`): the full game, playable in a browser and on GitHub Pages.
@@ -70,3 +76,7 @@ The game autosaves to your browser every in-game month, and **Continue** appears
 ## Credits
 
 Character, prop and neon sign sprites are from the **Cyberpunk / Sci-Fi City Exterior 16x16 Tileset** and **Cyberpunk Interiors 16x16** by [BeeZeeBox](https://beezeebox.itch.io/), used under the pack license (free for personal and commercial use, editing allowed). Only the pieces the game uses are included, combined into `sprites.png`. The original asset packs are not redistributed here. Get them from the artist's itch.io page.
+
+## Licence
+
+Copyright (c) 2026 the Groove Tycoon author. **All rights reserved.** The code is public so you can see the project and play the game, but you may not copy, modify, reuse or redistribute it without permission. Third-party fonts, sounds and sprites stay under their own licences. See [LICENSE](LICENSE).

@@ -2,6 +2,10 @@
 
 This is the Godot 4 version of Groove Tycoon. It is a separate project from the web version in the repository root: nothing here is shared, and changing one doesn't touch the other.
 
+## Just want to play?
+
+Download `GrooveTycoon_Windows.zip` from the [Releases page](https://github.com/robert-talts/Groove-Records/releases/latest), unzip it and run `GrooveTycoon.exe`. The steps below are for opening the project in Godot.
+
 ## Opening it
 
 1. Install [Godot 4.7](https://godotengine.org/download) or newer (the standard version, not .NET).
@@ -71,7 +75,7 @@ The Godot version goes beyond the web version where the engine allows:
 ## Credits
 
 - Interface sounds: Kenney (www.kenney.nl), CC0.
-- Fonts: Press Start 2P and VT323 (SIL Open Font License).
+- Fonts: Press Start 2P, VT323, DotGothic16 and Fusion Pixel (SIL Open Font License).
 - Placeholder sprites recombined from BeeZeeBox asset packs (licensed).
 
 ## Building for release
@@ -98,3 +102,7 @@ Builds land in `godot/export/` (ignored by git). The macOS build is ad-hoc signe
 - `scripts/pix.gd`: shared pixel-art drawing helpers and characters.
 - `art/fonts/`: Press Start 2P and VT323, plus DotGothic16 (Japanese) and Fusion Pixel 12px SC (Chinese, merged from its per-block subsets), all SIL Open Font License, licence files included.
 - `art/sprites.png`: the same BeeZeeBox sprite pieces the web version uses (see the root README for credits).
+
+## Licence
+
+All rights reserved: see [LICENSE](../LICENSE) in the repository root. Third-party fonts, sounds and sprites stay under their own licences.
