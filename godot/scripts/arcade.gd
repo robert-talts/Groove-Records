@@ -1,6 +1,7 @@
 extends RefCounted
 ## Console mini games for the houseboat: Space Debris (blast drifting junk), Groove Maze (a
-## record eating notes while noise drones chase it) and Neon Raid (a vertical shoot 'em up).
+## record eating notes while noise drones chase it), Neon Raid (a vertical shoot 'em up) and
+## Neon Stack (falling blocks: fill a row to clear it).
 ## Each is a Control the console menu drops into a popup. Arrow keys or WASD, and Space.
 
 
@@ -257,9 +258,12 @@ class Maze extends ArcadeBase:
 				return
 		scared -= dt
 		for d in drones:
-			var dnear = (d.p - d.p.round()).length() < 0.08
-			if dnear:
-				d.p = d.p.round()
+			# pick a new direction once each time a drone reaches the middle of a new tile
+			var tile_d = d.p.round()
+			var dnear = (d.p - tile_d).length() < 0.15
+			if dnear and tile_d != d.get("at", Vector2(-99, -99)):
+				d.at = tile_d
+				d.p = tile_d
 				var opts = []
 				for dir in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
 					if dir != -d.d and open(d.p + dir):
@@ -276,6 +280,7 @@ class Maze extends ArcadeBase:
 				if scared > 0:
 					score += 200
 					d.p = Vector2(9, 7)
+					d.at = Vector2(-99, -99)
 					Sfx.play("coin", -6)
 				else:
 					lives -= 1
@@ -442,306 +447,200 @@ class Raid extends ArcadeBase:
 ## A raycaster: every screen column casts a ray through the map grid to find the nearest wall,
 ## and walls are drawn taller the closer they are. Zombies, ammo and medkits are flat sprites
 ## drawn in strips that hide behind nearer walls.
-class DeadAir extends ArcadeBase:
-	const MAP := [
-		"################",
-		"#..a.#....h....#",
-		"#.##.#.####.##.#",
-		"#.#....#..#..#.#",
-		"#.#.##.#.##.#..#",
-		"#...#......#.#.#",
-		"###.#.####.#.#.#",
-		"#...#.#..#...#.#",
-		"#.###.#.z#.###.#",
-		"#.....#..#.....#",
-		"#.#####.##.###.#",
-		"#..z....a.#..z.#",
-		"#.##.####.#.##.#",
-		"#h.#...z..#...X#",
-		"#..#.##.....#..#",
-		"################",
+
+
+
+# ---------- Neon Stack: falling blocks; fill a row to clear it ----------
+class Stack extends ArcadeBase:
+	const W := 10
+	const H := 20
+	const CELL := 18.0
+	## The seven shapes, each as cell offsets in its spawn rotation.
+	const SHAPES := [
+		[Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1), Vector2i(3, 1)],
+		[Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)],
+		[Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1)],
+		[Vector2i(1, 0), Vector2i(2, 0), Vector2i(0, 1), Vector2i(1, 1)],
+		[Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(2, 1)],
+		[Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1)],
+		[Vector2i(2, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1)],
 	]
-	const RW := 200   # render columns
-	const RH := 125.0
-	var grid: Array = []
-	var pos := Vector2(1.5, 1.5)
-	var ang := 0.3
-	var hp := 100
-	var ammo := 30
-	var kills := 0
-	var level := 1
-	var zs: Array = []      # zombies: {p, hp, cool, dead, t}
-	var items: Array = []   # {p, kind: "a" ammo | "h" health}
-	var zbuf := PackedFloat32Array()
+	const COLS := ["#4ff3ff", "#ffd24f", "#b48cff", "#5dff9a", "#ff4a6a", "#4f7aff", "#ff8a3d"]
+	var board: Array = []
+	var cur: Array = []
+	var cur_k := 0
+	var pos := Vector2i(3, 0)
+	var next_k := 0
+	var fall := 0.0
+	var lines := 0
+	var lvl := 1
 	var flash := 0.0
-	var hurt := 0.0
-	var bob := 0.0
-	var cool := 0.0
-	var msg := ""
-	var msg_t := 0.0
-	var tex := {}
+	var flash_rows: Array = []
+	var das := 0.0  # held left/right repeat delay
 
 	func _init() -> void:
 		super()
-		custom_minimum_size = Vector2(640, 400)
-		best_key = "best_deadair"
-		zbuf.resize(RW)
-		_make_sprites()
+		custom_minimum_size = Vector2(560, H * CELL + 40)
+		best_key = "best_stack"
 		restart()
 
 	func restart() -> void:
-		score = 0; over = false; level = 1; hp = 100; ammo = 30; kills = 0
-		_level()
+		score = 0; lives = 1; over = false; lines = 0; lvl = 1
+		board = []
+		for y in H:
+			var r = []
+			r.resize(W)
+			r.fill(-1)
+			board.append(r)
+		next_k = randi() % SHAPES.size()
+		_spawn()
 
-	func _level() -> void:
-		grid = []
-		zs = []; items = []
-		for y in MAP.size():
-			var row = []
-			for x in MAP[y].length():
-				var ch = MAP[y][x]
-				row.append("#" if ch == "#" else ("X" if ch == "X" else "."))
-				if ch == "z":
-					zs.append({"p": Vector2(x + 0.5, y + 0.5), "hp": 3 + level, "cool": 0.0, "dead": false, "t": 0.0})
-				elif ch == "a" or ch == "h":
-					items.append({"p": Vector2(x + 0.5, y + 0.5), "kind": ch})
-			grid.append(row)
-		# more of the Muted every level, wherever there's floor far enough from you
-		var extra = (level - 1) * 2
-		var tries = 0
-		while extra > 0 and tries < 400:
-			tries += 1
-			var p = Vector2(randi_range(1, 14) + 0.5, randi_range(1, 14) + 0.5)
-			if grid[int(p.y)][int(p.x)] == "." and p.distance_to(Vector2(1.5, 1.5)) > 5:
-				zs.append({"p": p, "hp": 3 + level, "cool": 0.0, "dead": false, "t": 0.0})
-				extra -= 1
-		pos = Vector2(1.5, 1.5); ang = 0.3
-		_say("LEVEL %d · find the glowing exit" % level)
+	func _spawn() -> void:
+		cur_k = next_k
+		next_k = randi() % SHAPES.size()
+		cur = SHAPES[cur_k].duplicate()
+		pos = Vector2i(3, 0)
+		if not _fits(cur, pos):
+			game_over()
 
-	func _say(s: String) -> void:
-		msg = s; msg_t = 2.5
-
-	func _make_sprites() -> void:
-		var art = {
-			"zombie": ["....GGGG....", "...GGGGGG...", "...GrGGrG...", "...GGGGGG...", "....GmmG....", ".....GG.....", "..PPPPPPPP..",
-				".GPPPPPPPPG.", "G.PPpPPpPP.G", "G.PPPPPPPP.G", "..PPPPPPPP..", "..BBB..BBB..", "..BBB..BBB..", "..BB....BB..", "..BB....BB..", ".BBB....BBB."],
-			"ammo": ["........", ".YYYYYY.", "YYyYYyYY", "YYyYYyYY", "YYYYYYYY", ".kkkkkk."],
-			"health": ["..WWWW..", ".WWRRWW.", "WWWRRWWW", "WRRRRRRW", "WWWRRWWW", ".WWRRWW.", "..WWWW.."],
-		}
-		var pal = {"G": Color("#7ac85a"), "r": Color("#ff2a2a"), "m": Color("#2a1a1a"), "P": Color("#6a3a8a"), "p": Color("#4a2a6a"), "B": Color("#2a3a6a"),
-			"Y": Color("#f2c230"), "y": Color("#a07a10"), "k": Color("#5a4010"), "W": Color("#f4f1e8"), "R": Color("#e0302a")}
-		for k in art:
-			var rows: Array = art[k]
-			var img = Image.create(rows[0].length(), rows.size(), false, Image.FORMAT_RGBA8)
-			for y in rows.size():
-				for x in rows[y].length():
-					if rows[y][x] != ".":
-						img.set_pixel(x, y, pal[rows[y][x]])
-			tex[k] = ImageTexture.create_from_image(img)
-
-	func wall(c: Vector2) -> String:
-		var x = int(c.x)
-		var y = int(c.y)
-		if y < 0 or y >= grid.size() or x < 0 or x >= grid[0].size():
-			return "#"
-		return grid[y][x]
-
-	func _free(p: Vector2) -> bool:
-		for o in [Vector2(0.2, 0.2), Vector2(-0.2, 0.2), Vector2(0.2, -0.2), Vector2(-0.2, -0.2)]:
-			if wall(p + o) == "#":
+	func _fits(cells: Array, p: Vector2i) -> bool:
+		for c in cells:
+			var x = c.x + p.x
+			var y = c.y + p.y
+			if x < 0 or x >= W or y >= H:
+				return false
+			if y >= 0 and board[y][x] != -1:
 				return false
 		return true
 
-	## Cast one ray: distance to the wall it hits, which side, how far along that wall, and what it is.
-	func cast(a: float) -> Array:
-		var d = Vector2.from_angle(a)
-		var mp = Vector2i(int(pos.x), int(pos.y))
-		var dd = Vector2(absf(1.0 / d.x) if d.x != 0 else 1e9, absf(1.0 / d.y) if d.y != 0 else 1e9)
-		var step = Vector2i(1 if d.x > 0 else -1, 1 if d.y > 0 else -1)
-		var sd = Vector2((mp.x + 1 - pos.x) * dd.x if d.x > 0 else (pos.x - mp.x) * dd.x, (mp.y + 1 - pos.y) * dd.y if d.y > 0 else (pos.y - mp.y) * dd.y)
-		var side = 0
-		for i in 64:
-			if sd.x < sd.y:
-				sd.x += dd.x; mp.x += step.x; side = 0
-			else:
-				sd.y += dd.y; mp.y += step.y; side = 1
-			var w = wall(Vector2(mp))
-			if w != ".":
-				var dist = (sd.x - dd.x) if side == 0 else (sd.y - dd.y)
-				var hit = pos + d * dist
-				var u = hit.y - floorf(hit.y) if side == 0 else hit.x - floorf(hit.x)
-				return [dist, side, u, w, mp]
-		return [64.0, 0, 0.0, "#", mp]
+	func _rotated() -> Array:
+		if cur_k == 1:
+			return cur  # the square doesn't turn
+		var out = []
+		for c in cur:
+			out.append(Vector2i(2 - c.y, c.x) if cur_k != 0 else Vector2i(3 - c.y, c.x))
+		return out
 
-	func _sees(p: Vector2) -> bool:
-		var r = cast(pos.angle_to_point(p))
-		return r[0] > pos.distance_to(p)
+	func _lock() -> void:
+		for c in cur:
+			var y = c.y + pos.y
+			if y >= 0:
+				board[y][c.x + pos.x] = cur_k
+		Sfx.play("thump", -14, 1.6)
+		flash_rows = []
+		for y in H:
+			if not board[y].has(-1):
+				flash_rows.append(y)
+		if flash_rows.size() > 0:
+			flash = 0.25
+			Sfx.play("coin" if flash_rows.size() < 4 else "jackpot", -8)
+		else:
+			_spawn()
+
+	func _clear_rows() -> void:
+		var n = flash_rows.size()
+		for y in flash_rows:
+			board.remove_at(y)
+			var r = []
+			r.resize(W)
+			r.fill(-1)
+			board.insert(0, r)
+		lines += n
+		score += [0, 100, 300, 500, 800][n] * lvl
+		lvl = 1 + lines / 10
+		flash_rows = []
+		_spawn()
 
 	func _process(dt: float) -> void:
 		queue_redraw()
 		if over:
 			return
-		msg_t -= dt; flash -= dt; hurt -= dt; cool -= dt
-		var turn = (1 if held("right") else 0) - (1 if held("left") else 0)
-		ang += turn * 2.4 * dt
-		var fwd = (1 if held("up") else 0) - (1 if held("down") else 0)
-		if fwd != 0:
-			var np = pos + Vector2.from_angle(ang) * fwd * 2.6 * dt
-			if _free(Vector2(np.x, pos.y)): pos.x = np.x
-			if _free(Vector2(pos.x, np.y)): pos.y = np.y
-			bob += dt * 9.0
-		if held("fire") and cool <= 0:
-			cool = 0.35
-			if ammo <= 0:
-				_say("OUT OF AMMO · find a yellow ammo box")
-				Sfx.play("click", -8, 0.6)
+		if flash > 0.0:
+			flash -= dt
+			if flash <= 0.0:
+				_clear_rows()
+			return
+		var dx = 0
+		if tapped("left"):
+			dx = -1; das = 0.18
+		elif tapped("right"):
+			dx = 1; das = 0.18
+		elif held("left") or held("right"):
+			das -= dt
+			if das <= 0.0:
+				das = 0.05
+				dx = -1 if held("left") else 1
+		if dx != 0 and _fits(cur, pos + Vector2i(dx, 0)):
+			pos.x += dx
+		if tapped("up"):
+			var r = _rotated()
+			for kick in [0, -1, 1, -2, 2]:
+				if _fits(r, pos + Vector2i(kick, 0)):
+					cur = r; pos.x += kick
+					Sfx.play("tick", -14, 1.3)
+					break
+		if tapped("fire"):
+			# hard drop
+			while _fits(cur, pos + Vector2i(0, 1)):
+				pos.y += 1
+				score += 2
+			_lock()
+			return
+		var step = maxf(0.06, 0.8 - (lvl - 1) * 0.07)
+		if held("down"):
+			step = 0.04
+		fall += dt
+		if fall >= step:
+			fall = 0.0
+			if _fits(cur, pos + Vector2i(0, 1)):
+				pos.y += 1
+				if held("down"):
+					score += 1
 			else:
-				ammo -= 1
-				flash = 0.08
-				Sfx.play("thump", -4, 2.2)
-				# hitscan: the nearest zombie close to the middle of the screen, if no wall is in the way
-				var best = null
-				var bd = 99.0
-				for z in zs:
-					if z.dead:
-						continue
-					var rel = z.p - pos
-					var da = wrapf(rel.angle() - ang, -PI, PI)
-					var dist = rel.length()
-					if absf(da) < 0.35 / maxf(1.0, dist * 0.5) + 0.04 and dist < bd and _sees(z.p):
-						best = z; bd = dist
-				if best != null:
-					best.hp -= 2 if bd < 3 else 1
-					best.t = 0.15
-					if best.hp <= 0:
-						best.dead = true
-						kills += 1
-						score += 100
-						Sfx.play("splash", -6, 1.4)
-		# the Muted shamble towards you once they see you, and claw when they reach you
-		for z in zs:
-			if z.dead:
-				continue
-			z.t -= dt
-			z.cool -= dt
-			var dist = z.p.distance_to(pos)
-			if dist < 9.0 and _sees(z.p):
-				if dist > 0.7:
-					var np = z.p + (pos - z.p).normalized() * (0.9 + level * 0.12) * dt
-					if wall(np) != "#":
-						z.p = np
-				elif z.cool <= 0:
-					z.cool = 1.0
-					hp -= 8 + level * 2
-					hurt = 0.3
-					Sfx.play("error", -6, 0.7)
-					if hp <= 0:
-						hp = 0
-						game_over()
-		for it in items:
-			if not it.get("got", false) and it.p.distance_to(pos) < 0.6:
-				it.got = true
-				if it.kind == "a":
-					ammo += 12
-					_say("+12 AMMO")
-				else:
-					hp = mini(100, hp + 30)
-					_say("+30 HEALTH")
-				Sfx.play("coin", -6)
-		if wall(pos + Vector2.from_angle(ang) * 0.45) == "X" or grid[int(pos.y)][int(pos.x)] == "X":
-			level += 1
-			score += 500
-			Sfx.play("coin", -2)
-			_level()
+				_lock()
+
+	func _cell(x: float, y: float, col: Color, a := 1.0) -> void:
+		draw_rect(Rect2(x + 1, y + 1, CELL - 2, CELL - 2), Color(col, a))
+		draw_rect(Rect2(x + 1, y + 1, CELL - 2, 3), Color(1, 1, 1, 0.35 * a))
+		draw_rect(Rect2(x + 1, y + CELL - 4, CELL - 2, 3), Color(0, 0, 0, 0.3 * a))
 
 	func _draw() -> void:
-		var sx = size.x / RW
-		var hy = 30.0  # room for the HUD line at the top
-		var vh = size.y - hy
-		var scale_y = vh / RH
-		# ceiling and floor
-		for b in 10:
-			var q = b / 10.0
-			draw_rect(Rect2(0, hy + q * vh / 2.0, size.x, vh / 20.0 + 1), Color("#0e0a1e").lerp(Color("#2a1a3a"), q))
-			draw_rect(Rect2(0, hy + vh / 2.0 + q * vh / 2.0, size.x, vh / 20.0 + 1), Color("#1a1a22").lerp(Color("#3a3444"), q))
-		var fov = 1.05
-		for c in RW:
-			var ra = ang + (float(c) / RW - 0.5) * fov
-			var r = cast(ra)
-			var dist = r[0] * cos(ra - ang)
-			zbuf[c] = dist
-			var h = minf(RH * 2.0, RH / maxf(0.05, dist))
-			var y0 = hy + (RH - h) / 2.0 * scale_y
-			var col: Color
-			if r[3] == "X":
-				col = Color("#4ff3ff").lerp(Color("#c6ff4f"), 0.5 + 0.5 * sin(Time.get_ticks_msec() / 200.0))
-			else:
-				var neon = (r[4].x * 7 + r[4].y * 3) % 5 == 0
-				col = Color("#5a2a6a") if neon else Color("#6a3a2a")
-				if fmod(r[2] * 4.0, 1.0) < 0.12:
-					col = col.darkened(0.35)  # panel seams / brick joints
-			if r[1] == 1:
-				col = col.darkened(0.25)
-			col = col.lerp(Color("#0e0a1e"), clampf(dist / 9.0, 0.0, 0.85))
-			draw_rect(Rect2(c * sx, y0, sx + 0.5, h * scale_y), col)
-			if r[3] != "X" and (r[4].x * 7 + r[4].y * 3) % 5 == 0:
-				draw_rect(Rect2(c * sx, y0 + h * scale_y * 0.45, sx + 0.5, maxf(1.0, h * scale_y * 0.05)), Color("#ff4fd8").lerp(Color("#0e0a1e"), clampf(dist / 9.0, 0, 0.8)))
-		# sprites, far ones first, drawn in strips that hide behind nearer walls
-		var sprites = []
-		for z in zs:
-			sprites.append([z.p, "zombie", z])
-		for it in items:
-			if not it.get("got", false):
-				sprites.append([it.p, "ammo" if it.kind == "a" else "health", null])
-		sprites.sort_custom(func(a, b): return a[0].distance_to(pos) > b[0].distance_to(pos))
-		for sp in sprites:
-			var rel: Vector2 = sp[0] - pos
-			var da = wrapf(rel.angle() - ang, -PI, PI)
-			var dist = rel.length() * cos(da)
-			if dist < 0.2 or absf(da) > fov:
-				continue
-			var t: ImageTexture = tex[sp[1]]
-			var big = 1.0 if sp[1] == "zombie" else 0.45
-			var hh = RH / dist * big
-			var ww = hh * t.get_width() / t.get_height()
-			var cx = (da / fov + 0.5) * RW
-			var ground = hy + (RH / 2.0 + RH / dist / 2.0) * scale_y
-			var top = ground - hh * scale_y
-			var z = sp[2]
-			if z != null and z.dead:
-				# fallen: squashed flat on the floor
-				top = ground - hh * scale_y * 0.25
-			var tint = Color(1, 1, 1).lerp(Color("#0e0a1e"), clampf(dist / 10.0, 0, 0.7))
-			if z != null and z.t > 0:
-				tint = Color(1.6, 0.6, 0.6)
-			var c0 = int(cx - ww / 2.0)
-			var c1 = int(cx + ww / 2.0)
-			for c in range(maxi(0, c0), mini(RW, c1 + 1)):
-				if zbuf[c] < dist:
-					continue
-				var u = (c - (cx - ww / 2.0)) / ww
-				var srcx = clampf(u * t.get_width(), 0, t.get_width() - 1)
-				draw_texture_rect_region(t, Rect2(c * sx, top, sx + 0.5, ground - top), Rect2(srcx, 0, 1, t.get_height()), tint)
-		# the sonic blaster, bobbing as you walk, with a muzzle flash
-		var gb = sin(bob) * 6.0
-		var gx = size.x / 2.0 - 30 + gb
-		var gy = size.y - 70 + absf(cos(bob)) * 5.0
-		if flash > 0:
-			draw_circle(Vector2(size.x / 2.0 + gb, gy - 8), 18, Color(0.31, 0.95, 1.0, 0.8))
-		draw_rect(Rect2(gx, gy, 60, 70), Color("#2a2a38"))
-		draw_rect(Rect2(gx + 18, gy - 14, 24, 20), Color("#4a4a5a"))
-		draw_rect(Rect2(gx + 24, gy - 18, 12, 6), Color("#4ff3ff"))
-		draw_rect(Rect2(gx + 4, gy + 10, 52, 4), Color("#ff4fd8"))
-		# crosshair, damage flash, HUD
-		draw_rect(Rect2(size.x / 2.0 - 1, hy + vh / 2.0 - 6, 2, 12), Color(1, 1, 1, 0.7))
-		draw_rect(Rect2(size.x / 2.0 - 6, hy + vh / 2.0 - 1, 12, 2), Color(1, 1, 1, 0.7))
-		if hurt > 0:
-			draw_rect(Rect2(0, hy, size.x, vh), Color(1, 0, 0, hurt))
-		draw_rect(Rect2(0, 0, size.x, hy), Color("#05060c"))
+		draw_rect(Rect2(Vector2.ZERO, size), Color("#07070f"))
+		var ox = (size.x - W * CELL) / 2.0 - 60.0
+		var oy = 30.0
+		draw_rect(Rect2(ox - 3, oy - 3, W * CELL + 6, H * CELL + 6), Color("#ff4fd8"), false, 2.0)
+		for x in W + 1:
+			draw_line(Vector2(ox + x * CELL, oy), Vector2(ox + x * CELL, oy + H * CELL), Color(0.31, 0.95, 1, 0.07))
+		for y in H + 1:
+			draw_line(Vector2(ox, oy + y * CELL), Vector2(ox + W * CELL, oy + y * CELL), Color(0.31, 0.95, 1, 0.07))
+		for y in H:
+			for x in W:
+				var k = board[y][x]
+				if k != -1:
+					var col = Color(COLS[k])
+					if flash_rows.has(y) and int(flash * 20) % 2 == 0:
+						col = Color.WHITE
+					_cell(ox + x * CELL, oy + y * CELL, col)
+		if not over and flash <= 0.0:
+			# ghost of where the piece will land
+			var gy = pos.y
+			while _fits(cur, Vector2i(pos.x, gy + 1)):
+				gy += 1
+			for c in cur:
+				draw_rect(Rect2(ox + (c.x + pos.x) * CELL + 2, oy + (c.y + gy) * CELL + 2, CELL - 4, CELL - 4), Color(COLS[cur_k]), false, 1.0)
+			for c in cur:
+				if c.y + pos.y >= 0:
+					_cell(ox + (c.x + pos.x) * CELL, oy + (c.y + pos.y) * CELL, Color(COLS[cur_k]))
+		# the side panel: next piece, lines, level
+		var px = ox + W * CELL + 30
 		var f = ThemeDB.fallback_font
-		draw_string(f, Vector2(10, 22), "DEAD AIR   HP %d   AMMO %d   KILLS %d   LEVEL %d   BEST %d" % [hp, ammo, kills, level, int(Game.s.flags.get(best_key, 0))], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("#ffd27a"))
-		if msg_t > 0:
-			draw_string(f, Vector2(0, hy + 30), msg, HORIZONTAL_ALIGNMENT_CENTER, size.x, 18, Color("#c6ff4f"))
-		if over:
-			draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.6))
-			draw_string(f, Vector2(0, size.y / 2.0), "THE MUTED GOT YOU  ·  Space to play again", HORIZONTAL_ALIGNMENT_CENTER, size.x, 22, Color("#ff4fd8"))
+		draw_string(f, Vector2(px, oy + 16), "NEXT", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("#4ff3ff"))
+		for c in SHAPES[next_k]:
+			_cell(px + c.x * CELL, oy + 28 + c.y * CELL, Color(COLS[next_k]))
+		draw_string(f, Vector2(px, oy + 110), "LINES %d" % lines, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("#ffd27a"))
+		draw_string(f, Vector2(px, oy + 134), "LEVEL %d" % lvl, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("#ffd27a"))
+		draw_string(f, Vector2(px, oy + 172), "Left/Right move", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("#93a8cc"))
+		draw_string(f, Vector2(px, oy + 190), "Up turn", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("#93a8cc"))
+		draw_string(f, Vector2(px, oy + 208), "Down drop faster", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("#93a8cc"))
+		draw_string(f, Vector2(px, oy + 226), "Space slam down", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("#93a8cc"))
+		hud("NEON STACK")
