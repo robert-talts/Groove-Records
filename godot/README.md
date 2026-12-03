@@ -80,6 +80,10 @@ The Godot version goes beyond the web version where the engine allows:
 
 ## Building for release
 
+**Publishing a Windows download:** on GitHub, open the **Actions** tab, pick **Build Windows release** and click **Run workflow**. GitHub builds the game from the latest code and publishes `GrooveTycoon_Windows.zip` on the Releases page (about 5 minutes). Leave the version empty to number it automatically, or type one like `v1.0.0`.
+
+**Building on your own computer:**
+
 `export_presets.cfg` has Windows, Linux and macOS presets. With the Godot 4.7 export templates installed (Editor > Manage Export Templates), build all three with:
 
 ```

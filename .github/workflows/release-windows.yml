@@ -1,0 +1,81 @@
+# Builds the Godot game for Windows and publishes it as a GitHub Release.
+#
+# To make a new download: Actions tab > "Build Windows release" > Run workflow.
+# Leave the version empty to number it automatically (v0.9.<run number>).
+name: Build Windows release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version tag, e.g. v1.0.0 (leave empty for v0.9.<run number>)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-windows
+  cancel-in-progress: false
+
+env:
+  GODOT_VERSION: "4.7"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v4
+
+      - name: Pick the version tag
+        id: ver
+        run: |
+          v="${{ github.event.inputs.version }}"
+          if [ -z "$v" ]; then v="v0.9.${{ github.run_number }}"; fi
+          echo "tag=$v" >> "$GITHUB_OUTPUT"
+
+      - name: Download Godot and its export templates
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          curl -fsSL -o godot.zip "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          curl -fsSL -o templates.tpz "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -q godot.zip
+          mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" godot-bin
+          chmod +x godot-bin
+          dest="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$dest"
+          unzip -q templates.tpz -d tpl
+          mv tpl/templates/* "$dest/"
+          rm -rf tpl templates.tpz godot.zip
+
+      - name: Build the Windows game
+        working-directory: godot
+        run: |
+          mkdir -p export/windows
+          ../godot-bin --headless --path . --import > /dev/null 2>&1 || true
+          ../godot-bin --headless --path . --export-release "Windows Desktop" export/windows/GrooveTycoon.exe
+          test -s export/windows/GrooveTycoon.exe
+          cp ../LICENSE export/windows/LICENSE.txt
+          cd export/windows && zip -q -r ../../../GrooveTycoon_Windows.zip .
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.ver.outputs.tag }}
+        run: |
+          cat > notes.md <<'EOF'
+          ## Groove Tycoon for Windows
+
+          **To play:** download `GrooveTycoon_Windows.zip` below, unzip it and double-click `GrooveTycoon.exe`. Nothing to install.
+
+          If Windows says "Windows protected your PC", click **More info → Run anyway**. The game isn't code-signed yet.
+
+          Copyright (c) 2026 Robert Talts. All rights reserved. You may download and play this build for personal use, but not redistribute it. See LICENSE.txt in the zip.
+          EOF
+          gh release create "$TAG" GrooveTycoon_Windows.zip \
+            --target "$GITHUB_SHA" \
+            --title "Groove Tycoon $TAG (Windows)" \
+            --notes-file notes.md \
+            --latest
