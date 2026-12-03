@@ -3,11 +3,37 @@ extends Pix
 ## De Wallen, the Huis van Geluk, vending machines, rides, the houseboat, fishing,
 ## romance characters, pedestrians and the bike lane.
 
-const SW := 1696.0
-const PX0 := -300.0
+## The city is a ring of districts that share one coordinate line, each showing its own slice:
+## the canal (home), De Wallen, the edge of town and Museumplein. Walk off either end of a
+## district and you come out in the next one round the ring.
+const DIST := {
+	"canal": {"n": "The canal", "x0": -300.0, "x1": 1260.0, "blocks": [[252, 346]],
+		"trees": [20, 168, 378, 545, 650, 790, 935, 1076, 1180], "lamps": [-250, -150, -40, 95, 236, 452, 580, 680, 860, 1128, 1236], "racks": [600, 835, 1050], "tram": 1004.0},
+	"wallen": {"n": "De Wallen", "x0": 440.0, "x1": 1440.0, "blocks": [[960, 1068], [1260, 1360]],
+		"trees": [545, 790, 1176, 1400], "lamps": [470, 580, 680, 860, 1128, 1236, 1395], "racks": [835], "tram": 1130.0},
+	"edge": {"n": "Edge of town", "x0": 1240.0, "x1": 2260.0, "blocks": [[1580, 1696], [1730, 1970], [2010, 2160]],
+		"trees": [1290, 1440, 1545, 2210], "lamps": [1270, 1395, 1500, 1712, 1990, 2180], "racks": [1480], "tram": 1350.0},
+	"museum": {"n": "Museumplein", "x0": 600.0, "x1": 1640.0, "blocks": [[860, 1010], [1390, 1540]],
+		"trees": [640, 790, 1040, 1180, 1300, 1560, 1610], "lamps": [680, 840, 1028, 1128, 1236, 1380, 1550, 1620], "racks": [1050, 1290], "tram": 1220.0},
+}
+const RING := ["canal", "wallen", "edge", "museum"]
+var district := "canal"
+var SW := 1260.0
+var PX0 := -300.0
+var BLOCKS: Array = DIST.canal.blocks
+var TREES: Array = DIST.canal.trees
+var LAMPS: Array = DIST.canal.lamps
+var BIKE_RACKS: Array = DIST.canal.racks
+var houses_by := {}
+## where each parked ride was left, and in which district
+var park_d := {"bike": "canal", "moto": "canal", "skate": "canal", "car": "canal"}
+## which district each fixed spot belongs to; anything not listed is on the canal
+const SPOT_D := {"coffee": "wallen", "casino": "wallen", "club": "wallen", "bouncer": "wallen", "uva": "museum", "museum": "museum",
+	"market": "museum", "races": "edge", "warehouse": "edge", "tower": "edge", "scrap": "edge"}
+const ROM_D := {"mira": "wallen", "zara": "wallen", "nova": "canal"}
+const NPC_D := {}
 const DOORX := 325.0
 const CASDOOR := 1010.0
-const BLOCKS := [[252, 346], [960, 1068], [1260, 1360], [1390, 1540], [1580, 1696]]
 const UVA_X := 1390.0      # the University of Amsterdam, 150 px wide
 const UVA_DOOR := 1465.0
 const CLUBDOOR := 1310.0
@@ -18,8 +44,6 @@ const VEND_SPR := ["#e0c060", "#ff4fd8", "#4ff3ff", "#5dff9a", "#ff4fd8", "#e0c0
 var avond_x := 1217.0      # the corner night shop that sells vending stock
 const VGM_POST := 762.0   # the fingerpost to the Van Gogh Museum
 const VGM_BANNER := 940.0  # the museum's banner hung on a facade
-const TREES := [20, 168, 378, 545, 650, 790, 935, 1076, 1180, 1440, 1545]
-const BIKE_RACKS := [600, 835, 1050, 1480]
 # the canal road, between the pavement and the bike lane: westbound lane on top, eastbound below
 const ROAD_TOP := 117.0
 const ROAD_BOT := 126.0
@@ -44,7 +68,6 @@ var tag_t := 240.0
 var mist: Array = []
 const TAG_WORDS := ["NEO", "ZAP", "DUB", "VNL", "KRS", "RIOT", "404", "GRV", "ACID", "BEAT", "AMS", "HYPE"]
 const TAG_COLS := [["#ff4fd8", "#1a0a2a"], ["#4ff3ff", "#0a1a2a"], ["#c6ff4f", "#14200a"], ["#ffb24f", "#2a140a"], ["#e8e4dc", "#c83a3a"], ["#ffd24f", "#2a0a3a"]]
-const LAMPS := [-250, -150, -40, 95, 236, 452, 580, 680, 860, 1128, 1236, 1395, 1500]
 
 var pl: Dictionary
 var cam_x := 0.0
@@ -69,7 +92,23 @@ var cam_f := 0.0
 
 
 func _ready() -> void:
-	var x = -4.0
+	set_district("canal")
+
+
+## Move the street to another district: new bounds, new buildings, fresh crowds.
+func set_district(d: String) -> void:
+	if not DIST.has(d):
+		d = "canal"
+	district = d
+	var D = DIST[d]
+	PX0 = D.x0; SW = D.x1; BLOCKS = D.blocks; TREES = D.trees; LAMPS = D.lamps; BIKE_RACKS = D.racks
+	houses = []; bikes = []; walkers = []; cars = []; students = []; park_strollers = []; tagger = null
+	fishing = null; mist = []
+	_build_houses()
+
+
+func _build_houses() -> void:
+	var x = -4.0 if district == "canal" else PX0 - 4.0
 	var i = 0
 	while x < SW:
 		var inb = false
@@ -86,11 +125,16 @@ func _ready() -> void:
 			if x < b[0] and b[0] - (x + w) > 0 and b[0] - (x + w) < 20:
 				w = b[0] - x
 		var h = {"x": x, "w": w, "top": 10.0 + (i * 13) % 18, "c": HOUSE[(i * 5) % HOUSE.size()], "g": i % 3, "i": i}
-		if x <= 720 and x + w > 720:
-			h.cs = true
-			coffee_x = x + w / 2.0
-		elif x >= 520 and x + w <= 700:
-			h.rld = true
+		if district == "wallen":
+			if x <= 720 and x + w > 720:
+				h.cs = true
+				coffee_x = x + w / 2.0
+			elif (x >= 456 and x + w <= 700) or (x >= 1070 and x + w <= 1255 and i % 2 == 0):
+				h.rld = true
+		elif district == "museum":
+			h.grand = true
+		elif district == "edge":
+			h.brick = true
 		elif x <= 420 and x + w > 420:
 			h.cheese = true
 		elif x <= 880 and x + w > 880:
@@ -105,6 +149,8 @@ func _ready() -> void:
 		houses.append(h)
 		x += w
 		i += 1
+	if district != "canal":
+		return
 	# one shopfront becomes the internet cafe: the first wide enough house with nothing in front of it
 	for h in houses:
 		if h.w < 30 or h.x < 40 or h.get("cs", false) or h.get("rld", false) or h.get("cheese", false) or h.get("souv", false) or h.get("automat", false) or h.get("avond", false):
@@ -151,9 +197,11 @@ func sim(dt: float) -> void:
 			b.x += b.d * b.v * dt
 	bikes = bikes.filter(func(b): return b.x > PX0 - 14 and b.x < SW + 14 and not (b.crash and b.ct > 3.6))
 	_traffic(dt)
-	_park_strollers(dt)
+	if district == "canal":
+		_park_strollers(dt)
 	_taggers(dt)
-	_students(dt)
+	if district == "museum":
+		_students(dt)
 	walk_t -= dt
 	if walk_t <= 0:
 		walk_t = 1.2 + randf() * 2.4
@@ -377,6 +425,7 @@ func _taggers(dt: float) -> void:
 					Game.s.graf_year = {}
 				Game.s.graf_year[yr2] = int(Game.s.graf_year.get(yr2, 0)) + 1
 				var piece = {"x": tg.spot.x, "y": tg.spot.y, "word": tg.word, "c1": tg.c1, "c2": tg.c2, "prog": 0.0}
+				piece.d = district
 				Game.s.graf.append(piece)
 				while Game.s.graf.size() > 12:
 					Game.s.graf.pop_front()
@@ -588,13 +637,29 @@ func spots() -> Array:
 	var a = [{"id": "door", "x": DOORX, "y0": 64, "y1": 106}, {"id": "cart", "x": 130.0, "y0": 84, "y1": 116}, {"id": "bench", "x": 420.0, "y0": 100, "y1": 122},
 		{"id": "board", "x": 505.0, "y0": 80, "y1": 112}, {"id": "coffee", "x": coffee_x, "y0": 70, "y1": 106}, {"id": "casino", "x": CASDOOR, "y0": 60, "y1": 106}, {"id": "races", "x": RACEDOOR, "y0": 40, "y1": 106}, {"id": "club", "x": CLUBDOOR, "y0": 30, "y1": 106}, {"id": "bouncer", "x": CLUBDOOR + 20.0, "y0": 86, "y1": 108},
 		{"id": "automat", "x": automat_x, "y0": 70, "y1": 106}, {"id": "vgm", "x": VGM_POST, "y0": 84, "y1": 114}, {"id": "avond", "x": avond_x, "y0": 68, "y1": 106}, {"id": "parkgate", "x": -21.0, "y0": 60, "y1": 104}, {"id": "uva", "x": UVA_DOOR, "y0": 20, "y1": 106}]
-	for i in Game.VENDS.size():
-		a.append({"id": "vend" + str(i), "x": Game.VENDS[i][0] + 7.0, "y0": 78, "y1": 106})
-	for i in CHESS_X.size():
-		a.append({"id": "chess" + str(i), "x": CHESS_X[i] - 9.0, "y0": 96, "y1": 124})
+	a += [{"id": "museum", "x": 935.0, "y0": 40, "y1": 106}, {"id": "market", "x": 735.0, "y0": 80, "y1": 114}, {"id": "market", "x": 1180.0, "y0": 80, "y1": 114},
+		{"id": "warehouse", "x": 1850.0, "y0": 50, "y1": 106}, {"id": "tower", "x": 2085.0, "y0": 10, "y1": 106}, {"id": "scrap", "x": 1440.0, "y0": 80, "y1": 114}]
+	a = a.filter(func(sp): return SPOT_D.get(sp.id, "canal") == district)
+	a.append({"id": "tram", "x": float(DIST[district].tram), "y0": 76, "y1": 114})
+	if district == "canal":
+		for i in Game.VENDS.size():
+			a.append({"id": "vend" + str(i), "x": Game.VENDS[i][0] + 7.0, "y0": 78, "y1": 106})
+		for i in CHESS_X.size():
+			a.append({"id": "chess" + str(i), "x": CHESS_X[i] - 9.0, "y0": 96, "y1": 124})
 	for c in Game.dialogue.get("characters", []):
-		a.append({"id": "rom:" + c.id, "x": float(c.x), "y0": c.y - 18, "y1": c.y + 3})
+		if ROM_D.get(c.id, "canal") == district:
+			a.append({"id": "rom:" + c.id, "x": float(c.x), "y0": c.y - 18, "y1": c.y + 3})
 	return a
+
+
+## Yara's flyer posts: two on the canal, one in De Wallen.
+func flyer_here(fx) -> bool:
+	return ("wallen" if float(fx) > 500 else "canal") == district
+
+
+## Is a quest NPC (or anyone placed by x on the canal line) standing in this district?
+func npc_here(n: Dictionary) -> bool:
+	return String(n.get("d", NPC_D.get(n.id, "canal"))) == district
 
 
 func click(p: Vector2) -> Dictionary:
@@ -619,26 +684,26 @@ func click(p: Vector2) -> Dictionary:
 		return {"to": Vector2(clampf(wx, PX0 + 6, SW - 6), 129), "act": ""}
 	# side quests: the canal regulars, the lost cat in the park and Yara's flyer posts
 	for n in Quests.NPCS:
-		if absf(wx - n.x) < 7 and p.y >= n.y - 18 and p.y <= n.y + 2:
+		if npc_here(n) and absf(wx - n.x) < 7 and p.y >= n.y - 18 and p.y <= n.y + 2:
 			return {"to": Vector2(n.x + (10 if pl.pos.x > n.x else -10), clampf(n.y + 1, 102, 124)), "act": "npc", "id": n.id}
-	if Quests.st("cat") == 1 and absf(wx - Quests.CAT_SPOT.x) < 10 and p.y >= 80 and p.y <= 98:
+	if district == "canal" and Quests.st("cat") == 1 and absf(wx - Quests.CAT_SPOT.x) < 10 and p.y >= 80 and p.y <= 98:
 		return {"to": Vector2(Quests.CAT_SPOT.x, 102), "act": "findcat"}
 	if Quests.st("flyers") == 1:
 		for fx in Quests.FLYER_POSTS:
-			if absf(wx - fx) < 6 and p.y >= 74 and p.y <= 112:
+			if flyer_here(fx) and absf(wx - fx) < 6 and p.y >= 74 and p.y <= 112:
 				return {"to": Vector2(fx + 6, 106), "act": "flyer", "x": fx}
 	var dl = dealer_at(wx, p.y)
 	if dl != null:
 		return {"to": Vector2(dl.x + (10 if pl.pos.x > dl.x else -10), dl.y), "act": "dealer"}
 	for k in ["bike", "moto", "skate"]:
-		if Game.up(k) > 0 and absf(wx - park[k]) < 9 and p.y >= 104 and p.y <= 118:
+		if Game.up(k) > 0 and park_d[k] == district and absf(wx - park[k]) < 9 and p.y >= 104 and p.y <= 118:
 			return {"to": Vector2(park[k], 113), "act": "mount", "v": k}
-	if my_car() != null and pl.ride != "car" and absf(wx - park.car) < 14 and p.y >= 104 and p.y <= 118:
+	if my_car() != null and pl.ride != "car" and park_d.car == district and absf(wx - park.car) < 14 and p.y >= 104 and p.y <= 118:
 		return {"to": Vector2(park.car, 112), "act": "mount", "v": "car"}
 	for s in spots():
 		if absf(s.x - wx) < (8 if s.id.begins_with("vend") else 12) and p.y >= s.y0 and p.y <= s.y1:
 			return {"to": Vector2(s.x, 114 if s.id.begins_with("chess") else 103), "act": "spot", "spot": s.id}
-	if Game.up("hboat") > 0 and absf(wx - Game.s.hbx) < 34 and p.y >= 125:
+	if Game.up("hboat") > 0 and district == "canal" and absf(wx - Game.s.hbx) < 34 and p.y >= 125:
 		return {"to": Vector2(clampf(pl.pos.x, Game.s.hbx - 30, Game.s.hbx + 30), 122), "act": "hb"}
 	if p.y >= 133:
 		if Game.up("rod") == 0:
@@ -744,31 +809,44 @@ func _draw() -> void:
 	_birds(night)
 	draw_set_transform(Vector2(-cam_x, 0))
 	set_meta("tx", Vector2(-cam_x, 0))
-	_park(night)
+	if district == "canal":
+		_park(night)
 	for h in houses:
 		if h.x + h.w < cam_x - 20 or h.x > cam_x + VW + 24:
 			continue
 		_house(h, night, dusk)
-	if absf(VGM_BANNER - cam_x - VW / 2.0) < VW:
-		_vgm_banner(night)
 	for g in Game.s.get("graf", []):
-		if absf(float(g.x) - cam_x - VW / 2.0) < VW:
+		if String(g.get("d", "canal")) == district and absf(float(g.x) - cam_x - VW / 2.0) < VW:
 			_throwup(g)
 	for m2 in mist:
 		Rf(m2.x, m2.y, 1, 1, Color(C(m2.c), m2.life))
 	signs = []
-	_shop_front(night)
-	_ams_flag(250.0, 34.0)
-	_casino_front(night)
-	_races_front(night)
-	_club_front(night)
-	_uva_front(night)
+	match district:
+		"canal":
+			_shop_front(night)
+			_ams_flag(250.0, 34.0)
+		"wallen":
+			_casino_front(night)
+			_club_front(night)
+		"museum":
+			_museum_front(night)
+			_uva_front(night)
+		"edge":
+			_races_front(night)
+			_warehouse_front(night)
+			_tower_front(night)
 	# pavement
 	R(PX0, 100, SW - PX0, 16, C("#5c5c64"))
 	for x in range(int(PX0), int(SW), 12):
 		R(x, 100, 1, 16, C("#4e4e56"))
 	R(PX0, 108, SW - PX0, 1, C("#4e4e56")); Rf(PX0, 100, SW - PX0, T, Color(1, 1, 1, 0.2))
-	R(PX0, 100, 296, 16, C("#6a6a62"))
+	if district == "canal":
+		R(PX0, 100, 296, 16, C("#6a6a62"))
+	elif district == "museum":
+		# Museumplein's pale square in front of the museum
+		R(820, 100, 230, 16, C("#8a8478"))
+		for xx in range(820, 1050, 10):
+			R(xx, 100, 1, 16, C("#7a7468"))
 	# kerb, then the canal road: dark asphalt, a dashed centre line, a glowing edge line at night
 	R(PX0, 116, SW - PX0, 1, C("#9a9aa2"))
 	R(PX0, 117, SW - PX0, 9, C("#24242c"))
@@ -805,29 +883,37 @@ func _draw() -> void:
 			glow2(x, 80, 30, C("#ffe9a8"), 0.18)
 			if paint > 0 and x > cam_x - 30 and x < cam_x + VW + 30:
 				_lamp_halo(x, paint)
-	# De Wallen sign, cart, bench, board
-	R(606, 78, 1, 22, C("#2a2a32")); R(596, 74, 22, 5, C("#2a4a9a")); text(607, 78.4, "DE WALLEN", 3, C("#e8f4ff"))
 	var items: Array = []
-	items.append([112, _cart])
-	items.append([118, _bench])
-	items.append([112, _board])
-	items.append([112, func(): spr("sEat247", 84, 81)])
-	for tx in [101, 242, 458]:
-		items.append([104, func(): spr("trash1", tx, 89)])
+	if district == "wallen":
+		R(606, 78, 1, 22, C("#2a2a32")); R(596, 74, 22, 5, C("#2a4a9a")); text(607, 78.4, "DE WALLEN", 3, C("#e8f4ff"))
+	if district == "canal":
+		items.append([112, _cart])
+		items.append([118, _bench])
+		items.append([112, _board])
+		items.append([112, func(): spr("sEat247", 84, 81)])
+		for tx in [101, 242, 458]:
+			items.append([104, func(): spr("trash1", tx, 89)])
+	elif district == "museum":
+		for mx in [700.0, 735.0, 770.0, 1145.0, 1180.0, 1215.0 + 40.0]:
+			items.append([111, _stall.bind(mx, night)])
+	elif district == "edge":
+		items.append([112, _scrap_stall.bind(1440.0, night)])
+	items.append([104, _tram_stop.bind(float(DIST[district].tram), night)])
 	for bx in range(200, int(SW), 130):
 		items.append([122, func():
 			R(bx, 118, 4, 4, C("#1a1a1a")); R(bx + 8, 118, 4, 4, C("#1a1a1a")); R(bx + 2, 116, 8, 1, C("#c83a3a")); R(bx + 3, 113, 1, 3, C("#555"))])
-	for i in Game.VENDS.size():
-		items.append([101, _vend.bind(i)])
-	for i in CHESS_X.size():
-		items.append([112, _chess_table.bind(i)])
+	if district == "canal":
+		for i in Game.VENDS.size():
+			items.append([101, _vend.bind(i)])
+		for i in CHESS_X.size():
+			items.append([112, _chess_table.bind(i)])
 	for bx in BIKE_RACKS:
 		items.append([115, _bike_rack.bind(bx)])
 	for k in ["bike", "moto", "skate"]:
-		if Game.up(k) > 0 and pl.ride != k:
+		if Game.up(k) > 0 and pl.ride != k and park_d[k] == district:
 			items.append([115, _vehicle.bind(k, park[k], 115.0, 1, false)])
 	var mc = my_car()
-	if mc != null and pl.ride != "car":
+	if mc != null and pl.ride != "car" and park_d.car == district:
 		items.append([115.5, draw_car.bind(park.car, 115.5, 1.0, C(mc[2]), C(mc[3]), C(mc[4]), mc[5], false)])
 	for c in cars:
 		items.append([c.y, _traffic_car.bind(c)])
@@ -835,26 +921,31 @@ func _draw() -> void:
 		items.append([tagger.y, _tagger_draw.bind(tagger)])
 	for st in students:
 		items.append([st.y, _student.bind(st)])
-	items.append([104, _mob.bind(984.0, 104.0)])
-	if absf(clog_x - cam_x - VW / 2.0) < VW:
+	if district == "wallen":
+		items.append([104, _mob.bind(984.0, 104.0)])
+		items.append([104.5, _club_door_people.bind(night)])
+	if district == "canal" and absf(clog_x - cam_x - VW / 2.0) < VW:
 		items.append([113, _clog])
-	if absf(VGM_POST - cam_x - VW / 2.0) < VW:
+	if district == "canal" and absf(VGM_POST - cam_x - VW / 2.0) < VW:
 		items.append([112, _vgm_post])
 	for rx in [PX0 + 10.0, SW - 10.0]:
 		if absf(rx - cam_x - VW / 2.0) < VW:
-			items.append([110, _ring_sign.bind(rx, 1.0 if rx > 0 else -1.0)])
-	items.append([104.5, _club_door_people.bind(night)])
-	if night:
+			items.append([110, _ring_sign.bind(rx, 1.0 if rx > PX0 + 20.0 else -1.0)])
+	if night and district == "wallen":
 		for dx in DEALERS:
 			var dpos = _dealer_pos(dx)
 			items.append([dpos.y, _dealer.bind(dpos)])
 	for c in Game.dialogue.get("characters", []):
-		items.append([float(c.y), _rom_npc.bind(c)])
+		if ROM_D.get(c.id, "canal") == district:
+			items.append([float(c.y), _rom_npc.bind(c)])
 	for w in walkers:
 		items.append([w.y, _walker.bind(w)])
 	for n in Quests.NPCS:
-		if n.x > cam_x - 20 and n.x < cam_x + VW + 20:
+		if npc_here(n) and n.x > cam_x - 20 and n.x < cam_x + VW + 20:
 			items.append([n.y, _quest_npc.bind(n)])
+	for fx in Quests.flyers_done():
+		if flyer_here(fx):
+			items.append([99, func(): R(fx - 1, 92, 3, 4, C("#ff4fd8")); R(fx - 1, 92, 3, 1, C("#ffe9f8"))])
 	if pl.get("dog", false) and pl.walk_on and pl.scene == "out" and not dog.is_empty():
 		items.append([dog.y, _walk_dog])
 	var front = not pl.drive and pl.ride == "" and pl.pos.y >= 125
@@ -867,14 +958,15 @@ func _draw() -> void:
 		_lane(b)
 	if pl.walk_on and pl.scene == "out" and front:
 		_player()
-	if Game.up("hboat") > 0:
+	if Game.up("hboat") > 0 and district == "canal":
 		_houseboat(Game.s.hbx, night)
 	if fishing != null:
 		_fishing()
 	if fish_anim != null:
 		_fish_anim()
-	glow2(DOORX - 40, 80, 40, C("#ff4fd8") if Game.party != null else C("#ffc878"), 0.12 + (0.1 if night else 0.0))
-	glow2(299, 50, 44, C("#ff4fd8") if Game.up("neon") > 0 else C("#4ff3ff"), 0.12)
+	if district == "canal":
+		glow2(DOORX - 40, 80, 40, C("#ff4fd8") if Game.party != null else C("#ffc878"), 0.12 + (0.1 if night else 0.0))
+		glow2(299, 50, 44, C("#ff4fd8") if Game.up("neon") > 0 else C("#4ff3ff"), 0.12)
 	for sg in signs:
 		glow2(sg[0], sg[1], 16, sg[2], 0.1 + (0.14 if night else 0.04))
 	for fl in floats:
@@ -1221,9 +1313,6 @@ func _quest_npc(n: Dictionary) -> void:
 		pet_sprite("cat", "sit", c.x, c.y, -1)
 		if int(tp * 1.5) % 4 == 0:
 			text(c.x + 6, c.y - 12, "?", 4, C("#e8e4dc"))
-	if n.id == "flyers":
-		for fx in Quests.flyers_done():
-			R(fx - 1, 92, 3, 4, C("#ff4fd8")); R(fx - 1, 92, 3, 1, C("#ffe9f8"))
 
 
 func _season() -> String:
@@ -1560,6 +1649,12 @@ func _house_imgs() -> Array:
 
 
 func _house(h: Dictionary, night: bool, dusk: bool) -> void:
+	if h.get("grand", false):
+		_grand_house(h, night)
+		return
+	if h.get("brick", false):
+		_brick_house(h, night)
+		return
 	var imgs = _house_imgs()
 	if not imgs.is_empty() and not h.get("cs", false) and not h.get("rld", false):
 		art_at(imgs[int(h.i) % imgs.size()], h.x, 100, h.w)
@@ -1725,7 +1820,8 @@ func _ring_sign(x: float, d: float) -> void:
 	R(x, 96, 2, 15, C("#1a1a20"))
 	draw_colored_polygon(PackedVector2Array([Vector2(x - 12, 90), Vector2(x + 12, 90), Vector2(x + 12 + 4 * d, 94), Vector2(x + 12, 98), Vector2(x - 12, 98)]) if d > 0 else
 		PackedVector2Array([Vector2(x + 12, 90), Vector2(x - 12, 90), Vector2(x - 16, 94), Vector2(x - 12, 98), Vector2(x + 12, 98)]), C("#1a5a8a"))
-	text(x + 1, 96.2, "CANAL RING", 2, C("#e8f4ff"), true, 22)
+	var nb = RING[posmod(RING.find(district) + (1 if d > 0 else -1), RING.size())]
+	text(x + 1, 96.2, String(Settings.T(DIST[nb].n)).to_upper(), 2, C("#e8f4ff"), true, 22)
 	R(x - 1, 99, 4, 2, C("#e8f4ff"))
 
 
@@ -1991,7 +2087,7 @@ func _dealer(p: Vector2) -> void:
 
 ## Is a dealer at (or near) world x? Returns their position or null.
 func dealer_at(wx: float, py: float):
-	if not (Game.dayf() > 0.6 or Game.party != null):
+	if district != "wallen" or not (Game.dayf() > 0.6 or Game.party != null):
 		return null
 	for dx in DEALERS:
 		var dp = _dealer_pos(dx)
@@ -2334,11 +2430,12 @@ func lights() -> Array:
 	for sg in signs:
 		if absf(sg[0] - cam_x - VW / 2.0) < VW / 2.0 + 42.0:
 			L.append([sg[0], sg[1], 26, sg[2], 0.35 + 0.45 * night])
-	L.append([299, 50, 46, C("#ff4fd8") if Game.up("neon") > 0 else C("#4ff3ff"), 0.45 + 0.4 * night])
-	if cam_x < 0:
-		L.append([FOUNTAIN_X, 72, 26, C("#4ff3ff"), 0.55 * night])
-	L.append([284, 82, 34, C("#ff4fd8") if Game.party != null else C("#ffc878"), 0.3 + 0.5 * night])
-	if Game.up("hboat") > 0:
+	if district == "canal":
+		L.append([299, 50, 46, C("#ff4fd8") if Game.up("neon") > 0 else C("#4ff3ff"), 0.45 + 0.4 * night])
+		if cam_x < 0:
+			L.append([FOUNTAIN_X, 72, 26, C("#4ff3ff"), 0.55 * night])
+		L.append([284, 82, 34, C("#ff4fd8") if Game.party != null else C("#ffc878"), 0.3 + 0.5 * night])
+	if Game.up("hboat") > 0 and district == "canal":
 		L.append([Game.s.hbx - 12, 132, 26, C("#ffd27a"), 0.6 * night])
 	if pl.ride == "moto" and pl.scene == "out":
 		L.append([pl.pos.x + (-14 if pl.face == 2 else 14), pl.pos.y - 6, 22, C("#ffe9a8"), 0.8])
@@ -2366,3 +2463,203 @@ func _birds(night: bool) -> void:
 				R(x - 2, y - 1, 2, 1, c); R(x + 1, y - 1, 2, 1, c)
 			else:
 				R(x - 2, y + 1, 2, 1, c); R(x + 1, y + 1, 2, 1, c); R(x - 1, y, 1, 1, c); R(x + 1, y, 1, 1, c)
+
+
+# ---------- the other districts ----------
+func _lit(hsh: int) -> bool:
+	var fday: float = 0.93 if Game.party != null else Game.dayf()
+	return float(posmod(hsh * 7919, 100)) / 100.0 < clampf((fday - 0.6) / 0.15, 0.0, 1.0) * 0.85
+
+
+## Museumplein mansions: tall stone-and-brick fronts with white cornices and big sash windows.
+func _grand_house(h: Dictionary, night: bool) -> void:
+	var x: float = h.x
+	var w: float = h.w
+	var i = int(h.i)
+	var top = 4.0 + (i * 7) % 10
+	var c = C(["#b8a888", "#8a4a36", "#c8bca0", "#6a3a2e", "#a89a7a"][i % 5])
+	var trim = C("#efe8d8")
+	R(x, top, w, 100 - top, c); Rf(x + w - 1, top, 1, 100 - top, Color(0, 0, 0, 0.25))
+	R(x - 1, top, w + 2, 2, trim); R(x, top + 2, w, 1, Color(0, 0, 0, 0.2))
+	if i % 2 == 0:
+		R(x + w / 2 - 6, top - 5, 12, 5, c); R(x + w / 2 - 6, top - 5, 12, 1, trim)
+	for wy in range(int(top) + 6, 80, 15):
+		R(x, wy + 12, w, 1, trim)
+		for k in maxi(1, int((w - 4) / 11)):
+			var wx = x + 4 + k * 11
+			var hsh = int(wx) * 3 + wy + i
+			R(wx - 1, wy - 1, 7, 12, trim)
+			R(wx, wy, 5, 10, (C("#ffd9a0") if hsh % 4 else C("#fff0d0")) if _lit(hsh) else C("#5a7a98"))
+			R(wx, wy + 5, 5, 1, trim)
+	# a stoop with railings up to a tall door
+	R(x + w - 12, 82, 8, 18, C("#2a1e1a")); R(x + w - 13, 81, 10, 1, trim)
+	R(x + w - 15, 97, 14, 3, C("#9a948a")); R(x + w - 16, 94, 1, 6, C("#1a1a1a")); R(x + w - 2, 94, 1, 6, C("#1a1a1a"))
+	if i % 3 == 0:
+		R(x + 3, 84, w - 20, 9, C("#1a2a3a")); text(x + (w - 14) / 2.0, 90, ["GALERIE", "ANTIQUES", "CAFE", "BOOKS"][i % 4], 3, C("#ffe9a8"), true, w - 22)
+		if night:
+			signs.append([x + (w - 14) / 2.0, 88, C("#ffd27a")])
+
+
+## Edge of town: low brick lofts and workshops, roller shutters, wires overhead.
+func _brick_house(h: Dictionary, night: bool) -> void:
+	var x: float = h.x
+	var w: float = h.w
+	var i = int(h.i)
+	var top = 34.0 + (i * 11) % 20
+	var c = C(["#6a3226", "#4a2a24", "#5a3a2e", "#3a3236"][i % 4])
+	R(x, top, w, 100 - top, c); Rf(x + w - 1, top, 1, 100 - top, Color(0, 0, 0, 0.3)); R(x, top, w, 2, C("#2a1a18"))
+	for by in range(int(top) + 4, 100, 4):
+		for bx in range(int(x) + (0 if (by / 4) % 2 else 3), int(x + w), 7):
+			R(bx, by, 1, 1, Color(0, 0, 0, 0.18))
+	for k in maxi(1, int((w - 4) / 12)):
+		var wx = x + 4 + k * 12
+		var hsh = int(wx) + i * 13
+		R(wx - 1, top + 7, 9, 8, C("#1a1a1e")); R(wx, top + 8, 7, 6, C("#ffb86a") if _lit(hsh) else C("#4a5a6a"))
+		R(wx + 3, top + 8, 1, 6, C("#1a1a1e"))
+	R(x + 3, 80, w - 6, 20, C("#3a3a42"))
+	for sy in range(81, 100, 2):
+		R(x + 3, sy, w - 6, 1, C("#2a2a32"))
+	if i % 3 == 1:
+		text(x + w / 2, 77, ["AUTO", "PARTS", "PRINT", "BIKES"][i % 4], 3, C("#ffd24f"), true, w - 4)
+	R(x, top + 2, w, T, Color(0, 0, 0, 0.4))
+
+
+## The Van Gogh Museum on Museumplein: a pale stone wing with a curved glass hall and the
+## sunflower banner. Its front door is a spot.
+func _museum_front(night: bool) -> void:
+	var x = 860.0
+	var w = 150.0
+	R(x, 22, w, 78, C("#c8c4bc")); R(x, 22, w, 2, C("#e8e4dc")); Rf(x + w - 1, 22, 1, 78, Color(0, 0, 0, 0.25))
+	for k in 6:
+		R(x + 6 + k * 13, 30, 7, 40, C("#a8a49c"))
+	# the curved glass hall
+	for r in 24:
+		var hw = int(sqrt(float(24 * 24 - r * r)) * 1.8)
+		R(x + 112 - hw / 2.0 + 10, 76 - r, hw, 1, C("#2a4a6a") if not night else C("#ffd9a0"))
+	Rf(x + 92, 56, 52, T, Color(1, 1, 1, 0.5))
+	# banner with a sunflower
+	R(x + 18, 26, 30, 44, C("#ffd24f")); R(x + 18, 26, 30, 2, C("#c8901a"))
+	_pcirc(x + 33, 40, 7, C("#e89a1a")); _pcirc(x + 33, 40, 3, C("#5a3410"))
+	R(x + 32, 47, 2, 14, C("#3a7a2a")); R(x + 28, 52, 4, 2, C("#3a7a2a"))
+	text(x + 33, 66, "VINCENT", 3, C("#3a1a08"), true, 28)
+	R(x + 56, 34, 50, 9, C("#1a1a20")); text(x + 81, 40.5, "VAN GOGH MUSEUM", 3, C("#ffd24f"), true, 48)
+	# glass doors and a queue
+	R(x + 62, 78, 26, 22, C("#1a2a3a")); R(x + 63, 79, 24, 20, Color(0.6, 0.85, 1.0, 0.35) if not night else Color(1.0, 0.85, 0.6, 0.5)); R(x + 75, 79, 1, 20, C("#1a2a3a"))
+	R(x + 58, 99, 34, 1, C("#e8e4dc"))
+	if not night:
+		for q in 4:
+			person({"kind": ["human", "robot", "human", "cyborg"][q], "shirt": ["#c83a3a", "#3a5a9a", "#e0c040", "#5a3a7a"][q], "face": 2, "pp": q}, x + 96 + q * 7, 106)
+	signs.append([x + 81, 40, C("#ffd24f")])
+	signs.append([x + 33, 40, C("#ffb24f")])
+
+
+## A market stall on Museumplein: striped awning, a table of goods.
+func _stall(x: float, night: bool) -> void:
+	var i = int(x / 35.0)
+	var cols = [["#c83a3a", "#f4efe4"], ["#2f6a4a", "#f4efe4"], ["#3a5a9a", "#ffd24f"], ["#ff4fd8", "#1a1a2a"]][i % 4]
+	R(x - 14, 92, 1, 18, C("#3a2a22")); R(x + 13, 92, 1, 18, C("#3a2a22"))
+	for k in 7:
+		R(x - 15 + k * 4, 88, 4, 4, C(cols[k % 2]))
+	R(x - 15, 92, 29, 1, Color(0, 0, 0, 0.3))
+	R(x - 13, 101, 27, 4, C("#6a4424")); R(x - 12, 105, 1, 6, C("#3a2a22")); R(x + 12, 105, 1, 6, C("#3a2a22"))
+	match i % 4:
+		0:
+			for k in 5:
+				cover(x - 12 + k * 5, 97, 4, ["rock", "jazz", "funk", "soul", "disco"][k], k + i, k)
+		1:
+			for k in 5:
+				R(x - 11 + k * 5, 98, 3, 3, C(["#ff4f6a", "#ffe24f", "#c6ff4f", "#ff8ad8", "#ffb24f"][k])); R(x - 10 + k * 5, 100, 1, 1, C("#3a8a4a"))
+		2:
+			for k in 4:
+				_pcirc(x - 9 + k * 6, 99, 2, C("#ffc83a")); R(x - 10 + k * 6, 98, 2, 1, C("#c88a1a"))
+		_:
+			for k in 4:
+				R(x - 11 + k * 6, 97, 4, 4, C("#1a1a22")); R(x - 10 + k * 6, 98, 2, 1, C("#4ff3ff"))
+	if night:
+		R(x - 1, 93, 2, 2, C("#ffe9a8"))
+		signs.append([x, 95, C("#ffe9a8")])
+
+
+## A scrap trader's table at the edge of town: old decks, speaker cones, crates of records.
+func _scrap_stall(x: float, night: bool) -> void:
+	R(x - 16, 102, 32, 3, C("#4a4a52")); R(x - 15, 105, 1, 6, C("#2a2a32")); R(x + 14, 105, 1, 6, C("#2a2a32"))
+	R(x - 14, 96, 10, 6, C("#2a2a32")); _pcirc(x - 9, 99, 2, C("#1a1a1a"))
+	R(x - 2, 95, 7, 7, C("#3a3a42")); _pcirc(x + 1, 98, 2, C("#6a6a72"))
+	R(x + 7, 97, 8, 5, C("#6a4424"))
+	for k in 3:
+		R(x + 8 + k * 2, 95, 1, 3, C("#1a1a22"))
+	R(x - 18, 86, 36, 7, C("#1a1a20")); text(x, 91, "SCRAP & VINYL", 3, C("#ffb24f"), true, 34)
+	if night:
+		signs.append([x, 89, C("#ffb24f")])
+
+
+## Loods 7: two corrugated warehouses with sawtooth roofs. At night the rave door glows.
+func _warehouse_front(night: bool) -> void:
+	for wi in 2:
+		var x = 1730.0 + wi * 122
+		var w = 118.0
+		R(x, 40, w, 60, C("#5a6a72") if wi == 0 else C("#6a5a52"))
+		for k in 4:
+			draw_colored_polygon(PackedVector2Array([Vector2(x + k * 29.5, 40), Vector2(x + k * 29.5 + 29.5, 40), Vector2(x + k * 29.5 + 29.5, 30)]), C("#4a5a62") if wi == 0 else C("#5a4a42"))
+		for cx in range(int(x), int(x + w), 3):
+			R(cx, 40, 1, 60, Color(0, 0, 0, 0.12))
+		R(x + 8, 50, w - 16, 6, C("#2a3a42")); R(x + 8, 50, w - 16, 6, Color(1, 0.75, 0.4, 0.5) if night else Color(0.6, 0.8, 0.9, 0.3))
+		R(x + 20, 66, 40, 34, C("#3a3a42"))
+		for sy in range(67, 100, 2):
+			R(x + 20, sy, 40, 1, C("#2a2a32"))
+		text(x + w - 26, 64, "LOODS " + str(7 + wi), 4, C("#e8e4dc"), true, 40)
+	var rx = 1850.0
+	var rave = night and _rave_night()
+	R(rx - 9, 74, 18, 26, C("#0a0a12"))
+	if rave:
+		var pc = C(["#ff4fd8", "#4ff3ff", "#c6ff4f"][int(tp * 3) % 3])
+		Rf(rx - 8, 75, 16, 24, Color(pc, 0.55))
+		R(rx - 20, 66, 40, 7, C("#05060c")); text(rx, 71.5, "RAVE TONIGHT", 3, pc, true, 38, pc)
+		signs.append([rx, 70, pc])
+		signs.append([rx, 86, pc])
+		for q in 5:
+			person({"kind": ["human", "robot", "cyborg", "human", "alien"][q], "shirt": ["#ff4fd8", "#4ff3ff", "#c6ff4f", "#ffb24f", "#e8e4dc"][q], "face": 2, "pp": q}, rx + 14 + q * 7, 106)
+	else:
+		R(rx - 20, 66, 40, 7, C("#1a1a20")); text(rx, 71.5, "PRIVATE", 3, C("#8a8a92"), true, 38)
+
+
+## Raves at Loods 7 run on Friday and Saturday nights.
+func _rave_night() -> bool:
+	return Game.day_i() % 7 >= 4
+
+
+## The Neuro Tune tower: a glass slab that runs out of the top of the screen, a glowing brain logo.
+func _tower_front(night: bool) -> void:
+	var x = 2010.0
+	var w = 150.0
+	R(x, 0, w, 100, C("#1a2a3a"))
+	for gy in range(2, 98, 6):
+		for gx in range(int(x) + 3, int(x + w) - 3, 8):
+			var hsh = gx + gy * 7
+			R(gx, gy, 6, 4, C("#4ff3ff") if night and posmod(hsh * 31, 7) < 4 else C("#3a5a7a") if not night else C("#14243a"))
+	Rf(x + 20, 0, 6, 100, Color(1, 1, 1, 0.12)); Rf(x + 30, 0, 2, 100, Color(1, 1, 1, 0.08))
+	R(x + 30, 14, 90, 20, C("#05060c"))
+	_pcirc(x + 44, 24, 6, C("#ff4fd8")); R(x + 43, 18, 2, 12, C("#05060c"))
+	text(x + 84, 27, "NEURO TUNE", 5, C("#ff9af0"), true, 64, C("#ff4fd8"))
+	R(x + 50, 76, 50, 24, C("#0a1420")); R(x + 51, 77, 48, 22, Color(0.3, 0.95, 1.0, 0.3)); R(x + 75, 77, 1, 22, C("#0a1420"))
+	R(x + 46, 99, 58, 1, C("#c8d0dc"))
+	# a security fence and a drone
+	for fx in range(int(x) - 4, int(x + w) + 4, 4):
+		if fx < x + 46 or fx > x + 104:
+			R(fx, 90, 1, 10, C("#5a5a62"))
+	R(x - 4, 90, 50, 1, C("#5a5a62")); R(x + 104, 90, 60, 1, C("#5a5a62"))
+	var dx = x + 75 + sin(tp * 0.7) * 40.0
+	R(dx - 3, 40 + sin(tp * 2.0) * 2.0, 7, 2, C("#2a2a32")); R(dx, 42 + sin(tp * 2.0) * 2.0, 1, 1, C("#ff2846"))
+	signs.append([x + 84, 24, C("#ff4fd8")])
+	signs.append([x + 44, 24, C("#ff4fd8")])
+
+
+## A tram stop: a glass shelter with the GVB-style sign. Click it for the tram map.
+func _tram_stop(x: float, night: bool) -> void:
+	R(x - 12, 84, 24, 2, C("#2a2a32")); R(x - 12, 86, 1, 14, C("#2a2a32")); R(x + 11, 86, 1, 14, C("#2a2a32"))
+	Rf(x - 11, 86, 22, 13, Color(0.6, 0.85, 1.0, 0.18))
+	R(x - 9, 95, 18, 2, C("#3a3a42"))
+	R(x + 15, 76, 1, 24, C("#2a2a32")); R(x + 12, 72, 8, 6, C("#e8e4dc")); R(x + 13, 73, 6, 4, C("#c83a3a"))
+	text(x + 16, 76, "T", 3, C("#ffffff"))
+	if night:
+		signs.append([x, 88, C("#e8f4ff")])

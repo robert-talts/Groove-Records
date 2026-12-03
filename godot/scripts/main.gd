@@ -8,6 +8,7 @@ const ShopView := preload("res://scripts/shop_view.gd")
 const StreetView := preload("res://scripts/street_view.gd")
 const CasinoView := preload("res://scripts/casino_view.gd")
 const ParkView := preload("res://scripts/park_view.gd")
+const Districts := preload("res://scripts/districts.gd")
 const ClubView := preload("res://scripts/club_view.gd")
 const HboatView := preload("res://scripts/hboat_view.gd")
 const Activities := preload("res://scripts/activities.gd")
@@ -175,8 +176,9 @@ var cine_cap: Label
 var cine_art: TextureRect
 ## Canal cutscene shots: [camera from, camera to, caption]. Replaced by artist
 ## paintings automatically when res://art/cutscenes/canal_1.png (2, 3...) exist.
-const CINE_SHOTS := [[-290, -200, "The robot chess park"], [540, 640, "De Wallen"], [930, 1010, "The Huis van Geluk"], [1240, 1320, "The old printing house"], [1560, 1640, "Tulip Turf"],
-	[380, 470, "Houseboats on the canal"], [120, 220, "Stroopwafels and neon"]]
+const CINE_SHOTS := [[-290, -200, "The robot chess park", "canal"], [540, 640, "De Wallen", "wallen"], [930, 1010, "The Huis van Geluk", "wallen"], [1240, 1320, "The old printing house", "wallen"],
+	[1560, 1640, "Tulip Turf", "edge"], [2000, 2080, "The Neuro Tune tower", "edge"], [860, 940, "Van Gogh Museum", "museum"],
+	[380, 470, "Houseboats on the canal", "canal"], [120, 220, "Stroopwafels and neon", "canal"]]
 
 
 ## Movement keys: the arrow keys, WASD, and whatever the controller uses for the ui_ directions.
@@ -555,13 +557,15 @@ func _update_player(dt: float) -> void:
 		base = 150.0 * (mc[6] if mc != null else 1.0)
 	var sp = base * (1.6 if Game.volt > 0 and pl.ride == "" and not pl.drive else 1.0) * dt
 	var k = Vector2(Input.get_axis("move_left", "move_right"), Input.get_axis("move_up", "move_down"))
-	# the canal is a ring: keep going past either end of the street and you come round to the other
+	# the city is a ring of districts: walk off either end of a street and you come out in the next
 	if pl.scene == "out" and not pl.drive and wrap_t <= 0.0:
 		var heading = k.x if k.x != 0.0 else (signf(pl.coast.x) if pl.get("spd", 0.0) > 0.05 else 0.0)
+		if heading == 0.0 and pl.path.size() > 0:
+			heading = signf(pl.path[0].x - pl.pos.x)
 		if heading > 0 and pl.pos.x >= street.SW - 18:
-			_wrap_street(street.PX0 + 24)
+			_wrap_street(1)
 		elif heading < 0 and pl.pos.x <= street.PX0 + 18:
-			_wrap_street(street.SW - 24)
+			_wrap_street(-1)
 	var veh = _vehicle_kind()
 	if veh != "":
 		# vehicles build up speed and coast to a stop instead of moving at a fixed pace
@@ -587,7 +591,7 @@ func _update_player(dt: float) -> void:
 		pl.moving = true; pl.walk += dt
 		if pl.scene == "in" and k.y < 0 and pl.pos.x >= 228 and pl.pos.y <= 99.5:
 			_go_out()
-		elif pl.scene == "out" and pl.ride == "" and not pl.drive and k.y < 0 and absf(pl.pos.x - street.DOORX) < 8 and pl.pos.y <= 102.5:
+		elif pl.scene == "out" and street.district == "canal" and pl.ride == "" and not pl.drive and k.y < 0 and absf(pl.pos.x - street.DOORX) < 8 and pl.pos.y <= 102.5:
 			_go_in()
 		elif pl.scene == "casino" and k.x < 0 and pl.pos.x <= 9:
 			_leave_casino()
@@ -667,10 +671,21 @@ func _vehicle_hud() -> void:
 
 var wrap_t := 0.0
 var fade: ColorRect
+const DISTRICT_BLURB := {"canal": "Home: your shop, the robot park and the houseboats.",
+	"wallen": "Red neon, the coffeeshop, the Huis van Geluk and the club.",
+	"edge": "Warehouses, the Tulip Turf racetrack and the Neuro Tune tower.",
+	"museum": "The Van Gogh Museum, the university and the market."}
 
 
-## Round the canal ring: a quick fade, and you're at the other end of the street.
-func _wrap_street(to_x: float) -> void:
+## Into the next district round the ring (dir 1 = off the right end, -1 = off the left end).
+func _wrap_street(dir: int) -> void:
+	var R = street.RING
+	var to = R[posmod(R.find(street.district) + dir, R.size())]
+	go_district(to, street.DIST[to].x0 + 24.0 if dir > 0 else street.DIST[to].x1 - 24.0)
+
+
+## A quick fade and you're in district `to` at x. Your ride (and dog) come with you.
+func go_district(to: String, to_x: float) -> void:
 	wrap_t = 0.6
 	if fade == null:
 		fade = ColorRect.new()
@@ -685,13 +700,19 @@ func _wrap_street(to_x: float) -> void:
 	tw.tween_property(fade, "color:a", 1.0, 0.2)
 	tw.tween_callback(func():
 		var keep_spd = pl.get("spd", 0.0)
+		if street.district != to:
+			street.set_district(to)
 		pl.pos.x = to_x
 		pl.path = []
 		street.cam_x = clampf(to_x - Pix.VW / 2.0, street.PX0, street.SW - Pix.VW)
+		street.cam_f = street.cam_x
 		pl.spd = keep_spd
-		if Game.s.get("ring_seen", 0) == 0:
-			Game.s.ring_seen = 1
-			Game.say("You follow the canal ring all the way round, past bridges and houseboats, back to the other end of the street.", false))
+		if not street.dog.is_empty():
+			street.dog.x = to_x; street.dog.y = pl.pos.y
+		Game.say(Settings.T(street.DIST[to].n) + " · " + Settings.T(DISTRICT_BLURB[to]), false)
+		if not Game.s.flags.has("seen_" + to):
+			Game.s.flags["seen_" + to] = 1
+			Game.s.rep = minf(100, Game.s.rep + 0.5))
 	tw.tween_property(fade, "color:a", 0.0, 0.25)
 
 
@@ -875,6 +896,8 @@ func _spot(id: String) -> void:
 		talk([lines.pick_random()])
 	elif id == "races":
 		act.open_races()
+	elif id in ["tram", "museum", "market", "warehouse", "tower", "scrap"]:
+		Districts.spot(self, id)
 	elif id.begins_with("vend"):
 		act.open_vend(int(id.substr(4)))
 	elif id.begins_with("chess"):
@@ -920,6 +943,7 @@ func _spot(id: String) -> void:
 
 func _go_out() -> void:
 	Sfx.play("chime", -4, 0.94)
+	_district_now("canal")
 	pl.scene = "out"; pl.pos = Vector2(street.DOORX, 104); pl.path = []; pl.seat = -1
 	Game.say("You step out onto the canal.", false)
 	if Settings.d.get("vangogh", true) and Game.dayf() > 0.74 and Game.party == null:
@@ -965,6 +989,7 @@ func _go_club() -> void:
 
 func _leave_club() -> void:
 	pl.balcony = false
+	_district_now("wallen")
 	pl.scene = "out"; pl.pos = Vector2(street.CLUBDOOR, 104); pl.path = []
 	if club_prev_station >= 0 and Music.on:
 		Music.tune(club_prev_station - Music.station, Music.STATIONS.size())
@@ -1092,11 +1117,19 @@ func _go_park() -> void:
 		Game.say("You step through the gate into the Robot Park. Paths, ducks, poffertjes. The city goes quiet for a moment.", false)
 
 
+## Switch the street to a district at once (no fade), e.g. stepping out of a building.
+func _district_now(d: String) -> void:
+	if street.district != d:
+		street.set_district(d)
+
+
 func _leave_park() -> void:
+	_district_now("canal")
 	pl.scene = "out"; pl.pos = Vector2(-21, 104); pl.path = []
 
 
 func _leave_casino() -> void:
+	_district_now("wallen")
 	pl.scene = "out"; pl.pos = Vector2(street.CASDOOR, 104); pl.path = []
 
 
@@ -1107,6 +1140,7 @@ func enter_hboat() -> void:
 
 
 func _leave_hb() -> void:
+	_district_now("canal")
 	pl.scene = "out"; pl.pos = Vector2(Game.s.hbx, 122); pl.path = []
 
 
@@ -1136,6 +1170,7 @@ func _mount(k: String) -> void:
 func _dismount() -> void:
 	if pl.ride != "":
 		street.park[pl.ride] = pl.pos.x
+		street.park_d[pl.ride] = street.district
 		# near a bike rack: lock the bike into the free slot at the end of it
 		if pl.ride == "bike" and pl.scene == "out":
 			for rx in street.BIKE_RACKS:
@@ -1241,6 +1276,9 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_MINUS, KEY_KP_SUBTRACT: _set_zoom(-0.5)
 			KEY_E, KEY_ENTER: _interact()
 			KEY_ESCAPE: _settings()
+			KEY_M:
+				if pl.walk_on and pl.scene == "out" and overlay == null:
+					Districts.open_tram(self, false)
 			KEY_B:
 				if pl.scene == "out":
 					if pl.drive:
@@ -1249,7 +1287,7 @@ func _unhandled_input(e: InputEvent) -> void:
 						_dismount()
 					else:
 						for k in ["car", "moto", "bike", "skate"]:
-							if (street.my_car() != null if k == "car" else Game.up(k) > 0) and absf(street.park[k] - pl.pos.x) < 16:
+							if (street.my_car() != null if k == "car" else Game.up(k) > 0) and street.park_d[k] == street.district and absf(street.park[k] - pl.pos.x) < 16:
 								_mount(k)
 								break
 
@@ -1301,7 +1339,7 @@ func _ride_key() -> void:
 		_dismount()
 	else:
 		for k in ["car", "moto", "bike", "skate"]:
-			if (street.my_car() != null if k == "car" else Game.up(k) > 0) and absf(street.park[k] - pl.pos.x) < 16:
+			if (street.my_car() != null if k == "car" else Game.up(k) > 0) and street.park_d[k] == street.district and absf(street.park[k] - pl.pos.x) < 16:
 				_mount(k)
 				return
 
@@ -2697,7 +2735,7 @@ func _tut_finish(skipped: bool) -> void:
 		tut_box.visible = false
 	if skipped:
 		return
-	talk([["Mom", "That's the canal. The Huis van Geluk, the old printing house and the racetrack are down the street. Your goals for the year are in the Goals tab."],
+	talk([["Mom", "That's the canal. Walk off the end of the street, or take the tram (M shows the map), to reach De Wallen, Museumplein and the racetrack out at the edge of town. Your goals for the year are in the Goals tab."],
 		["Mom", "Biscuit loves a walk: click him in the shop and take him out. And if you buy a rod, the canal's full of fish. Click fast to reel, but mind the line."],
 		["Mom", "One day, when you're ready, the Chain tab has a world map. Groove Records on every continent... and the Moon. Dream big, kiddo."],
 		["You", "Got it, Mom. Let's do this."]])
@@ -2785,9 +2823,9 @@ func _cine_start() -> void:
 		var pool = CINE_SHOTS.duplicate()
 		pool.shuffle()
 		for sh in pool.slice(0, 3):
-			shots.append({"a": float(sh[0]), "b": float(sh[1]), "cap": sh[2]})
+			shots.append({"a": float(sh[0]), "b": float(sh[1]), "cap": sh[2], "d": sh[3]})
 	shots[0].cap = "%s · %s" % [Game.date_str(Game.s.m), shots[0].cap] if shots[0].cap != "" else Game.date_str(Game.s.m)
-	cine = {"shots": shots, "i": 0, "t": 0.0, "dur": 3.4, "pos": pl.pos, "walk": pl.walk_on}
+	cine = {"shots": shots, "i": 0, "t": 0.0, "dur": 3.4, "pos": pl.pos, "walk": pl.walk_on, "dist": street.district}
 	pl.walk_on = false
 	if cine_ui == null:
 		cine_ui = Control.new()
@@ -2832,6 +2870,8 @@ func _cine_shot() -> void:
 	if sh.has("img"):
 		cine_art.texture = sh.img
 	else:
+		if street.district != sh.d:
+			street.set_district(sh.d)
 		pl.pos = Vector2(sh.a, 112)
 		street.cam_f = clampf(sh.a - Pix.VW / 2.0, street.PX0, street.SW - Pix.VW)
 
@@ -2859,6 +2899,8 @@ func _cine_tick(dt: float) -> void:
 func _cine_end() -> void:
 	if cine == null:
 		return
+	if street.district != cine.dist:
+		street.set_district(cine.dist)
 	pl.pos = cine.pos
 	pl.walk_on = cine.walk
 	street.cam_f = clampf(pl.pos.x - Pix.VW / 2.0, street.PX0, street.SW - Pix.VW)
