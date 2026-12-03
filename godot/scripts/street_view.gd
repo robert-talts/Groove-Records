@@ -252,7 +252,7 @@ func _ahead(x: float, lane_y: float, d: float, gap: float, skip = null) -> float
 	# the player, on foot in the road or driving in this lane
 	if pl.scene == "out" and pl.walk_on:
 		var py = pl.pos.y
-		var in_lane = (pl.ride == "car" and absf(py - lane_y) < 2.5) or (pl.ride == "" and not pl.drive and py > ROAD_TOP and py < ROAD_BOT + 1 and absf(py - lane_y) < 4.0)
+		var in_lane = (pl.ride in ["car", "moto"] and absf(py - lane_y) < 2.5) or (pl.ride == "" and not pl.drive and py > ROAD_TOP and py < ROAD_BOT + 1 and absf(py - lane_y) < 4.0)
 		if in_lane:
 			var dx2 = (pl.pos.x - x) * d
 			if dx2 > 0 and dx2 < gap and (best < 0 or dx2 < best):

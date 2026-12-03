@@ -721,8 +721,8 @@ func _ok(p: Vector2) -> bool:
 		"out":
 			if pl.drive:
 				return p.x >= street.PX0 + 61 and p.x <= street.SW - 19 and absf(p.y - 137) < 1.5
-			if pl.ride == "car":
-				# your lane must be clear: no bumping into the car in front
+			if pl.ride in ["car", "moto"]:
+				# motor vehicles stay on the road, out of the bike lane, and your lane must be clear
 				if street.car_blocked(p):
 					return false
 				return p.x >= street.PX0 + 14 and p.x <= street.SW - 14 and p.y >= street.LANE_W - 0.5 and p.y <= street.LANE_E + 0.5
@@ -1157,6 +1157,8 @@ func _stop_drive() -> void:
 
 func _mount(k: String) -> void:
 	pl.ride = k; pl.pos = Vector2(street.park[k], 129); pl.path = []; pl.face = 3; pl.dance = false; pl.spd = 0.0; pl.coast = Vector2.ZERO
+	if k == "moto":
+		pl.pos.y = street.LANE_E  # motorbikes ride on the road, not in the bike lane
 	if k == "car":
 		pl.pos = Vector2(street.park.car, street.LANE_E)
 		var mc = street.my_car()
