@@ -4,9 +4,7 @@ extends Node2D
 ## (the Main node scales it up), using rectangles plus the character sprites.
 
 const T := 1.0 / 3.0
-const ATLAS := preload("res://art/sprites.png")
 ## Top-left of each 4x4 character sheet (16x16 frames) inside sprites.png.
-const CHAR := [Vector2(0, 0), Vector2(65, 0), Vector2(130, 0), Vector2(0, 65), Vector2(65, 65)]
 ## Which frames sit one pixel lower (head bob), per facing row.
 const HEADT := [[0, 1, 0, 1], [1, 0, 1, 0], [1, 0, 1, 0], [1, 0, 1, 0]]
 
@@ -120,10 +118,10 @@ func people_char(i: int, row: int, fr: int, x: float, y: float) -> bool:
 	return true
 
 
-## A character from the sprite sheet. row: 0 down, 1 up, 2 left, 3 right.
+## A character by sprite index (the old atlas slots now map onto the townsfolk sheet).
+## row: 0 down, 1 up, 2 left, 3 right.
 func sprite_char(i: int, row: int, fr: int, x: float, y: float) -> void:
-	var o: Vector2 = CHAR[i]
-	draw_texture_rect_region(ATLAS, Rect2(roundf(x) - 8, roundf(y) - 16, 16, 16), Rect2(o.x + fr * 16, o.y + row * 16, 16, 16))
+	people_char(i % PP_N, row, fr, x, y)
 
 
 ## The shopkeeper: sprite 0 plus black cap, sunglasses and a thin gold chain.
@@ -510,23 +508,165 @@ func glow(x: float, y: float, r: float, c: Color, a: float) -> void:
 
 
 # ---------- art ported from the web version ----------
-const SPR := {"char0":[0,0,64,64],"char1":[65,0,64,64],"char2":[130,0,64,64],"char3":[0,65,64,64],"char4":[65,65,64,64],"sHotel":[130,65,7,32],"a_red0":[138,65,16,32],"a_red1":[155,65,16,32],"a_red2":[172,65,16,32],"a_cy0":[189,65,16,32],"a_cy1":[206,65,16,32],"a_cy2":[223,65,16,32],"a_gr0":[240,65,16,32],"a_gr1":[0,130,16,32],"a_gr2":[17,130,16,32],"a_bl0":[34,130,16,32],"a_bl1":[51,130,16,32],"a_bl2":[68,130,16,32],"a_pk0":[85,130,16,32],"a_pk1":[102,130,16,32],"a_pk2":[119,130,16,32],"a_or0":[136,130,16,32],"a_or1":[153,130,16,32],"a_or2":[170,130,16,32],"sClub":[187,130,9,31],"sFood":[197,130,9,31],"sEat247":[207,130,32,31],"sInn":[240,130,12,28],"sEat":[0,163,10,28],"sBar":[11,163,10,28],"arcade1":[22,163,14,27],"fish0":[37,163,30,25],"fish1":[68,163,30,25],"fish2":[99,163,30,25],"fish3":[130,163,30,25],"fish4":[161,163,30,25],"fish5":[192,163,30,25],"vendR":[223,163,14,21],"vend1":[238,163,14,20],"vend2":[0,192,14,20],"vend3":[15,192,14,20],"vend4":[30,192,14,20],"benchO":[45,192,42,19],"trash1":[88,192,10,15],"signOpen":[99,192,29,12],"sMarket":[129,192,39,11],"sShopping":[169,192,47,11],"sMart":[217,192,27,10],"plant2":[245,192,7,9],"plant1":[0,213,5,8]}
+## Code-drawn street and shop props, by name, at their original sizes (w, h). These replaced an
+## old bought sprite atlas; an artist PNG in art/objects/<name>.png still overrides any of them.
+const SPR := {"sHotel": [7, 32], "sClub": [9, 31], "sFood": [9, 31], "sInn": [12, 28], "sEat": [10, 28], "sBar": [10, 28],
+	"sEat247": [32, 31], "signOpen": [29, 12], "plant1": [5, 8], "trash1": [10, 15], "benchO": [42, 19],
+	"sMarket": [39, 11], "sShopping": [47, 11], "sMart": [27, 10], "vend1": [14, 20], "vend2": [14, 20], "vend3": [14, 20], "vend4": [14, 20]}
 const HOUSE := ["#5a2a24", "#3a2a22", "#6a3a2a", "#2a3446", "#e8dcc0", "#7a4a3a", "#24343a", "#8a5a3a"]
 const VCOL := ["#111", "#111", "#c8102e", "#111", "#4ff3ff", "#111", "#ffd24f"]
 var _vig: GradientTexture2D
 
 
 func spr(n: String, x: float, y: float) -> void:
+	x = roundf(x); y = roundf(y)
+	# animated neon pictogram signs: a_<colour><frame>
+	if n.begins_with("a_"):
+		_neon_icon(n.substr(2, 2), int(n.substr(n.length() - 1)), x, y)
+		return
 	if not SPR.has(n):
 		return
 	var q = SPR[n]
-	if obj(n, Rect2(roundf(x), roundf(y), q[2], q[3])):
+	if obj(n, Rect2(x, y, q[0], q[1])):
 		return
-	draw_texture_rect_region(ATLAS, Rect2(roundf(x), roundf(y), q[2], q[3]), Rect2(q[0], q[1], q[2], q[3]))
+	match n:
+		"sHotel": _vsign(x, y, 7, 32, "HOTEL", C("#ff4f6a"))
+		"sClub": _vsign(x, y, 9, 31, "CLUB", C("#ff4fd8"))
+		"sFood": _vsign(x, y, 9, 31, "FOOD", C("#ffb24f"))
+		"sInn": _vsign(x, y, 12, 28, "INN", C("#5dff9a"))
+		"sEat": _vsign(x, y, 10, 28, "EAT", C("#ff4f6a"))
+		"sBar": _vsign(x, y, 10, 28, "BAR", C("#5dff9a"))
+		"sMarket": _hsign(x, y, 39, 11, "MARKET", C("#ffb24f"))
+		"sShopping": _hsign(x, y, 47, 11, "SHOPPING", C("#4ff3ff"))
+		"sMart": _hsign(x, y, 27, 10, "MART", C("#ff4f6a"))
+		"signOpen": _open_sign(x, y)
+		"plant1": _pot_plant(x, y)
+		"trash1": _bin(x, y)
+		"benchO": _street_bench(x, y)
+		"sEat247": _eat_board(x, y)
+		"vend1", "vend2", "vend3", "vend4": _vend_machine(x, y, int(n.substr(4)))
 
 
 func spr_w(n: String) -> int:
-	return SPR[n][2] if SPR.has(n) else 0
+	return SPR[n][0] if SPR.has(n) else 0
+
+
+## A vertical neon sign: letters stacked in a dark box with a glowing tube border.
+func _vsign(x: float, y: float, w: float, h: float, word: String, c: Color) -> void:
+	var on = sin(tp * 3.0 + x) > -0.92
+	R(x + w / 2.0 - 0.5, y - 3, 1, 3, C("#2a2a32"))
+	R(x, y, w, h, C("#0a0a12"))
+	var tube = c if on else c.darkened(0.6)
+	R(x, y, w, 1, tube); R(x, y + h - 1, w, 1, tube); R(x, y, 1, h, tube); R(x + w - 1, y, 1, h, tube)
+	var n = word.length()
+	var step = (h - 4.0) / n
+	for k in n:
+		text(x + w / 2.0, y + 3 + step * (k + 0.8), word[k], 3, c.lightened(0.4) if on else c.darkened(0.5), true, 0.0, c if on else null)
+
+
+## A horizontal shop sign: a lit panel with the name in bold pixel letters.
+func _hsign(x: float, y: float, w: float, h: float, word: String, c: Color) -> void:
+	R(x, y, w, h, C("#12121c"))
+	R(x, y, w, 1, c); R(x, y + h - 1, w, 1, c.darkened(0.3))
+	R(x + 1, y + 1, w - 2, 1, Color(1, 1, 1, 0.12))
+	text(x + w / 2.0, y + h - 2.5, word, 3, c.lightened(0.35), true, w - 2, c)
+
+
+## The shop window's OPEN sign: pink neon letters in a blue tube frame, buzzing now and then.
+func _open_sign(x: float, y: float) -> void:
+	var on = int(tp * 7.0) % 23 != 0
+	R(x, y, 29, 12, C("#05060c"))
+	var f = C("#4ff3ff") if on else C("#1a4a5a")
+	R(x, y, 29, 1, f); R(x, y + 11, 29, 1, f); R(x, y, 1, 12, f); R(x + 28, y, 1, 12, f)
+	text(x + 14.5, y + 9, "OPEN", 5, C("#ff9ae8") if on else C("#5a2a4a"), true, 26, C("#ff4fd8") if on else null)
+
+
+## A little potted plant.
+func _pot_plant(x: float, y: float) -> void:
+	R(x + 1, y + 5, 3, 3, C("#a0582a")); R(x, y + 5, 5, 1, C("#c87a3a"))
+	R(x + 2, y + 1, 1, 4, C("#2f8a3a")); R(x, y + 2, 2, 1, C("#3faa4a")); R(x + 3, y, 2, 2, C("#3faa4a")); R(x + 1, y, 1, 1, C("#5dc85a"))
+
+
+## A canal-side waste bin: green with a lid, a slot and a stripe.
+func _bin(x: float, y: float) -> void:
+	Rf(x, y + 14, 10, 1, Color(0, 0, 0, 0.3))
+	R(x + 1, y + 3, 8, 11, C("#2a5a3a")); R(x, y + 1, 10, 2, C("#1e4a2c")); R(x + 3, y + 2, 4, 1, C("#0a1a10"))
+	R(x + 1, y + 7, 8, 1, C("#e8c84a")); R(x + 2, y + 4, 1, 9, Color(1, 1, 1, 0.12))
+
+
+## A park bench: wooden slats on cast-iron legs.
+func _street_bench(x: float, y: float) -> void:
+	Rf(x + 2, y + 18, 38, 1, Color(0, 0, 0, 0.3))
+	for k in 3:
+		R(x + 2, y + 3 + k * 3, 38, 2, C("#8a5a2a") if k % 2 == 0 else C("#7a4a22"))
+	R(x + 2, y + 12, 38, 2, C("#9a6a32"))
+	for lx in [x + 4, x + 36]:
+		R(lx, y + 2, 2, 17, C("#1e1e24")); R(lx - 1, y + 17, 4, 2, C("#1e1e24"))
+
+
+## The EAT 24/7 billboard on a pole: a burger and glowing letters.
+func _eat_board(x: float, y: float) -> void:
+	R(x + 15, y + 18, 2, 13, C("#3a3a44"))
+	R(x, y, 32, 19, C("#0e0e18")); R(x, y, 32, 1, C("#ffd24f")); R(x, y + 18, 32, 1, C("#ffd24f")); R(x, y, 1, 19, C("#ffd24f")); R(x + 31, y, 1, 19, C("#ffd24f"))
+	# the burger
+	R(x + 3, y + 5, 9, 3, C("#e8a040")); R(x + 4, y + 4, 7, 1, C("#e8a040")); R(x + 3, y + 8, 9, 1, C("#3faa4a"))
+	R(x + 3, y + 9, 9, 2, C("#6a3a1e")); R(x + 3, y + 11, 9, 2, C("#e8a040"))
+	R(x + 5, y + 5, 1, 1, C("#fff0c8")); R(x + 8, y + 6, 1, 1, C("#fff0c8"))
+	var on = int(tp * 2.0) % 2 == 0
+	text(x + 22, y + 8, "EAT", 4, C("#ffe9a8"), true, 18, C("#ffb24f"))
+	text(x + 22, y + 15, "24/7", 3, C("#ff9ae8") if on else C("#ff4fd8"), true, 18, C("#ff4fd8"))
+
+
+## A street vending machine: coloured cabinet, a lit window of cans and snacks, a coin slot.
+func _vend_machine(x: float, y: float, v: int) -> void:
+	var body = [C("#c83a4a"), C("#3a7ac8"), C("#2a9a6a"), C("#c8a03a")][(v - 1) % 4]
+	Rf(x, y + 19, 14, 1, Color(0, 0, 0, 0.35))
+	R(x, y, 14, 20, body.darkened(0.35)); R(x + 1, y + 1, 12, 18, body)
+	R(x + 1, y + 1, 12, 1, body.lightened(0.35))
+	R(x + 2, y + 3, 7, 11, C("#0a1420"))
+	var items = [C("#ff4a4a"), C("#4ff3ff"), C("#c6ff4f"), C("#ffd24f")]
+	for r in 3:
+		R(x + 2, y + 6 + r * 3, 7, 1, C("#5a6070"))
+		for k in 3:
+			R(x + 3 + k * 2, y + 4 + r * 3, 1, 2, items[(r + k + v) % 4])
+	Rf(x + 2, y + 3, 2, 11, Color(1, 1, 1, 0.12))
+	R(x + 10, y + 4, 2, 2, C("#0a1a0e")); R(x + 10, y + 4, 1, 1, C("#5dff9a") if int(tp * 2.0 + v) % 3 else C("#1a5a2a"))
+	R(x + 10, y + 8, 2, 4, C("#2a2a32")); R(x + 10, y + 9, 1, 2, C("#0a0a0e"))
+	R(x + 2, y + 15, 10, 3, C("#0a0a10"))
+
+
+## Small animated neon pictograms on wall brackets (16x32): heart, cocktail, note, record,
+## star or arrow depending on the colour code, cycling through three frames.
+func _neon_icon(kind: String, fr: int, x: float, y: float) -> void:
+	var c = {"re": C("#ff4f6a"), "cy": C("#4ff3ff"), "gr": C("#5dff9a"), "bl": C("#4f7aff"), "pk": C("#ff4fd8"), "or": C("#ffb24f")}.get(kind, C("#ff4fd8"))
+	R(x + 7, y, 2, 6, C("#2a2a32")); R(x + 3, y + 5, 10, 1, C("#2a2a32"))
+	R(x + 1, y + 6, 14, 20, C("#0a0a12"))
+	var on = c if fr != 1 else c.lightened(0.3)
+	var cx = x + 8
+	var cy = y + 16
+	match kind:
+		"re":  # heart, pulsing
+			var s = 1 if fr == 1 else 0
+			R(cx - 4 - s, cy - 3, 3 + s, 3, on); R(cx + 1, cy - 3, 3 + s, 3, on); R(cx - 4 - s, cy, 8 + 2 * s, 2, on); R(cx - 2, cy + 2, 4, 2, on); R(cx - 1, cy + 4, 2, 1, on)
+		"cy":  # cocktail glass with a blinking cherry
+			R(cx - 5, cy - 5, 10, 1, on); R(cx - 4, cy - 4, 8, 1, on); R(cx - 2, cy - 3, 4, 2, on); R(cx - 0.5, cy - 1, 1, 5, on); R(cx - 3, cy + 4, 6, 1, on)
+			if fr != 2:
+				R(cx + 3, cy - 7, 2, 2, C("#ff4f6a"))
+		"gr":  # a music note bobbing
+			var b = [0, -1, 0][fr]
+			R(cx, cy - 6 + b, 1, 8, on); R(cx, cy - 6 + b, 4, 1, on); R(cx + 3, cy - 5 + b, 1, 2, on); R(cx - 3, cy + 1 + b, 4, 3, on)
+		"bl":  # a spinning record
+			draw_circle(Vector2(cx, cy), 5.0, on.darkened(0.5)); draw_circle(Vector2(cx, cy), 1.6, on)
+			var a = fr * 2.1
+			R(cx + cos(a) * 3.5, cy + sin(a) * 3.5, 1, 1, C("#ffffff"))
+		"pk":  # a star, twinkling
+			R(cx - 0.5, cy - 6, 1, 12, on); R(cx - 6, cy - 0.5, 12, 1, on)
+			if fr != 1:
+				R(cx - 3, cy - 3, 1, 1, on); R(cx + 2, cy - 3, 1, 1, on); R(cx - 3, cy + 2, 1, 1, on); R(cx + 2, cy + 2, 1, 1, on)
+		_:  # an arrow, sliding
+			var dx = [-1, 0, 1][fr]
+			R(cx - 5 + dx, cy - 1, 7, 2, on); R(cx + 1 + dx, cy - 3, 2, 6, on); R(cx + 3 + dx, cy - 2, 1, 4, on)
+	glow(cx, cy, 9, c, 0.18)
 
 
 func sky(f: float) -> Color:

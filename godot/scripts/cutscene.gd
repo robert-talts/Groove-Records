@@ -48,8 +48,11 @@ func _holo(x: float, y: float, sc: float) -> void:
 	draw_set_transform(Vector2(x, y), 0, Vector2(sc, sc))
 	if not fl:
 		# Mom is the same sprite as in the flashback, tinted like a hologram
-		var o: Vector2 = CHAR[1]
-		draw_texture_rect_region(ATLAS, Rect2(-8, -16, 16, 16), Rect2(o.x, o.y, 16, 16), Color(1.3, 2.6, 2.8, 0.75))
+		var pt = people_tex()
+		if pt:
+			var pp = 7 % PP_N
+			var fh = pt.get_height() / 4.0
+			draw_texture_rect_region(pt, Rect2(-8, -fh, 16, fh), Rect2(pp * 64, 0, 16, fh), Color(1.3, 2.6, 2.8, 0.75))
 	draw_set_transform(Vector2.ZERO)
 	var yy = y - 18 * sc
 	while yy < y:

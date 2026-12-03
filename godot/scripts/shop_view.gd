@@ -1033,52 +1033,65 @@ func _dance_floor() -> void:
 	Rf(x0 - 1, y0 - 1, FLOOR.size.x + 2, T, C("#4ff3ff")); Rf(x0 - 1, y0 + FLOOR.size.y + 1 - T, FLOOR.size.x + 2, T, C("#ff4fd8"))
 
 
-## Holo posters: four animated gig posters projected on the wall, with a hologram shimmer.
+## Holo posters: four gig posters for canal bands. A two-tone background, the band in
+## silhouette with their instruments, the name on top and the date below. A soft hologram
+## shimmer drifts over them now and then.
+const BANDS := [
+	["NIGHT RUNNER", "#ff4fd8", "#3a0a3a", ["guitar", "mic", "keys"], "FRI 9 PM"],
+	["VELVET CIRCUIT", "#ffb24f", "#3a1a0a", ["bass", "mic", "sax"], "SAT 10 PM"],
+	["HOLO HEARTS", "#4ff3ff", "#0a2a3a", ["mic", "keys"], "THU 8 PM"],
+	["LAGRANGE", "#c6ff4f", "#1a2a0a", ["keys", "guitar", "drums"], "SUN 7 PM"],
+]
+
+
+func _band_member(x: float, base: float, inst: String, c: Color) -> void:
+	# a slim figure: head, body, two legs, and a thin instrument that doesn't swallow them
+	R(x - 1, base - 12, 2, 2, c)                      # head, with a neck gap below
+	R(x - 2, base - 9, 4, 1, c); R(x - 1, base - 8, 2, 4, c)  # shoulders and body
+	R(x - 1, base - 4, 1, 4, c); R(x + 1, base - 4, 1, 4, c)  # legs apart
+	match inst:
+		"guitar", "bass":
+			draw_line(Vector2(x - 2, base - 4), Vector2(x + 3, base - 8), c, 1.0)
+		"mic":
+			R(x + 3, base - 9, 1, 9, c); R(x + 2, base - 10, 2, 1, c)
+		"keys":
+			R(x - 3, base - 5, 7, 1, c)
+		"sax":
+			R(x + 2, base - 7, 1, 3, c); R(x + 2, base - 4, 2, 1, c)
+		"drums":
+			R(x - 3, base - 3, 7, 3, c)
+
+
 func _holo_poster(i: int, x: float, y: float) -> void:
-	var cols = [C("#ff4fd8"), C("#4ff3ff"), C("#c6ff4f"), C("#ffb24f")]
-	var c: Color = cols[i]
+	var b = BANDS[i]
+	var hi = C(b[1])
+	var lo = C(b[2])
 	var w = 18.0
 	var h = 25.0
-	var flick = sin(tp * 17.0 + i * 3.1) > 0.985
-	var a = 0.55 if flick else 1.0
-	# projector beam from the ceiling and the glowing panel
-	draw_primitive(PackedVector2Array([Vector2(x + w / 2 - 1, y - 2), Vector2(x + w / 2 + 1, y - 2), Vector2(x + w, y), Vector2(x, y)]),
-		PackedColorArray([Color(c, 0.3), Color(c, 0.3), Color(c, 0.08), Color(c, 0.08)]), PackedVector2Array())
-	Rf(x, y, w, h, Color(c.r * 0.12, c.g * 0.12, c.b * 0.2, 0.88 * a))
-	Rf(x, y, w, T, Color(c, a)); Rf(x, y + h - T, w, T, Color(c, a)); Rf(x, y, T, h, Color(c, a)); Rf(x + w - T, y, T, h, Color(c, a))
-	var cx = x + w / 2.0
-	match i:
-		0:  # a spinning record
-			var r = 5.0
-			draw_circle(Vector2(cx, y + 9), r, Color(0.04, 0.04, 0.06, a))
-			draw_arc(Vector2(cx, y + 9), r - 1.5, 0, TAU, 16, Color(1, 1, 1, 0.2 * a), T)
-			draw_circle(Vector2(cx, y + 9), 1.8, Color(c, a))
-			var ang = tp * 4.0
-			Rf(cx + cos(ang) * 3.2 - T / 2, y + 9 + sin(ang) * 3.2 - T / 2, T * 2, T * 2, Color(1, 1, 1, 0.7 * a))
-		1:  # a bouncing equaliser
-			for k in 5:
-				var hh = 2.0 + absf(sin(tp * (5.0 + k * 0.9) + k * 1.7)) * 9.0
-				Rf(x + 3 + k * 2.6, y + 15 - hh, 1.8, hh, Color.from_hsv(fmod(0.85 + k * 0.05, 1.0), 0.7, 1.0, a))
-		2:  # a singer in a sweeping spotlight
-			var sw = sin(tp * 1.3) * 3.0
-			draw_primitive(PackedVector2Array([Vector2(cx + sw, y + 2), Vector2(cx - 5 + sw, y + 16), Vector2(cx + 5 + sw, y + 16)]),
-				PackedColorArray([Color(c, 0.5 * a), Color(c, 0.05), Color(c, 0.05)]), PackedVector2Array())
-			R(cx - 1, y + 6, 3, 3, Color(0.02, 0.02, 0.05, a)); R(cx - 2, y + 9, 5, 6, Color(0.02, 0.02, 0.05, a))
-			R(cx + 2, y + 7, 1, 3, Color(0.02, 0.02, 0.05, a)); Rf(cx + 2, y + 6, 1, 1, Color(1, 1, 1, 0.6 * a))
-		3:  # a ringed planet with an orbiting moon
-			draw_circle(Vector2(cx, y + 9), 3.6, Color(c, a))
-			draw_circle(Vector2(cx - 1, y + 8), 1.4, Color(1, 1, 1, 0.35 * a))
-			draw_arc(Vector2(cx, y + 9), 6.0, -0.35, PI - 0.35, 14, Color(1, 1, 1, 0.6 * a), T)
-			var mo = tp * 1.5
-			Rf(cx + cos(mo) * 7.0, y + 9 + sin(mo) * 2.5, 1, 1, Color(1, 1, 1, a))
-	# the band's name as a line of glowing text blocks, and a date strip
-	text(cx, y + 20.5, ["NIGHT RUNNER", "VELVET CIRCUIT", "HOLO HEARTS", "LAGRANGE"][i], 2, Color(1, 1, 1, 0.9 * a), true, w - 3)
-	Rf(x + 4, y + 22, w - 8, T, Color(c, 0.7 * a))
-	# hologram scanline sweeping down and faint horizontal lines
-	var sy = fmod(tp * 9.0 + i * 6.0, h)
-	Rf(x + T, y + sy, w - T * 2, T, Color(1, 1, 1, 0.25 * a))
-	for k in range(2, int(h), 3):
-		Rf(x + T, y + k, w - T * 2, T, Color(0, 0, 0, 0.18))
+	# two-tone background: band colour fading down into the dark
+	for k in int(h):
+		Rf(x, y + k, w, 1, hi.lerp(lo, 0.25 + 0.75 * k / h).darkened(0.15))
+	# a big soft sun or spotlight behind the band
+	draw_circle(Vector2(x + w / 2.0, y + 13), 5.5, Color(hi.lightened(0.3), 0.55))
+	# the band, in silhouette, standing on a stage line
+	var sil = C("#140a1e")
+	# two of the band, well apart: the singer at the mic and one player
+	_band_member(x + 5, y + 20, "mic", sil)
+	_band_member(x + 12, y + 20, b[3][0] if b[3][0] != "mic" else b[3][1], sil)
+	# name on top, date strip at the bottom
+	text(x + w / 2.0, y + 5, b[0], 2, Color("#fff8f0"), true, w - 2)
+	R(x, y + h - 4, w, 4, sil)
+	text(x + w / 2.0, y + h - 0.6, b[4], 2, hi.lightened(0.2), true, w - 2)
+	# thin frame and a slow, gentle hologram shimmer
+	Rf(x, y, w, T, Color(1, 1, 1, 0.5)); Rf(x, y + h - T, w, T, Color(0, 0, 0, 0.4))
+	var sh = fmod(tp * 0.35 + i * 0.27, 1.0)
+	if sh < 0.25:
+		# a soft light band sliding across, clipped to the poster
+		var sx = x + sh / 0.25 * (w + 3) - 3
+		var x1 = maxf(x, sx)
+		var x2 = minf(x + w, sx + 3)
+		if x2 > x1:
+			Rf(x1, y, x2 - x1, h, Color(1, 1, 1, 0.16))
 
 
 func _chair_back(i: int) -> void:
