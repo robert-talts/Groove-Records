@@ -811,7 +811,7 @@ func open_avond() -> void:
 			var row = HBoxContainer.new()
 			row.add_theme_constant_override("separation", 8)
 			for n in [2, 6, 12]:
-				row.add_child(m.btn(Settings.T("Buy %d case%s (%s)") % [n, "" if n == 1 else "s", money(cc * n)], func():
+				row.add_child(m.btn(Settings.T("Buy %d cases (%s)") % [n, money(cc * n)], func():
 					G.buy_vend_cases(n)
 					open_avond(), G.s.cash < cc * n))
 			v.add_child(row)

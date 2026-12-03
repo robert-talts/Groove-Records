@@ -527,7 +527,6 @@
  "\"Goedenavond! Crisps, fizz, smokes, VOLT. For your machines? I do cases.\"": "\"¡Goedenavond! Patatas, refrescos, tabaco, VOLT. ¿Para tus máquinas? Tengo paquetes.\"",
  "A case of %d items costs %s (%s each); your machines sell them for %s each. You have %d items on hand.": "Un paquete de %d productos cuesta %s (%s cada uno); tus máquinas los venden a %s cada uno. Llevas %d productos.",
  "You don't own any vending machines yet. Buy one on the street first.": "Aún no tienes máquinas expendedoras. Compra una en la calle primero.",
- "Buy %d case%s (%s)": "Comprar %d paquete%s (%s)",
  "Have the nephew refill all my machines from my stock (%s)": "Que el sobrino rellene todas mis máquinas con mi stock (%s)",
  "The nephew pedals off with a crate on his bike. %d items loaded into your machines.": "El sobrino se va pedaleando con una caja en la bici. %d productos cargados en tus máquinas.",
  "Clunk. A pack of 10 cigarettes. Tap Smoke to light one.": "Clonc. Un paquete de 10 cigarrillos. Toca Fumar para encender uno.",
@@ -1298,5 +1297,6 @@
  "\"Most humans scream first.\"": "\"La mayoría de los humanos grita primero.\"",
  "\"This green smoke is nothing like Kepler. I love it.\"": "\"Este humo verde no se parece en nada a Kepler. Me encanta.\"",
  "\"I won three times. Do not tell the man in the white suit.\"": "\"Gané tres veces. No se lo digas al hombre del traje blanco.\"",
- "\"Water that does not glow? How romantic.\"": "\"¿Agua que no brilla? Qué romántico.\""
+ "\"Water that does not glow? How romantic.\"": "\"¿Agua que no brilla? Qué romántico.\"",
+ "Buy %d cases (%s)": "Comprar %d paquetes (%s)"
 }
