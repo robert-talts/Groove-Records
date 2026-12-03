@@ -1715,6 +1715,23 @@ func _pet_popup(k: String) -> void:
 
 
 # ---------- UI ----------
+var tab_row: HBoxContainer
+
+
+## Longer words in other languages: shrink the tab row's text so everything still fits.
+func _lang_layout() -> void:
+	if tab_row == null:
+		return
+	var small = str(Settings.d.get("lang", "en")) != "en"
+	tab_row.add_theme_constant_override("separation", 3 if small else 6)
+	for b in tab_row.get_children():
+		if b is Button:
+			if small:
+				b.add_theme_font_size_override("font_size", 15)
+			else:
+				b.remove_theme_font_size_override("font_size")
+
+
 func _build_ui() -> void:
 	ui = CanvasLayer.new()
 	ui.layer = 2
@@ -1813,7 +1830,7 @@ func _build_ui() -> void:
 	var tabs = HBoxContainer.new()
 	v.add_child(tabs)
 	for t in ["stock", "shop", "staff", "pets", "party", "chain", "goals", "research", "charts", "club", "houseboat"]:
-		var tb = btn(Settings.T(t.capitalize()), func(): tab = t; _rebuild())
+		var tb = btn(t.capitalize(), func(): tab = t; _rebuild())
 		tb.icon = UiArt.icon(t, Color("#4ff3ff"), 2)
 		tabs.add_child(tb)
 		if t == "club":
@@ -1826,6 +1843,8 @@ func _build_ui() -> void:
 	tabs.add_child(fx_btn)
 	tabs.add_child(btn("Save", func(): Game.save_game(); Game.say("Game saved.", false)))
 	tabs.add_child(btn("Menu", _title))
+	tab_row = tabs
+	_lang_layout()
 	var scroll = ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(1180, 180)
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -1937,6 +1956,7 @@ func _row(swatch: Color, title: String, sub: String, buttons: Array) -> void:
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var tl = label(title, 18)
 	tl.autowrap_mode = TextServer.AUTOWRAP_OFF
+	tl.clip_text = true
 	tl.custom_minimum_size = Vector2.ZERO
 	info.add_child(tl)
 	if sub != "":
@@ -2023,8 +2043,8 @@ func _rebuild() -> void:
 				var mx = int(u.get("max", 1))
 				var c = Game.up_cost(u)
 				var owned = n >= mx
-				_row(Color("#2f8a5a") if owned else Color("#1e2742"), u.n + (" (%d/%d)" % [n, mx] if mx > 1 else ""), u.d + (Settings.T(" +%d vibe.") % u.v if u.v > 0 else ""),
-					([label("Owned", 16, Color("#5dff9a"))] + ([btn("Remove", Game.remove_upgrade.bind(u.id))] if Game.REMOVABLE.has(u.id) else [])) if owned else [btn("Buy " + Game.money(c), Game.buy_upgrade.bind(u.id), Game.s.cash < c)])
+				_row(Color("#2f8a5a") if owned else Color("#1e2742"), Settings.T(u.n) + (" (%d/%d)" % [n, mx] if mx > 1 else ""), Settings.T(u.d) + (Settings.T(" +%d vibe.") % u.v if u.v > 0 else ""),
+					([label("Owned", 16, Color("#5dff9a"))] + ([btn("Remove", Game.remove_upgrade.bind(u.id))] if Game.REMOVABLE.has(u.id) else [])) if owned else [btn(Settings.T("Buy ") + Game.money(c), Game.buy_upgrade.bind(u.id), Game.s.cash < c)])
 		"staff":
 			for st in Game.STAFF:
 				var n = Game.staff(st.id)
@@ -2033,7 +2053,7 @@ func _rebuild() -> void:
 					bs.append(btn("Let go", Game.fire.bind(st.id)))
 				if n < st.max:
 					bs.append(btn("Hire", Game.hire.bind(st.id)))
-				_row(Color("#2f8a5a") if n > 0 else Color("#1e2742"), st.n + (" × %d" % n if st.max > 1 else " (hired)" if n > 0 else ""), Settings.T("%s Wage %s/month.") % [st.d, Game.money(st.w * k * (0.8 if Game.perk("union") else 1.0) * Game.BILL)], bs)
+				_row(Color("#2f8a5a") if n > 0 else Color("#1e2742"), Settings.T(st.n) + (" × %d" % n if st.max > 1 else Settings.T(" (hired)") if n > 0 else ""), Settings.T("%s Wage %s/month.") % [Settings.T(st.d), Game.money(st.w * k * (0.8 if Game.perk("union") else 1.0) * Game.BILL)], bs)
 			_note(Settings.T("You always work the register yourself. Checkout takes %.1fs per customer.") % Game.serve_dur())
 		"pets":
 			for pid in ["dog", "cat"]:
@@ -2083,7 +2103,7 @@ func _rebuild() -> void:
 					var owned = Game.up(u.id) > 0
 					var c = Game.up_cost(u)
 					_row(Color("#2f8a5a") if owned else Color("#1e2742"), String(u.n).replace("Houseboat: ", "").capitalize(), u.d,
-						[label("Owned", 16, Color("#5dff9a"))] if owned else [btn("Buy " + Game.money(c), Game.buy_upgrade.bind(u.id), Game.s.cash < c)])
+						[label("Owned", 16, Color("#5dff9a"))] if owned else [btn(Settings.T("Buy ") + Game.money(c), Game.buy_upgrade.bind(u.id), Game.s.cash < c)])
 		"goals":
 			# the main story: chapter goal, the union, Mom's tapes
 			var S = Story.st()
@@ -2187,7 +2207,7 @@ func _rebuild() -> void:
 			for w in Game.CLUB_STAFF:
 				var nn = int(C.staff.get(w.id, 0))
 				var mx = int(w.get("max", 6))
-				_row(Color("#3a5a7a"), ("%s × %d" % [w.n, nn]) if mx > 1 else (w.n + (" (hired)" if nn > 0 else "")), Settings.T("%s · %s a night%s") % [w.d, Game.money(w.w * Game.K() * Game.NIGHT), " each" if mx > 1 else ""],
+				_row(Color("#3a5a7a"), ("%s × %d" % [Settings.T(w.n), nn]) if mx > 1 else (Settings.T(w.n) + (Settings.T(" (hired)") if nn > 0 else "")), Settings.T("%s · %s a night%s") % [Settings.T(w.d), Game.money(w.w * Game.K() * Game.NIGHT), " each" if mx > 1 else ""],
 					[btn("Hire", Game.club_hire.bind(w.id, 1), nn >= mx), btn("Let go", Game.club_hire.bind(w.id, -1), nn <= 0)])
 			var L: Dictionary = C.last
 			if L.is_empty():
@@ -2474,6 +2494,7 @@ func _settings() -> void:
 				lob.select(li)
 		lob.item_selected.connect(func(ix):
 			Settings.set_v("lang", Settings.LANGS[ix][0])
+			_lang_layout()
 			_rebuild()
 			_settings())
 		lrow.add_child(lob)
