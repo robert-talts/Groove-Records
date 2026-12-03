@@ -32,6 +32,8 @@ const TRAFFIC_COLS := [["#e8e4dc", "#ff4fd8", "#ff4fd8"], ["#3a6aa8", "#ffd27a",
 	["#2a2a32", "#c6ff4f", "#c6ff4f"], ["#ffd24f", "#141414", "#ffd24f"], ["#5dff9a", "#1a3a2a", "#5dff9a"], ["#b48cff", "#e8e4dc", "#b48cff"]]
 var cars: Array = []
 var car_t := 1.0
+var park_strollers: Array = []
+var stroll_t := 0.0
 const LAMPS := [-250, -150, -40, 95, 236, 452, 580, 680, 860, 1128, 1236, 1395, 1500]
 
 var pl: Dictionary
@@ -139,6 +141,7 @@ func sim(dt: float) -> void:
 			b.x += b.d * b.v * dt
 	bikes = bikes.filter(func(b): return b.x > PX0 - 14 and b.x < SW + 14 and not (b.crash and b.ct > 3.6))
 	_traffic(dt)
+	_park_strollers(dt)
 	walk_t -= dt
 	if walk_t <= 0:
 		walk_t = 1.2 + randf() * 2.4
@@ -195,6 +198,22 @@ func _ahead(x: float, lane_y: float, d: float, gap: float, skip = null) -> float
 			if dx2 > 0 and dx2 < gap and (best < 0 or dx2 < best):
 				best = dx2
 	return best
+
+
+## People strolling the park path: they walk in from the far end or the gate, cross the park and
+## leave, and new ones keep arriving. About half have a dog.
+func _park_strollers(dt: float) -> void:
+	stroll_t -= dt
+	if stroll_t <= 0 and park_strollers.size() < 5:
+		stroll_t = 3.0 + randf() * 6.0
+		var d = 1.0 if randf() < 0.5 else -1.0
+		var dogs = [["#a0643a", "#f0e0c0"], ["#22202c", "#e8e4dc"], ["#e8e4dc", "#5a3a1e"], ["#c8883a", "#f4f1e8"]].pick_random()
+		park_strollers.append({"x": PX0 - 12 if d > 0 else -16.0, "d": d, "v": 7.0 + randf() * 6.0, "pp": randi() % PP_N, "dog": randf() < 0.55,
+			"c1": dogs[0], "c2": dogs[1], "walk": 0.0, "ph": randf() * 100.0})
+	for w in park_strollers:
+		w.x += w.d * w.v * dt
+		w.walk += dt * 0.9
+	park_strollers = park_strollers.filter(func(w): return w.x > PX0 - 16 and w.x < -10)
 
 
 ## Synthwave traffic on the canal road: cars keep their distance, brake for anything in the
@@ -325,7 +344,7 @@ func collide(p: Vector2, dir := 0) -> bool:
 func spots() -> Array:
 	var a = [{"id": "door", "x": DOORX, "y0": 64, "y1": 106}, {"id": "cart", "x": 130.0, "y0": 84, "y1": 116}, {"id": "bench", "x": 420.0, "y0": 100, "y1": 122},
 		{"id": "board", "x": 505.0, "y0": 80, "y1": 112}, {"id": "coffee", "x": coffee_x, "y0": 70, "y1": 106}, {"id": "casino", "x": CASDOOR, "y0": 60, "y1": 106}, {"id": "races", "x": RACEDOOR, "y0": 40, "y1": 106}, {"id": "club", "x": CLUBDOOR, "y0": 30, "y1": 106}, {"id": "bouncer", "x": CLUBDOOR + 20.0, "y0": 86, "y1": 108},
-		{"id": "automat", "x": automat_x, "y0": 70, "y1": 106}, {"id": "vgm", "x": VGM_POST, "y0": 84, "y1": 114}, {"id": "avond", "x": avond_x, "y0": 68, "y1": 106}]
+		{"id": "automat", "x": automat_x, "y0": 70, "y1": 106}, {"id": "vgm", "x": VGM_POST, "y0": 84, "y1": 114}, {"id": "avond", "x": avond_x, "y0": 68, "y1": 106}, {"id": "parkgate", "x": -21.0, "y0": 60, "y1": 104}]
 	for i in Game.VENDS.size():
 		a.append({"id": "vend" + str(i), "x": Game.VENDS[i][0] + 7.0, "y0": 78, "y1": 106})
 	for i in CHESS_X.size():
@@ -1128,18 +1147,15 @@ func _park(night: bool) -> void:
 		R(x0 + (i * 23) % int(w), 87 + (i * 7) % 4, 1, 1, C("#a89870") if not night else C("#4a4438"))
 	for bx in PARK_BENCHES:
 		_park_bench(bx, night)
-	# dog walkers stroll the path, back and forth
-	for dw in DOG_WALKERS:
-		var span = w - 24
-		var k = fposmod(tp * dw[0] + dw[1], span * 2.0)
-		var dir = 1 if k < span else -1
-		var px = x0 + 12 + (k if k < span else span * 2.0 - k)
-		person({"kind": "human", "spr": 1, "pp": dw[2], "face": 3 if dir > 0 else 2, "moving": true, "walk": tp * 0.9 + dw[1]}, px, 89)
-		var dx = px + dir * 11
-		var hand = Vector2(px + dir * 3, 82)
-		var collar = Vector2(dx + dir * 2, 86)
-		draw_line(hand, collar, C("#c83a3a"), T)
-		_dog(dx, 90, dir, C(dw[3]), C(dw[4]), dw[1])
+	# park strollers and dog walkers come in at one end of the path and leave at the other
+	for dw in park_strollers:
+		var dir = dw.d
+		var px = dw.x
+		person({"kind": "human", "spr": 1, "pp": dw.pp, "face": 3 if dir > 0 else 2, "moving": true, "walk": dw.walk}, px, 89)
+		if dw.dog:
+			var dx = px + dir * 11
+			draw_line(Vector2(px + dir * 3, 82), Vector2(dx + dir * 2, 86), C("#c83a3a"), T)
+			_dog(dx, 90, dir, C(dw.c1), C(dw.c2), dw.ph)
 	# hedge and flowers along the railing, then the railing itself
 	R(x0, 92, w, 3, C("#1e4026") if night else C("#2e6a34"))
 	for i in range(0, int(w), 4):

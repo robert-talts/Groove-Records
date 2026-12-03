@@ -7,6 +7,7 @@ const SCALE := 5.0
 const ShopView := preload("res://scripts/shop_view.gd")
 const StreetView := preload("res://scripts/street_view.gd")
 const CasinoView := preload("res://scripts/casino_view.gd")
+const ParkView := preload("res://scripts/park_view.gd")
 const ClubView := preload("res://scripts/club_view.gd")
 const HboatView := preload("res://scripts/hboat_view.gd")
 const Activities := preload("res://scripts/activities.gd")
@@ -89,6 +90,7 @@ var world: Node2D
 var shop
 var street
 var casino
+var park
 var club
 var club_tab: Button
 var club_prev_station := -1
@@ -203,6 +205,7 @@ func _ready() -> void:
 	shop = ShopView.new(); shop.pl = pl; world.add_child(shop)
 	street = StreetView.new(); street.pl = pl; world.add_child(street)
 	casino = CasinoView.new(); casino.pl = pl; world.add_child(casino)
+	park = ParkView.new(); park.pl = pl; world.add_child(park)
 	club = ClubView.new(); club.pl = pl; world.add_child(club)
 	hboat = HboatView.new(); hboat.pl = pl; world.add_child(hboat)
 	cutscene = Cutscene.new(); cutscene.visible = false; world.add_child(cutscene)
@@ -366,11 +369,12 @@ func _process(dt: float) -> void:
 	shop.visible = pl.scene == "in"
 	street.visible = pl.scene == "out"
 	casino.visible = pl.scene == "casino"
+	park.visible = pl.scene == "park"
 	club.visible = pl.scene == "club"
 	hboat.visible = pl.scene == "hboat"
 	cutscene.visible = story != null and cutscene.art != "open"
 	if cutscene.visible:
-		shop.visible = false; street.visible = false; casino.visible = false; hboat.visible = false; club.visible = false
+		shop.visible = false; street.visible = false; casino.visible = false; hboat.visible = false; club.visible = false; park.visible = false
 	if pl.scene == "out" and not title_mode and cine == null:
 		var dd = absf(pl.pos.x - street.CLUBDOOR)
 		if dd < 150:
@@ -410,9 +414,9 @@ func _process(dt: float) -> void:
 	var win = get_window().size
 	post_rect.material.set_shader_parameter("cell", SCALE * minf(win.x / 1280.0, win.y / 1080.0))
 	water_rect.visible = S.reflections and pl.scene == "out"
-	var view = cutscene if cutscene.visible else {"in": shop, "out": street, "casino": casino, "hboat": hboat, "club": club}[pl.scene]
+	var view = cutscene if cutscene.visible else {"in": shop, "out": street, "casino": casino, "hboat": hboat, "club": club, "park": park}[pl.scene]
 	var room_off = Vector2(0 if pl.scene == "out" and not cutscene.visible else Pix.ROOM_OX, 0)
-	for v in [shop, casino, club, hboat, cutscene]:
+	for v in [shop, casino, club, hboat, park, cutscene]:
 		v.position.x = Pix.ROOM_OX
 	fx_layer.position = room_off
 	side.visible = room_off.x > 0
@@ -587,6 +591,8 @@ func _update_player(dt: float) -> void:
 			_go_in()
 		elif pl.scene == "casino" and k.x < 0 and pl.pos.x <= 9:
 			_leave_casino()
+		elif pl.scene == "park" and (k.x < 0 or k.y > 0) and pl.pos.x <= 18 and pl.pos.y >= 128:
+			_leave_park()
 		elif pl.scene == "club" and k.x < 0 and pl.pos.x <= 9:
 			_leave_club()
 		elif pl.scene == "hboat" and k.x > 0 and pl.pos.x >= 245:
@@ -704,6 +710,8 @@ func _ok(p: Vector2) -> bool:
 			return p.x >= street.PX0 + 6 and p.x <= street.SW - 6 and p.y >= 102 and p.y <= 133
 		"casino":
 			return p.x >= 8 and p.x <= 248 and p.y >= 104 and p.y <= 142
+		"park":
+			return park.walkable(p)
 		"club":
 			if pl.get("balcony", false):
 				return p.x >= 28 and p.x <= 70 and p.y >= 56 and p.y <= 58
@@ -786,6 +794,19 @@ func _arrive_with(a: Dictionary) -> void:
 			_walk_to({"to": Vector2(pl.pos.x, 103), "act": "spot", "spot": a.spot})
 		"spot": _spot(a.spot)
 		"cexit": _leave_casino()
+		"pexit": _leave_park()
+		"ducks":
+			park.feed_ducks()
+			Game.say(["You toss some crumbs. The ducks paddle over like they've been waiting all day.", "The ducks quack their approval. One of them is definitely a robot.", "Crumbs on the water. A heron watches from the fountain, unimpressed."].pick_random(), false)
+		"pbench":
+			Game.say(["You sit on the bench for a minute. Joggers, dogs, a robot walking a robot dog.", "The fountain hisses. Somebody nearby is humming one of your records.", "You watch the park go by. For once, nobody needs anything from you."].pick_random(), false)
+		"poffertjes":
+			var pc = roundf(3.0 * Game.K())
+			if Game.s.cash >= pc:
+				Game.s.cash -= pc
+				give("waffle")
+				Sfx.play("coin", -8)
+				Game.say("A paper boat of poffertjes, buried in powdered sugar (%s). Perfect." % Game.money(pc), false)
 		"clexit": _leave_club()
 		"dealer": _dealer_offer()
 		"stairs":
@@ -836,6 +857,8 @@ func _spot(id: String) -> void:
 		act.open_coffee()
 	elif id == "casino":
 		_go_casino()
+	elif id == "parkgate":
+		_go_park()
 	elif id == "club":
 		_go_club()
 	elif id == "bouncer":
@@ -1030,6 +1053,18 @@ func _club_bar() -> void:
 		v.add_child(col))
 
 
+func _go_park() -> void:
+	_dismount()
+	pl.scene = "park"; pl.pos = Vector2(14, 136); pl.path = []
+	if not Game.s.flags.has("park_in"):
+		Game.s.flags.park_in = 1
+		Game.say("You step through the gate into the Robot Park. Paths, ducks, poffertjes. The city goes quiet for a moment.", false)
+
+
+func _leave_park() -> void:
+	pl.scene = "out"; pl.pos = Vector2(-21, 104); pl.path = []
+
+
 func _leave_casino() -> void:
 	pl.scene = "out"; pl.pos = Vector2(street.CASDOOR, 104); pl.path = []
 
@@ -1146,6 +1181,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			"in": _walk_to(shop.click(p))
 			"out": _walk_to(street.click(p))
 			"casino": _walk_to(casino.click(p))
+			"park": _walk_to(park.click(p))
 			"club": _walk_to(club.click(p))
 			"hboat": _walk_to(hboat.click(p))
 	elif e is InputEventJoypadButton and e.pressed:
@@ -1245,7 +1281,7 @@ func _interact() -> void:
 			return _dismount()
 		if street.fishing != null and (street.fishing.st == "bite" or street.fishing.st == "reel"):
 			return street.catch_fish()
-	var view = {"in": shop, "out": street, "casino": casino, "hboat": hboat, "club": club}[pl.scene]
+	var view = {"in": shop, "out": street, "casino": casino, "hboat": hboat, "club": club, "park": park}[pl.scene]
 	var off = Vector2(street.cam_x, 0) if pl.scene == "out" else Vector2.ZERO
 	for probe in [Vector2(0, -8), Vector2(0, -16), Vector2(-10, -8), Vector2(10, -8), Vector2(0, -24), Vector2(0, 6)]:
 		var r = view.click(pl.pos + probe - off)
