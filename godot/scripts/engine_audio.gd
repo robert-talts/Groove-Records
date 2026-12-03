@@ -64,6 +64,7 @@ func _process(dt: float) -> void:
 		if _gain > 0.0:
 			match _sound:
 				"moto": s = _moto()
+				"car": s = _car()
 				"boat": s = _boat()
 				"skate": s = _skate()
 				_: s = 0.0
@@ -85,6 +86,19 @@ func _moto() -> float:
 	_lp += (saw * 0.6 + thump * 0.5 - _lp) * (0.08 + rpm * 0.25)
 	_lp2 += (_noise() - _lp2) * 0.3
 	return clampf(_lp * (0.5 + load_ * 0.3) + _lp2 * (0.04 + rpm * 0.06), -1.0, 1.0) * 0.55
+
+
+## A smooth V8-ish burble: lower firing rate than the bike, two cylinders' worth of thump per
+## cycle and a softer exhaust.
+func _car() -> float:
+	var f = 24.0 + rpm * 85.0
+	_ph = fposmod(_ph + f / SR, 1.0)
+	_ph2 = fposmod(_ph2 + f * 0.25 / SR, 1.0)
+	var saw = 1.0 - 2.0 * _ph
+	var lope = 0.75 + 0.25 * sin(_ph2 * TAU)
+	_lp += (saw * lope - _lp) * (0.05 + rpm * 0.12)
+	_lp2 += (_noise() - _lp2) * 0.2
+	return clampf(_lp * (0.7 + load_ * 0.3) + _lp2 * 0.03 * rpm, -1.0, 1.0) * 0.6
 
 
 ## Slow diesel putts (sharp pulses at low frequency) over churning water.

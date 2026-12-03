@@ -156,5 +156,8 @@ func _build() -> void:
 		_noise(b, 0.08 + i * 0.075 + fmod(i * 0.37, 0.05), 0.008, 0.25 * (1.0 - i / 16.0), 0.9)
 	_noise(b, 0.05, 1.1, 0.05, 0.1, 1.0)
 	bank["needle"] = _wav(b)
+	# a car horn: two detuned square tones, the classic two-note beep
+	b = _len(0.5); _tone(b, 0.0, 0.18, 440, 440, 0.22, "square"); _tone(b, 0.0, 0.18, 554, 554, 0.18, "square")
+	_tone(b, 0.24, 0.22, 440, 440, 0.22, "square"); _tone(b, 0.24, 0.22, 554, 554, 0.18, "square"); bank["honk"] = _wav(b)
 	# the needle lifting off: a little scratch
 	b = _len(0.2); _noise(b, 0.0, 0.06, 0.3, 0.85); _tone(b, 0.0, 0.05, 900, 300, 0.1); bank["lift"] = _wav(b)

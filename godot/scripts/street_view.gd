@@ -18,6 +18,20 @@ const VGM_POST := 762.0   # the fingerpost to the Van Gogh Museum
 const VGM_BANNER := 940.0  # the museum's banner hung on a facade
 const TREES := [20, 168, 378, 545, 650, 790, 935, 1076, 1180, 1440, 1545]
 const BIKE_RACKS := [600, 835, 1050, 1480]
+# the canal road, between the pavement and the bike lane: westbound lane on top, eastbound below
+const ROAD_TOP := 117.0
+const ROAD_BOT := 126.0
+const LANE_W := 121.0
+const LANE_E := 125.0
+## Cars you can buy: [upgrade id, name, body, accent, glow, style, speed mult, top km/h]
+## style 0 coupe, 1 GT with a rear wing, 2 Gridrunner with neon outlines
+const CAR_MODELS := [["car_coupe", "Vapor Coupe", "#ff4fd8", "#4ff3ff", "#4ff3ff", 0, 1.0, 110.0],
+	["car_gt", "Sunset GT", "#ff8a3d", "#b48cff", "#ff4fd8", 1, 1.15, 135.0],
+	["car_grid", "Gridrunner X", "#141420", "#4ff3ff", "#4ff3ff", 2, 1.3, 165.0]]
+const TRAFFIC_COLS := [["#e8e4dc", "#ff4fd8", "#ff4fd8"], ["#3a6aa8", "#ffd27a", "#4ff3ff"], ["#c83a3a", "#ffd27a", "#ff8a3d"],
+	["#2a2a32", "#c6ff4f", "#c6ff4f"], ["#ffd24f", "#141414", "#ffd24f"], ["#5dff9a", "#1a3a2a", "#5dff9a"], ["#b48cff", "#e8e4dc", "#b48cff"]]
+var cars: Array = []
+var car_t := 1.0
 const LAMPS := [-250, -150, -40, 95, 236, 452, 580, 680, 860, 1128, 1236, 1395, 1500]
 
 var pl: Dictionary
@@ -28,7 +42,7 @@ var walkers: Array = []
 var bike_t := 0.0
 var walk_t := 0.0
 var crash_t := 8.0
-var park := {"bike": 292.0, "moto": 268.0, "skate": 244.0}
+var park := {"bike": 292.0, "moto": 268.0, "skate": 244.0, "car": 206.0}
 const NPC_SPR := [1, 3]  # sprites 2 and 4 looked like ninjas, so random people skip them
 var fishing = null  # {st, t, bx}
 const Quests := preload("res://scripts/quests.gd")
@@ -124,11 +138,12 @@ func sim(dt: float) -> void:
 		else:
 			b.x += b.d * b.v * dt
 	bikes = bikes.filter(func(b): return b.x > PX0 - 14 and b.x < SW + 14 and not (b.crash and b.ct > 3.6))
+	_traffic(dt)
 	walk_t -= dt
 	if walk_t <= 0:
 		walk_t = 1.2 + randf() * 2.4
 		var d2 = 1.0 if randf() < 0.5 else -1.0
-		walkers.append({"x": PX0 - 8 if d2 > 0 else SW + 8, "y": 103.0 + randf() * 18.0, "d": d2, "v": 12.0 + randf() * 8.0, "spr": NPC_SPR.pick_random(), "pp": randi() % PP_N, "walk": 0.0,
+		walkers.append({"x": PX0 - 8 if d2 > 0 else SW + 8, "y": 103.0 + randf() * 11.0, "d": d2, "v": 12.0 + randf() * 8.0, "spr": NPC_SPR.pick_random(), "pp": randi() % PP_N, "walk": 0.0,
 			"kind": "alien" if randf() < 0.05 else ["human", "human", "human", "robot", "cyborg"].pick_random(), "shell": "#c8d0dc", "glow": "#ff4fd8", "skin": "#f1c27d", "shirt": "#3a5a7a",
 			"hold": ["", "", "", "", "mug", "mug", "can", "snack"].pick_random(), "seed": randf() * 5.0})
 	for w in walkers:
@@ -151,6 +166,122 @@ func sim(dt: float) -> void:
 				Game.say("It got away! Too slow on the reel. Cast again.", false)
 				fishing = {"st": "wait", "t": 3 + randf() * 5, "bx": fishing.bx}
 			Game.say("It got away...", false)
+
+
+## The best car you own (the one parked by the shop), or null.
+func my_car():
+	var pick = null
+	for m in CAR_MODELS:
+		if Game.up(m[0]) > 0:
+			pick = m
+	return pick
+
+
+## Is anything in this lane within `gap` ahead of x, going direction d? Returns the distance or -1.
+func _ahead(x: float, lane_y: float, d: float, gap: float, skip = null) -> float:
+	var best = -1.0
+	for c in cars:
+		if c == skip or absf(c.y - lane_y) > 2.0:
+			continue
+		var dx = (c.x - x) * d
+		if dx > 0 and dx < gap and (best < 0 or dx < best):
+			best = dx
+	# the player, on foot in the road or driving in this lane
+	if pl.scene == "out" and pl.walk_on:
+		var py = pl.pos.y
+		var in_lane = (pl.ride == "car" and absf(py - lane_y) < 2.5) or (pl.ride == "" and not pl.drive and py > ROAD_TOP and py < ROAD_BOT + 1 and absf(py - lane_y) < 4.0)
+		if in_lane:
+			var dx2 = (pl.pos.x - x) * d
+			if dx2 > 0 and dx2 < gap and (best < 0 or dx2 < best):
+				best = dx2
+	return best
+
+
+## Synthwave traffic on the canal road: cars keep their distance, brake for anything in the
+## lane and honk at people standing in the road.
+func _traffic(dt: float) -> void:
+	car_t -= dt
+	if car_t <= 0:
+		car_t = 1.4 + randf() * 3.0
+		var d = 1.0 if randf() < 0.5 else -1.0
+		var lane = LANE_E if d > 0 else LANE_W
+		var x0 = PX0 - 20 if d > 0 else SW + 20
+		if _ahead(x0 - d * 40, lane, d, 70) < 0:
+			var col = TRAFFIC_COLS.pick_random()
+			cars.append({"x": x0, "y": lane, "d": d, "v": 0.0, "vmax": 55.0 + randf() * 30.0, "c": col, "style": randi() % 3, "honk": 0.0})
+	for c in cars:
+		var gap = _ahead(c.x, c.y, c.d, 42.0, c)
+		var want = c.vmax
+		if gap >= 0:
+			want = clampf((gap - 26.0) * 3.0, 0.0, c.vmax)
+		c.v = move_toward(c.v, want, (90.0 if want < c.v else 40.0) * dt)
+		c.x += c.d * c.v * dt
+		c.honk = maxf(0.0, c.honk - dt)
+		# somebody's standing in the road: lean on the horn
+		if gap >= 0 and gap < 34 and c.v < 8 and c.honk <= 0 and pl.ride == "" and absf(pl.pos.x - c.x) < 40 and absf(c.x - cam_x - VW / 2.0) < VW / 2.0:
+			c.honk = 2.5
+			Sfx.play("honk", -6)
+	cars = cars.filter(func(c): return c.x > PX0 - 30 and c.x < SW + 30)
+
+
+## A low synthwave car seen from the side, nose towards d. Wedge body, a glass canopy with a
+## pink sheen, a stripe, neon underglow, pop-up headlights and a tail-light strip.
+## style 0 coupe, 1 GT with a rear wing, 2 Gridrunner: black with neon edges.
+func draw_car(x: float, y: float, d: float, body: Color, accent: Color, glow: Color, style: int, moving: bool, driver := false) -> void:
+	x = roundf(x); y = roundf(y)
+	var night = Game.dayf() > 0.7 or Game.dayf() < 0.22
+	Rf(x - 13, y - T, 26, 1 + T, Color(0, 0, 0, 0.4))
+	# underglow
+	Rf(x - 11, y - 1, 22, 1, Color(glow, 0.75))
+	if night:
+		glow(x, y, 14, glow, 0.3)
+	var P = func(pts: Array) -> PackedVector2Array:
+		var out = PackedVector2Array()
+		for q in pts:
+			out.append(Vector2(x + q.x * d, y + q.y))
+		return out
+	# body: low wedge with a long hood
+	draw_colored_polygon(P.call([Vector2(-13, -2), Vector2(-13, -6), Vector2(-9, -7), Vector2(5, -7), Vector2(13, -5), Vector2(13, -2)]), body)
+	# canopy
+	draw_colored_polygon(P.call([Vector2(-8, -7), Vector2(-5, -10), Vector2(1, -10), Vector2(5, -7)]), body.lightened(0.15) if style != 2 else C("#0a0a12"))
+	draw_colored_polygon(P.call([Vector2(-6.5, -7.3), Vector2(-4.5, -9.3), Vector2(0.5, -9.3), Vector2(3.5, -7.3)]), C("#1a1438"))
+	draw_line(Vector2(x + -4 * d, y - 9), Vector2(x + 0 * d, y - 9), Color(1, 0.4, 0.85, 0.6), 0.6)
+	if driver:
+		R(x + (-2 if d > 0 else 0), y - 9, 2, 2, C("#141414")); R(x + (-2 if d > 0 else 0), y - 8, 2, 1, C("#8fd8ff"))
+	# stripe and sills
+	R(x - 12, y - 5, 24, 1, accent)
+	R(x - 12, y - 3, 24, 1, body.darkened(0.35))
+	if style == 2:
+		# Gridrunner: neon edges all round
+		draw_polyline(P.call([Vector2(-13, -6), Vector2(-9, -7), Vector2(-5, -10), Vector2(1, -10), Vector2(5, -7), Vector2(13, -5)]), accent, 0.6)
+	if style == 1:
+		# GT: a rear wing on two struts
+		R(x + -13 * d - (1 if d > 0 else 0), y - 10, 1, 3, body.darkened(0.3)); draw_line(Vector2(x + -15 * d, y - 10), Vector2(x + -10 * d, y - 10), accent, 1.0)
+	# lights: pop-up headlight (up at night) and a tail strip
+	var hx = x + 12 * d - (1 if d > 0 else 0)
+	R(hx, y - 6 - (1 if night else 0), 1, 1, C("#fff8e0"))
+	if night:
+		draw_colored_polygon(PackedVector2Array([Vector2(hx + d, y - 6), Vector2(hx + 30 * d, y - 9), Vector2(hx + 30 * d, y - 1)]), Color(1, 0.95, 0.75, 0.12))
+	R(x - 13 * d - (0 if d > 0 else 1), y - 6, 1, 2, C("#ff2a4a"))
+	# wheels
+	for wx in [-8, 8]:
+		draw_circle(Vector2(x + wx * d, y - 2), 2.5, C("#0e0e14"))
+		draw_circle(Vector2(x + wx * d, y - 2), 1.1, accent.darkened(0.2))
+		if moving:
+			var a = tp * 14.0 * d
+			R(x + wx * d + cos(a) * 1.6, y - 2 + sin(a) * 1.6, 1, 1, C("#5a5a64"))
+
+
+## Would the player's car at p run into traffic? (cars are 26 px long)
+func car_blocked(p: Vector2) -> bool:
+	for c in cars:
+		if absf(c.y - p.y) < 2.5 and absf(c.x - p.x) < 27.0 and absf(c.x - p.x) < absf(c.x - pl.pos.x):
+			return true
+	return false
+
+
+func _traffic_car(c: Dictionary) -> void:
+	draw_car(c.x, c.y, c.d, C(c.c[0]), C(c.c[1]), C(c.c[2]), c.style, c.v > 1.0)
 
 
 var birds: Array = []
@@ -238,8 +369,10 @@ func click(p: Vector2) -> Dictionary:
 	if dl != null:
 		return {"to": Vector2(dl.x + (10 if pl.pos.x > dl.x else -10), dl.y), "act": "dealer"}
 	for k in ["bike", "moto", "skate"]:
-		if Game.up(k) > 0 and absf(wx - park[k]) < 9 and p.y >= 110 and p.y <= 126:
-			return {"to": Vector2(park[k], 121), "act": "mount", "v": k}
+		if Game.up(k) > 0 and absf(wx - park[k]) < 9 and p.y >= 104 and p.y <= 118:
+			return {"to": Vector2(park[k], 113), "act": "mount", "v": k}
+	if my_car() != null and pl.ride != "car" and absf(wx - park.car) < 14 and p.y >= 104 and p.y <= 118:
+		return {"to": Vector2(park.car, 112), "act": "mount", "v": "car"}
 	for s in spots():
 		if absf(s.x - wx) < (8 if s.id.begins_with("vend") else 12) and p.y >= s.y0 and p.y <= s.y1:
 			return {"to": Vector2(s.x, 114 if s.id.begins_with("chess") else 103), "act": "spot", "spot": s.id}
@@ -362,20 +495,29 @@ func _draw() -> void:
 	_casino_front(night)
 	_races_front(night)
 	_club_front(night)
-	R(PX0, 100, SW - PX0, 24, C("#5c5c64"))
+	# pavement
+	R(PX0, 100, SW - PX0, 16, C("#5c5c64"))
 	for x in range(int(PX0), int(SW), 12):
-		R(x, 100, 1, 24, C("#4e4e56"))
-	R(PX0, 111, SW - PX0, 1, C("#4e4e56")); Rf(PX0, 100, SW - PX0, T, Color(1, 1, 1, 0.2))
-	R(PX0, 100, 296, 24, C("#6a6a62"))
-	R(PX0, 124, SW - PX0, 2, C("#8a8a92")); R(PX0, 126, SW - PX0, 7, C("#8a3a36"))
+		R(x, 100, 1, 16, C("#4e4e56"))
+	R(PX0, 108, SW - PX0, 1, C("#4e4e56")); Rf(PX0, 100, SW - PX0, T, Color(1, 1, 1, 0.2))
+	R(PX0, 100, 296, 16, C("#6a6a62"))
+	# kerb, then the canal road: dark asphalt, a dashed centre line, a glowing edge line at night
+	R(PX0, 116, SW - PX0, 1, C("#9a9aa2"))
+	R(PX0, 117, SW - PX0, 9, C("#24242c"))
+	for x in range(int(PX0), int(SW), 14):
+		R(x, 121.5 - 0.5, 7, T * 2, C("#e8c84a"))
+	var neon_edge = Color(1.0, 0.31, 0.85, 0.5 if night else 0.18)
+	Rf(PX0, 117, SW - PX0, T, neon_edge); Rf(PX0, 126 - T, SW - PX0, T, Color(0.31, 0.95, 1.0, 0.5 if night else 0.18))
+	# bike lane
+	R(PX0, 126, SW - PX0, 1, C("#8a8a92")); R(PX0, 127, SW - PX0, 6, C("#8a3a36"))
 	for x in range(int(PX0), int(SW), 10):
-		R(x, 129, 5, T * 2, Color(1, 1, 1, 0.35))
+		R(x, 130, 5, T * 2, Color(1, 1, 1, 0.35))
 	R(PX0, 133, SW - PX0, 2, C("#4a4a52"))
 	R(PX0, 135, SW - PX0, 9, C("#0e1630") if night else C("#3a2a50") if dusk else C("#2a4a5a"))
 	for i in 60:
 		R(PX0 + fmod(i * 31 + tp * 6.0, SW - PX0), 136 + (i * 5) % 8, 4, T, Color(1, 1, 1, 0.18))
 	if rainy() and _winter():
-		Rf(PX0, 100, SW - PX0, 24, Color(1, 1, 1, 0.12))
+		Rf(PX0, 100, SW - PX0, 16, Color(1, 1, 1, 0.12))
 	for o in [0, 470]:
 		R(370 + o, 139, 72, 5, C("#2a3a2a")); R(372 + o, 138, 68, 1, C("#4a5a3a")); R(380 + o, 131, 48, 7, C("#c8a060")); R(378 + o, 130, 52, 1, C("#7a4a22"))
 		for k in 5:
@@ -410,17 +552,25 @@ func _draw() -> void:
 	for i in Game.VENDS.size():
 		items.append([101, _vend.bind(i)])
 	for i in CHESS_X.size():
-		items.append([118, _chess_table.bind(i)])
+		items.append([112, _chess_table.bind(i)])
 	for bx in BIKE_RACKS:
-		items.append([122, _bike_rack.bind(bx)])
+		items.append([115, _bike_rack.bind(bx)])
 	for k in ["bike", "moto", "skate"]:
 		if Game.up(k) > 0 and pl.ride != k:
-			items.append([123, _vehicle.bind(k, park[k], 123.0, 1, false)])
+			items.append([115, _vehicle.bind(k, park[k], 115.0, 1, false)])
+	var mc = my_car()
+	if mc != null and pl.ride != "car":
+		items.append([115.5, draw_car.bind(park.car, 115.5, 1.0, C(mc[2]), C(mc[3]), C(mc[4]), mc[5], false)])
+	for c in cars:
+		items.append([c.y, _traffic_car.bind(c)])
 	items.append([104, _mob.bind(984.0, 104.0)])
 	if absf(clog_x - cam_x - VW / 2.0) < VW:
 		items.append([113, _clog])
 	if absf(VGM_POST - cam_x - VW / 2.0) < VW:
 		items.append([112, _vgm_post])
+	for rx in [PX0 + 10.0, SW - 10.0]:
+		if absf(rx - cam_x - VW / 2.0) < VW:
+			items.append([110, _ring_sign.bind(rx, 1.0 if rx > 0 else -1.0)])
 	items.append([104.5, _club_door_people.bind(night)])
 	if night:
 		for dx in DEALERS:
@@ -887,10 +1037,10 @@ func _tree(x: float, night: bool) -> void:
 ## A bike rack with a row of parked bikes, very Amsterdam.
 func _bike_rack(x: float) -> void:
 	var cols = ["#c83a3a", "#3a6aa8", "#2a2a32", "#e8e4dc", "#3a8a4a"]
-	R(x - 14, 119, 30, 1, C("#7a8494"))
+	R(x - 14, 111, 30, 1, C("#7a8494"))
 	for k in 4:
 		var bx = x - 10 + k * 7
-		_vehicle("bike", bx, 123, 1 if k % 2 == 0 else -1, false, cols[(int(x) / 7 + k) % cols.size()])
+		_vehicle("bike", bx, 115, 1 if k % 2 == 0 else -1, false, cols[(int(x) / 7 + k) % cols.size()])
 
 
 func _winter() -> bool:
@@ -907,6 +1057,11 @@ func _player() -> void:
 		_skateboard(pl.pos.x, pl.pos.y + 2)
 		var push = pl.get("kick", 0.0) > 0.0  # the foot goes down each time you push off
 		shopkeeper(pl.pos.x, pl.pos.y, 2 if fd < 0 else 3, push, tp)
+		return
+	if pl.ride == "car":
+		var mc = my_car()
+		if mc != null:
+			draw_car(pl.pos.x, pl.pos.y, -1.0 if pl.face == 2 else 1.0, C(mc[2]), C(mc[3]), C(mc[4]), mc[5], pl.moving, true)
 		return
 	if pl.ride != "":
 		var fdir = -1 if pl.face == 2 else 1
@@ -1102,7 +1257,7 @@ func _dog(x: float, y: float, dir: int, col: Color, patch: Color, seed: float) -
 
 func _chess_table(i: int) -> void:
 	var x = float(CHESS_X[i])
-	var y = 110.0
+	var y = 104.0
 	var shells = ["#c8a040", "#e0c060", "#c86a6a", "#9a8ac8"]
 	var glows = ["#ff4f6a", "#c6ff4f", "#ffb24f", "#ff4fd8"]
 	R(x - 11, y + 5, 5, 1, C("#5a4028")); R(x + 7, y + 5, 5, 1, C("#5a4028"))
@@ -1292,6 +1447,15 @@ func _clog() -> void:
 	# a painted tulip on the side
 	R(x + 18, y + 4, 1, 3, C("#2f8a3a")); R(x + 17, y + 3, 3, 2, C("#c8302a"))
 	Rf(x + 6, y + 2, 12, T, Color(1, 1, 1, 0.45))
+
+
+## At each end of the street: a little bridge sign saying the canal ring carries on round.
+func _ring_sign(x: float, d: float) -> void:
+	R(x, 96, 2, 15, C("#1a1a20"))
+	draw_colored_polygon(PackedVector2Array([Vector2(x - 12, 90), Vector2(x + 12, 90), Vector2(x + 12 + 4 * d, 94), Vector2(x + 12, 98), Vector2(x - 12, 98)]) if d > 0 else
+		PackedVector2Array([Vector2(x + 12, 90), Vector2(x - 12, 90), Vector2(x - 16, 94), Vector2(x - 12, 98), Vector2(x + 12, 98)]), C("#1a5a8a"))
+	text(x + 1, 96.2, "CANAL RING", 2, C("#e8f4ff"), true, 22)
+	R(x - 1, 99, 4, 2, C("#e8f4ff"))
 
 
 ## An Amsterdam fingerpost: black post, white arms with red lettering, pointing the way to the

@@ -354,6 +354,7 @@ func _process(dt: float) -> void:
 	if not pl.walk_on and overlay == null and convo == null and not title_mode and story == null and cine == null and pl.scene == "in" \
 			and Vector2(Input.get_axis("move_left", "move_right"), Input.get_axis("move_up", "move_down")) != Vector2.ZERO:
 		_toggle_walk()  # a movement key steps you out from behind the counter, like a click does
+	wrap_t = maxf(0.0, wrap_t - dt)
 	if pl.walk_on and overlay == null:
 		if pl.get("stun", 0.0) > 0:
 			pl.stun -= dt
@@ -543,8 +544,18 @@ func _update_player(dt: float) -> void:
 	if pl.drive:
 		Game.s.hbx = pl.pos.x - 21
 	var base = 45.0 if pl.drive else 140.0 if pl.ride == "moto" else 75.0 if pl.ride == "bike" else 58.0 if pl.ride == "skate" else 34.0
+	if pl.ride == "car":
+		var mc = street.my_car()
+		base = 150.0 * (mc[6] if mc != null else 1.0)
 	var sp = base * (1.6 if Game.volt > 0 and pl.ride == "" and not pl.drive else 1.0) * dt
 	var k = Vector2(Input.get_axis("move_left", "move_right"), Input.get_axis("move_up", "move_down"))
+	# the canal is a ring: keep going past either end of the street and you come round to the other
+	if pl.scene == "out" and not pl.drive and wrap_t <= 0.0:
+		var heading = k.x if k.x != 0.0 else (signf(pl.coast.x) if pl.get("spd", 0.0) > 0.05 else 0.0)
+		if heading > 0 and pl.pos.x >= street.SW - 18:
+			_wrap_street(street.PX0 + 24)
+		elif heading < 0 and pl.pos.x <= street.PX0 + 18:
+			_wrap_street(street.SW - 24)
 	var veh = _vehicle_kind()
 	if veh != "":
 		# vehicles build up speed and coast to a stop instead of moving at a fixed pace
@@ -609,8 +620,8 @@ func _vehicle_kind() -> String:
 ## Throttle up while moving and ease off when you let go. The skateboard only speeds up when
 ## you push off with your foot (every 0.7 s while moving), then rolls and slows.
 func _vehicle_speed(veh: String, going: bool, dt: float) -> void:
-	var up = {"moto": 0.85, "boat": 0.3, "bike": 0.7}.get(veh, 0.0)
-	var down = {"moto": 0.9, "boat": 0.28, "bike": 0.6, "skate": 0.45}.get(veh, 1.0)
+	var up = {"moto": 0.85, "boat": 0.3, "bike": 0.7, "car": 0.55}.get(veh, 0.0)
+	var down = {"moto": 0.9, "boat": 0.28, "bike": 0.6, "skate": 0.45, "car": 0.7}.get(veh, 1.0)
 	if going and veh == "skate":
 		pl.push_t = pl.get("push_t", 0.0) - dt
 		pl.spd = maxf(0.0, pl.spd - 0.12 * dt)
@@ -627,7 +638,7 @@ func _vehicle_speed(veh: String, going: bool, dt: float) -> void:
 	pl.kick = maxf(0.0, pl.get("kick", 0.0) - dt)
 
 
-const TOP_KMH := {"moto": 92.0, "boat": 11.0, "bike": 24.0, "skate": 19.0}
+const TOP_KMH := {"moto": 92.0, "boat": 11.0, "bike": 24.0, "skate": 19.0, "car": 120.0}
 
 
 ## Engine sound and the km/h box, every frame.
@@ -640,7 +651,40 @@ func _vehicle_hud() -> void:
 	if kmh_box:
 		kmh_box.visible = veh != "" and overlay == null and story == null and cine == null
 		if kmh_box.visible:
-			kmh_lbl.text = "%d km/h" % roundi(pl.spd * TOP_KMH.get(veh, 20.0))
+			var top = TOP_KMH.get(veh, 20.0)
+			if veh == "car" and street.my_car() != null:
+				top = street.my_car()[7]
+			kmh_lbl.text = "%d km/h" % roundi(pl.spd * top)
+
+
+var wrap_t := 0.0
+var fade: ColorRect
+
+
+## Round the canal ring: a quick fade, and you're at the other end of the street.
+func _wrap_street(to_x: float) -> void:
+	wrap_t = 0.6
+	if fade == null:
+		fade = ColorRect.new()
+		fade.color = Color(0, 0, 0, 0)
+		fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+		var lay = CanvasLayer.new()
+		lay.layer = 5
+		add_child(lay)
+		lay.add_child(fade)
+	var tw = create_tween()
+	tw.tween_property(fade, "color:a", 1.0, 0.2)
+	tw.tween_callback(func():
+		var keep_spd = pl.get("spd", 0.0)
+		pl.pos.x = to_x
+		pl.path = []
+		street.cam_x = clampf(to_x - Pix.VW / 2.0, street.PX0, street.SW - Pix.VW)
+		pl.spd = keep_spd
+		if Game.s.get("ring_seen", 0) == 0:
+			Game.s.ring_seen = 1
+			Game.say("You follow the canal ring all the way round, past bridges and houseboats, back to the other end of the street.", false))
+	tw.tween_property(fade, "color:a", 0.0, 0.25)
 
 
 func _ok(p: Vector2) -> bool:
@@ -648,6 +692,11 @@ func _ok(p: Vector2) -> bool:
 		"out":
 			if pl.drive:
 				return p.x >= street.PX0 + 61 and p.x <= street.SW - 19 and absf(p.y - 137) < 1.5
+			if pl.ride == "car":
+				# your lane must be clear: no bumping into the car in front
+				if street.car_blocked(p):
+					return false
+				return p.x >= street.PX0 + 14 and p.x <= street.SW - 14 and p.y >= street.LANE_W - 0.5 and p.y <= street.LANE_E + 0.5
 			if pl.ride != "":
 				return p.x >= street.PX0 + 6 and p.x <= street.SW - 6 and p.y >= 127 and p.y <= 131
 			return p.x >= street.PX0 + 6 and p.x <= street.SW - 6 and p.y >= 102 and p.y <= 133
@@ -1006,6 +1055,12 @@ func _stop_drive() -> void:
 
 func _mount(k: String) -> void:
 	pl.ride = k; pl.pos = Vector2(street.park[k], 129); pl.path = []; pl.face = 3; pl.dance = false; pl.spd = 0.0; pl.coast = Vector2.ZERO
+	if k == "car":
+		pl.pos = Vector2(street.park.car, street.LANE_E)
+		var mc = street.my_car()
+		Sfx.play("moto", -4, 0.7)
+		Game.say("You slide into the %s. The dash lights up pink and the engine purrs." % (mc[1] if mc != null else "car"), false)
+		return
 	Sfx.play({"moto": "moto", "skate": "board", "bike": "bike_bell"}.get(k, "board"), -2)
 	Game.say("VRRRM. The motorcycle roars to life." if k == "moto" else "You kick off on your skateboard." if k == "skate" else "You hop on your bike. Ring ring!", false)
 
@@ -1014,7 +1069,7 @@ func _dismount() -> void:
 	if pl.ride != "":
 		street.park[pl.ride] = pl.pos.x
 		pl.ride = ""
-		pl.pos.y = 121
+		pl.pos.y = 113
 
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -1116,8 +1171,8 @@ func _unhandled_input(e: InputEvent) -> void:
 					elif pl.ride != "":
 						_dismount()
 					else:
-						for k in ["moto", "bike", "skate"]:
-							if Game.up(k) > 0 and absf(street.park[k] - pl.pos.x) < 16:
+						for k in ["car", "moto", "bike", "skate"]:
+							if (street.my_car() != null if k == "car" else Game.up(k) > 0) and absf(street.park[k] - pl.pos.x) < 16:
 								_mount(k)
 								break
 
@@ -1168,8 +1223,8 @@ func _ride_key() -> void:
 	elif pl.ride != "":
 		_dismount()
 	else:
-		for k in ["moto", "bike", "skate"]:
-			if Game.up(k) > 0 and absf(street.park[k] - pl.pos.x) < 16:
+		for k in ["car", "moto", "bike", "skate"]:
+			if (street.my_car() != null if k == "car" else Game.up(k) > 0) and absf(street.park[k] - pl.pos.x) < 16:
 				_mount(k)
 				return
 
