@@ -125,7 +125,7 @@ const PRICES := [
 	{"n": "Premium", "mult": 1.2, "buy": 0.82, "vis": 0.9},
 ]
 
-const VENDS := [[62, "Corner by the hotel", 45], [214, "Outside the Mart", 55], [352, "Next to your shop", 65], [470, "By the bench", 50], [880, "Coffeeshop corner", 80], [1120, "Outside the Huis van Geluk", 95]]
+const VENDS := [[62, "Corner by the hotel", 45], [214, "Outside the Mart", 55], [352, "Next to your shop", 65], [470, "By the bench", 50], [880, "By the souvenir shop", 80], [1090, "Next to the automat", 95]]
 const MON := ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 const RANKS := [[0, "Garage Hopeful"], [3, "Underground Upstart"], [7, "Scene Staple"], [12, "Cult Favourite"],
 	[18, "Regional Sensation"], [25, "National Headliner"], [33, "Galactic Superstar"], [42, "Hall of Famer"]]
