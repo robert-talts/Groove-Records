@@ -94,5 +94,5 @@ Builds land in `godot/export/` (ignored by git). The macOS build is ad-hoc signe
 - `scripts/chess.gd`, `scripts/chess_board.gd`, `scripts/card_view.gd`, `scripts/glyphs.gd`: the chess engine, board, cards and pixel icons.
 - `data/dialogue.json`: romance characters and their lines.
 - `scripts/pix.gd`: shared pixel-art drawing helpers and characters.
-- `art/fonts/`: Press Start 2P and VT323 (SIL Open Font License, licence files included).
+- `art/fonts/`: Press Start 2P and VT323, plus DotGothic16 (Japanese) and Fusion Pixel 12px SC (Chinese, merged from its per-block subsets), all SIL Open Font License, licence files included.
 - `art/sprites.png`: the same BeeZeeBox sprite pieces the web version uses (see the root README for credits).

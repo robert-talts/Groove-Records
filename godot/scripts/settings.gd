@@ -70,7 +70,24 @@ func _apply_brightness() -> void:
 
 ## Languages: data/i18n/<code>.json maps each English UI string to its translation. Labels and
 ## buttons whose text matches a key translate on their own; formatted strings go through T().
-const LANGS := [["en", "English"], ["de", "Deutsch"], ["es", "Español"], ["pt", "Português"], ["it", "Italiano"], ["nl", "Nederlands"]]
+const LANGS := [["en", "English"], ["de", "Deutsch"], ["es", "Español"], ["pt", "Português"], ["it", "Italiano"], ["nl", "Nederlands"], ["ja", "日本語"], ["zh", "简体中文"]]
+## The pixel fonts only cover Latin letters; Japanese and Chinese come from two open-licence
+## pixel fonts added as fallbacks (DotGothic16 first for Japanese, Fusion Pixel first otherwise).
+const BASE_FONTS := ["res://art/fonts/press_start_2p.woff2", "res://art/fonts/vt323.woff2"]
+const CJK_JA := "res://art/fonts/dotgothic16.ttf"
+const CJK_ZH := "res://art/fonts/fusion_pixel_12_sc.ttf"
+
+
+func _apply_fonts() -> void:
+	if not ResourceLoader.exists(CJK_JA) or not ResourceLoader.exists(CJK_ZH):
+		return
+	var ja = load(CJK_JA)
+	var zh = load(CJK_ZH)
+	var order = [ja, zh] if str(d.get("lang", "en")) == "ja" else [zh, ja]
+	for p in BASE_FONTS:
+		if ResourceLoader.exists(p):
+			var f = load(p)
+			f.fallbacks = order
 var _tr_loaded := false
 
 
@@ -114,6 +131,7 @@ func set_v(k: String, v) -> void:
 
 func apply() -> void:
 	_load_translations()
+	_apply_fonts()
 	TranslationServer.set_locale(str(d.get("lang", "en")))
 	_apply_brightness()
 	if DisplayServer.get_name() == "headless":

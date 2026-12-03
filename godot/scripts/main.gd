@@ -2759,8 +2759,9 @@ func _dlg_build() -> void:
 func dlg_set(who: String, txt: String) -> void:
 	_dlg_build()
 	dlg_tag.visible = who != ""
-	dlg_name.text = who.to_upper()
-	dlg_text.text = txt
+	dlg_name.text = Settings.T(who).to_upper()
+	dlg_text.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	dlg_text.text = Settings.T(txt)
 	dlg_text.visible_characters = 0
 	var path = "res://art/portraits/%s.png" % who.to_lower().replace(" ", "_").replace("-", "_")
 	var tex = load(path) if who != "" and ResourceLoader.exists(path) else null
