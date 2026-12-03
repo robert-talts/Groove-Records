@@ -621,15 +621,6 @@ func _draw() -> void:
 	if not flick:
 		glow2(130, 11, 40, sc, 0.25)
 	text(130, 14.5, String(Game.s.name).to_upper(), 8, C("#ffd1f4") if Game.up("neon") > 0 else C("#c8f8ff"), true, 118, sc)
-	# posters
-	var pc = ["#ff4fd8", "#4ff3ff", "#c6ff4f", "#ffb24f", "#b48cff"]
-	for i in 1:
-		var x = 160
-		var yy = 22
-		var c = C(pc[i])
-		R(x, yy, 16, 22, Color(0.04, 0.05, 0.12, 0.85)); R(x, yy, 16, 1, c); R(x, yy + 21, 16, 1, c); R(x, yy, 1, 22, c); R(x + 15, yy, 1, 22, c)
-		var b = int(tp * 2 + i) % 2
-		R(x + 5, yy + 4 + b, 6, 6, c); R(x + 7, yy + 6 + b, 2, 2, C("#05060c")); R(x + 3, yy + 14, 10, 1, c); R(x + 3, yy + 17, 7, 1, Color(1, 1, 1, 0.4))
 	R(70, 58, 122, 2, neon); R(70, 60, 122, 1, Color(0.31, 0.95, 1, 0.25))
 	_record_wall()
 	_dust()
@@ -743,17 +734,13 @@ func _record_wall() -> void:
 		var x = 71 + i * 11
 		cover(x, 48, 10, held[(i * 7 + o) % held.size()], i * 5 + o, i)
 		Rf(x + 3, 58.5, 4, 1, C("#f4f1e8")); Rf(x + 3.6, 58.8, 2.8, T, C("#c83a3a"))
-	if Game.up("posters") == 0:
-		for r in 2:
-			for c2 in 6:
-				var x2 = 75 + c2 * 13
-				var y2 = 22 + r * 12
-				Rf(x2 + 4.5, y2 - 1, 1, 1, C("#7a8aa0"))
-				cover(x2, y2, 10, held[(r * 6 + c2 + 3 + o) % held.size()], (r * 6 + c2) * 7 + o + 3, r * 6 + c2 + 2)
-		text(152, 26, "STAFF PICKS", 3, C("#ffd27a"), false)
-	else:
-		for i in 4:
-			_holo_poster(i, 74 + i * 20, 21)
+	for r in 2:
+		for c2 in 6:
+			var x2 = 75 + c2 * 13
+			var y2 = 22 + r * 12
+			Rf(x2 + 4.5, y2 - 1, 1, 1, C("#7a8aa0"))
+			cover(x2, y2, 10, held[(r * 6 + c2 + 3 + o) % held.size()], (r * 6 + c2) * 7 + o + 3, r * 6 + c2 + 2)
+	text(152, 26, "STAFF PICKS", 3, C("#ffd27a"), false)
 	R(70, 19, 122, 1, C("#2a2a34"))
 	for k in 5:
 		var lx = 80 + k * 25

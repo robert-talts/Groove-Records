@@ -1653,7 +1653,7 @@ func _vip_after(c: Dictionary) -> void:
 				talk([["CRITIC-9000", "REVIEW COMPLETE. TWO STARS. CRATES ADEQUATE. VIBE: INSUFFICIENT. INVEST IN AMBIENCE."]], done)
 		"inspector":
 			var decor = 0
-			for u in ["posters", "lava", "fish", "neon", "booth", "stereo"]:
+			for u in ["lava", "fish", "neon", "booth", "stereo"]:
 				decor += Game.up(u)
 			if decor >= 4 and Game.vibe() < 40:
 				var fine = roundf(250 * k)

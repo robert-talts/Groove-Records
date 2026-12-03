@@ -54,7 +54,6 @@ const GENRES := [
 
 const UPGRADES := [
 	{"id": "bins", "n": "Extra crates", "d": "+2 crate slots for more genres. Rent goes up a bit.", "c": 600, "v": 0, "max": 3},
-	{"id": "posters", "n": "Holo posters", "d": "Glowing gig posters that loop little animations.", "c": 300, "v": 4},
 	{"id": "stereo", "n": "Bass resonators", "d": "Wall-mounted speakers that make the floor hum.", "c": 500, "v": 5},
 	{"id": "lava", "n": "Gravity lounge", "d": "Five floating chairs and a wall TV. Shoppers sit down, light up and chill.", "c": 600, "v": 6},
 	{"id": "fish", "n": "Neon aquarium", "d": "A wall tank of glowing fish. Very calming.", "c": 800, "v": 4},
@@ -832,7 +831,7 @@ func buy_upgrade(id: String) -> void:
 
 
 ## Decor you can take back out of the shop (half the price back).
-const REMOVABLE := ["posters", "stereo", "lava", "fish", "neon", "booth", "decor"]
+const REMOVABLE := ["stereo", "lava", "fish", "neon", "booth", "decor"]
 
 
 func remove_upgrade(id: String) -> void:
@@ -1406,6 +1405,10 @@ func load_game(i := 0) -> bool:
 				for k3 in base[key][k2]:
 					if not d[key][k2].has(k3):
 						d[key][k2][k3] = base[key][k2][k3]
+	# holo posters were taken out of the shop: give back what they cost
+	if typeof(d.get("up")) == TYPE_DICTIONARY and d.up.has("posters"):
+		d.up.erase("posters")
+		d.cash = float(d.cash) + roundf(300.0 * PRICE * cpi(2070.0 + int(d.m) / 12.0))
 	s = d
 	party = null
 	changed.emit()
