@@ -123,6 +123,7 @@ var hl: CanvasLayer
 var toys
 const Toys := preload("res://scripts/toys.gd")
 const Quests := preload("res://scripts/quests.gd")
+const Story := preload("res://scripts/story.gd")
 var hud_panel: PanelContainer
 var side: Node2D
 var world_base := Vector2.ZERO
@@ -242,6 +243,7 @@ func _ready() -> void:
 	Game.ask.connect(func(e): events.append(e); _next_event())
 	Game.robbery.connect(_start_robbery)
 	Game.heatwave_hits.connect(_heatwave_card)
+	Game.story_month.connect(_story_month)
 	# tips also open in the dialogue box once, so they aren't lost in the message log
 	Game.hint_shown.connect(func(msg):
 		if convo == null and overlay == null and not title_mode and story == null and cine == null:
@@ -1557,6 +1559,16 @@ const CityView := preload("res://scripts/city_view.gd")
 const HeatwaveView := preload("res://scripts/heatwave_view.gd")
 
 
+## The main story's monthly beat; waits for any open popup or conversation to finish first.
+func _story_month() -> void:
+	if title_mode or story != null or cine != null:
+		return
+	if overlay != null or convo != null:
+		get_tree().create_timer(1.5).timeout.connect(_story_month)
+		return
+	Story.month(self)
+
+
 ## The heatwave's title card: shown when July arrives (after whatever popup is open closes).
 func _heatwave_card() -> void:
 	if overlay != null or convo != null:
@@ -1998,6 +2010,22 @@ func _rebuild() -> void:
 					_row(Color("#2f8a5a") if owned else Color("#1e2742"), String(u.n).replace("Houseboat: ", "").capitalize(), u.d,
 						[label("Owned", 16, Color("#5dff9a"))] if owned else [btn("Buy " + Game.money(c), Game.buy_upgrade.bind(u.id), Game.s.cash < c)])
 		"goals":
+			# the main story: chapter goal, the union, Mom's tapes
+			var S = Story.st()
+			content.add_child(label("Keep the Music Playing", 16, Color("#ff4fd8")))
+			_note(Story.goal(), Color("#ffd2ec"))
+			var names = []
+			for mem in Story.MEMBERS:
+				if S.union.has(mem[0]):
+					names.append(mem[1])
+			if Story.done("landlord"):
+				_note("Canal Traders Union %d/%d: %s · rent pressure x%.2f" % [Story.union_size(), Story.UNION_TARGET, ", ".join(names) if names.size() > 0 else "nobody yet", Story.rent_mult()], Color("#93a8cc"))
+			if int(S.tape) > 0:
+				var pr = HBoxContainer.new()
+				pr.add_child(label("Mom's lost album: %d of 4 tapes%s   " % [int(S.tape), " · pressed!" if S.pressed else ""], 15, Color("#ffd27a")))
+				if int(S.tape) >= 4 and not S.pressed:
+					pr.add_child(btn("Press the album (%s)" % Game.money(Story.press_cost()), func(): Story.press(self); _rebuild(), Game.s.cash < Story.press_cost()))
+				content.add_child(pr)
 			content.add_child(label("%d goals" % (2070 + Game.s.m / 12), 16, Color("#c6ff4f")))
 			for g in Game.s.goals:
 				_row(Color("#2f8a5a") if g.done else Color("#1e2742"), g.t, "Complete" if g.done else "%d / %d" % [int(minf(g.n, Game.goal_prog(g))), int(g.n)], [])

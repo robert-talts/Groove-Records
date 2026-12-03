@@ -8,6 +8,7 @@ signal ask(e: Dictionary)  # {t, x, o: [[label, Callable(returns String)]]}
 signal robbery
 signal heatwave_hits
 signal hint_shown(msg: String)
+signal story_month
 
 ## Time: a day is 3 minutes at 1x (morning to night), and a month is 3 days.
 const DAY := 180.0
@@ -290,7 +291,15 @@ func branches() -> int:
 
 
 func visits() -> float:
-	return (24.0 + s.rep * 0.5 + vibe() * 1.2 + branches() * 4) * PRICES[s.price].vis * fx("visits") * (1.15 if perk("fame") else 1.0)
+	var st: Dictionary = s.get("story", {})
+	var story_k = (0.85 if int(st.get("rival", 0)) > 0 else 1.0) * (1.25 if int(st.get("hype", 0)) > 0 else 1.0)
+	return (24.0 + s.rep * 0.5 + vibe() * 1.2 + branches() * 4) * PRICES[s.price].vis * fx("visits") * (1.15 if perk("fame") else 1.0) * story_k
+
+
+## The story's rent pressure: Neuro Tune's hike, pushed back by each union member.
+func story_rent() -> float:
+	var st: Dictionary = s.get("story", {})
+	return maxf(1.0, float(st.get("rent_mult", 1.0)) - 0.04 * st.get("union", []).size())
 
 
 ## Cassettes: the share of shoppers who come in for tapes (it climbs as the retro tape-deck craze
@@ -979,7 +988,7 @@ func daily_bills() -> void:
 	var k = cpi(y)
 	var M: Dictionary = s.mon
 	var part = 1.0 / DAYS
-	var rent = (135.0 + up("bins") * 45.0) * k * (0.8 if perk("lease") else 1.0) * BILL * part
+	var rent = (135.0 + up("bins") * 45.0) * k * (0.8 if perk("lease") else 1.0) * BILL * part * story_rent()
 	var wages = 0.0
 	for st in STAFF:
 		wages += staff(st.id) * st.w
@@ -1042,6 +1051,12 @@ func month_end() -> void:
 	loan_collect()
 	var goods = float(M.get("goods", 0.0))
 	var net = M.rev + M.snack + vinc + br_net - rent - wages + club_net - goods
+	# the Don takes his cut of a good month, if you took his deal
+	if s.get("story", {}).get("don", false) and net > 0:
+		var cut = net * 0.08
+		s.cash -= cut
+		net -= cut
+		say("Sal stops by for the Don's 8%%: %s." % money(cut), false)
 	s.yr.streak = s.yr.streak + 1 if net > 0 else 0
 	s.yr.best = maxi(s.yr.best, s.yr.streak)
 	s.last = {"label": date_str(s.m), "rev": M.rev, "sold": M.sold, "rent": rent, "wages": wages, "net": net, "miss": M.miss, "angry": M.angry, "vend": vinc, "br": br_net, "club": club_net, "goods": goods}
@@ -1074,6 +1089,7 @@ func month_end() -> void:
 		changed.emit()
 		return
 	month_start()
+	story_month.emit()
 	save_game()
 	changed.emit()
 
