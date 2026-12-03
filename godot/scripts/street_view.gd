@@ -7,7 +7,9 @@ const SW := 1696.0
 const PX0 := -300.0
 const DOORX := 325.0
 const CASDOOR := 1010.0
-const BLOCKS := [[252, 346], [960, 1068], [1260, 1360], [1580, 1696]]
+const BLOCKS := [[252, 346], [960, 1068], [1260, 1360], [1390, 1540], [1580, 1696]]
+const UVA_X := 1390.0      # the University of Amsterdam, 150 px wide
+const UVA_DOOR := 1465.0
 const CLUBDOOR := 1310.0
 const RACEDOOR := 1638.0
 const CHESS_X := [-262, -205, -150, -95]
@@ -34,6 +36,14 @@ var cars: Array = []
 var car_t := 1.0
 var park_strollers: Array = []
 var stroll_t := 0.0
+# graffiti: a tagger now and then sprays a throw-up on a plain ground-floor wall
+var students: Array = []
+var stu_t := 1.0
+var tagger = null
+var tag_t := 240.0
+var mist: Array = []
+const TAG_WORDS := ["NEO", "ZAP", "DUB", "VNL", "KRS", "RIOT", "404", "GRV", "ACID", "BEAT", "AMS", "HYPE"]
+const TAG_COLS := [["#ff4fd8", "#1a0a2a"], ["#4ff3ff", "#0a1a2a"], ["#c6ff4f", "#14200a"], ["#ffb24f", "#2a140a"], ["#e8e4dc", "#c83a3a"], ["#ffd24f", "#2a0a3a"]]
 const LAMPS := [-250, -150, -40, 95, 236, 452, 580, 680, 860, 1128, 1236, 1395, 1500]
 
 var pl: Dictionary
@@ -142,6 +152,8 @@ func sim(dt: float) -> void:
 	bikes = bikes.filter(func(b): return b.x > PX0 - 14 and b.x < SW + 14 and not (b.crash and b.ct > 3.6))
 	_traffic(dt)
 	_park_strollers(dt)
+	_taggers(dt)
+	_students(dt)
 	walk_t -= dt
 	if walk_t <= 0:
 		walk_t = 1.2 + randf() * 2.4
@@ -198,6 +210,256 @@ func _ahead(x: float, lane_y: float, d: float, gap: float, skip = null) -> float
 			if dx2 > 0 and dx2 < gap and (best < 0 or dx2 < best):
 				best = dx2
 	return best
+
+
+## Students coming and going at the university: out of the doors and off down the street, or
+## from the street up the steps and inside. Backpacks, books, the odd skateboard.
+func _students(dt: float) -> void:
+	stu_t -= dt
+	var f = Game.dayf()
+	if stu_t <= 0 and students.size() < 6 and f > 0.25 and f < 0.8:
+		stu_t = 2.0 + randf() * 4.0
+		var leaving = randf() < 0.5
+		var d = 1.0 if randf() < 0.5 else -1.0
+		students.append({"x": UVA_DOOR if leaving else UVA_DOOR - d * 140.0, "y": 101.0 if leaving else 104.0, "d": d, "leaving": leaving,
+			"pp": randi() % PP_N, "walk": 0.0, "bag": ["#c83a3a", "#3a6aa8", "#2a2a32", "#3a8a4a", "#ffd24f"].pick_random(), "book": randf() < 0.4})
+	for st in students:
+		st.walk += dt
+		if st.leaving:
+			st.y = move_toward(st.y, 104.0, 6.0 * dt)
+			st.x += st.d * 14.0 * dt
+		else:
+			if absf(st.x - UVA_DOOR) > 1.0:
+				st.x += st.d * 14.0 * dt
+				if (UVA_DOOR - st.x) * st.d < 0:
+					st.x = UVA_DOOR
+			else:
+				st.y -= 6.0 * dt
+	students = students.filter(func(st): return absf(st.x - UVA_DOOR) < 150 and st.y > 99.5)
+
+
+func _student(st: Dictionary) -> void:
+	var up = not st.leaving and absf(st.x - UVA_DOOR) <= 1.0
+	var face = 1 if up else (3 if st.d > 0 else 2)
+	person({"kind": "human", "spr": 1, "pp": st.pp, "face": face, "moving": true, "walk": st.walk}, st.x, st.y)
+	# a backpack on the back, or a book under the arm
+	var bx = st.x - 4 if face == 3 else st.x + 2
+	if face == 1:
+		R(st.x - 2, st.y - 10, 4, 4, C(st.bag))
+	elif face != 0:
+		R(bx, st.y - 10, 2, 4, C(st.bag))
+	if st.book and face != 1:
+		R(st.x + (2 if face == 3 else -4), st.y - 8, 2, 3, C("#e8e4dc"))
+
+
+## The University of Amsterdam: two red-brick wings with tall arched windows either side of a
+## white stone portico (columns, a pediment with a clock, the name across the frieze), flags on
+## poles, broad steps, and lamps in the library windows at night.
+func _uva_front(night: bool) -> void:
+	var x = UVA_X
+	var w = 150.0
+	var a = load_art("res://art/buildings/uva_front.png")
+	if a:
+		art_at(a, x, 100, w)
+		return
+	# old-Amsterdam colours, like the brick around De Wallen and the Oudemanhuispoort: deep
+	# red-brown brick, warm sandstone trim, white window frames, dark glass, dark green doors
+	var brick = C("#5e2c24")
+	var stone = C("#d8c9a8")
+	var dark = C("#45201a")
+	var frame = C("#f2efe6")
+	var door_c = C("#1f3a2e")
+	# wings
+	R(x, 22, w, 78, brick)
+	for yy in range(24, 100, 4):
+		R(x, yy, w, 1, dark.lerp(brick, 0.5))
+	R(x, 20, w, 3, stone); R(x, 98, w, 2, stone)
+	R(x, 56, w, 2, stone)
+	# tall arched windows on two floors, lit at night like library lamps
+	var f = Game.dayf()
+	var lit_t = clampf((f - 0.62) / 0.12, 0.0, 1.0)
+	for row in 2:
+		var wy = 28 + row * 32
+		for k in 5:
+			for side in [0, 1]:
+				var wx = x + 6 + k * 10 if side == 0 else x + w - 14 - k * 10
+				if wx > x + 44 and wx < x + w - 52:
+					continue
+				var lit = float(posmod(int(wx) * 7 + row * 13, 10)) / 10.0 < lit_t * 0.9
+				R(wx - 1, wy - 1, 8, 22, frame)
+				var glass = C("#ffd88a") if lit else (C("#8a6a78") if f > 0.55 and f < 0.75 else C("#2a3440"))
+				R(wx, wy + 2, 6, 18, glass)
+				R(wx + 1, wy, 4, 2, glass)
+				R(wx + 2.5, wy + 2, 1, 18, frame); R(wx, wy + 10, 6, 1, frame)
+				R(wx - 1, wy + 21, 8, 1, stone)
+	# the portico: pediment, frieze with the name, columns
+	var px = x + 46
+	var pw = 58.0
+	draw_colored_polygon(PackedVector2Array([Vector2(px - 2, 34), Vector2(px + pw / 2.0, 14), Vector2(px + pw + 2, 34)]), stone)
+	draw_colored_polygon(PackedVector2Array([Vector2(px + 4, 32), Vector2(px + pw / 2.0, 18), Vector2(px + pw - 4, 32)]), C("#d8ceb4"))
+	# a clock in the pediment
+	draw_circle(Vector2(px + pw / 2.0, 26), 4.0, C("#1a1a20")); draw_circle(Vector2(px + pw / 2.0, 26), 3.2, C("#f4f1e8"))
+	var ha = Game.dayf() * TAU * 2.0 - PI / 2.0
+	draw_line(Vector2(px + pw / 2.0, 26), Vector2(px + pw / 2.0 + cos(ha) * 2.0, 26 + sin(ha) * 2.0), C("#1a1a20"), 0.7)
+	draw_line(Vector2(px + pw / 2.0, 26), Vector2(px + pw / 2.0 + cos(ha * 12.0) * 2.8, 26 + sin(ha * 12.0) * 2.8), C("#1a1a20"), 0.5)
+	R(px - 2, 34, pw + 4, 8, stone)
+	text(px + pw / 2.0, 40.5, "UNIVERSITEIT VAN AMSTERDAM", 2, C("#2a1a12"), true, pw)
+	R(px - 2, 42, pw + 4, 1, C("#b8ae98"))
+	for k in 6:
+		var cx = px + 3 + k * 10.2
+		R(cx, 43, 4, 51, stone); R(cx - 1, 43, 6, 2, C("#d8ceb4")); R(cx - 1, 92, 6, 2, C("#d8ceb4"))
+		Rf(cx + 3, 45, 1, 47, Color(0, 0, 0, 0.12))
+	# the doors: a tall arch with double doors, warm light inside at night
+	var dx = UVA_DOOR
+	R(dx - 8, 66, 16, 28, stone.darkened(0.2))
+	draw_circle(Vector2(dx, 66), 8.0, stone.darkened(0.2))
+	R(dx - 6, 66, 12, 28, C("#ffe0a0") if lit_t > 0.3 else door_c)
+	draw_circle(Vector2(dx, 66), 6.0, C("#ffe0a0") if lit_t > 0.3 else door_c)
+	R(dx - 0.5, 62, 1, 32, C("#10201a"))
+	# steps
+	for k in 3:
+		R(px - 4 - k * 3, 94 + k * 2, pw + 8 + k * 6, 2, C("#cfc6b0").darkened(k * 0.06))
+	# flags: Amsterdam's red-black-red with three crosses, and the university's red
+	for fl in [[x + 30, 0], [x + w - 30, 1]]:
+		R(fl[0], 4, 1, 18, C("#2a2a2a"))
+		var wave = sin(tp * 2.0 + fl[0]) * 0.8
+		if fl[1] == 0:
+			R(fl[0] + 1, 5 + wave, 10, 2, C("#c8102e")); R(fl[0] + 1, 7 + wave, 10, 2, C("#141414")); R(fl[0] + 1, 9 + wave, 10, 2, C("#c8102e"))
+			for k in 3:
+				R(fl[0] + 3 + k * 3, 7 + wave, 1, 2, C("#ffffff"))
+		else:
+			R(fl[0] + 1, 5 + wave, 10, 6, C("#bc0031")); R(fl[0] + 3, 7 + wave, 6, 2, C("#ffffff"))
+	if lit_t > 0.3:
+		glow(dx, 80, 18, C("#ffd88a"), 0.25)
+
+
+## Plain ground-floor walls a tagger can paint: [x, y] spots, away from doors, shop windows,
+## signs and the special shopfronts.
+func _tag_spots() -> Array:
+	var out = []
+	for h in houses:
+		if h.w < 30 or int(h.i) % 4 == 1:
+			continue
+		var special = false
+		for k in ["cs", "rld", "cheese", "souv", "automat", "avond", "cafe"]:
+			if h.get(k, false):
+				special = true
+		if special:
+			continue
+		# keep clear of carts, billboards, vending machines and other things in front of the wall
+		var blocked = false
+		for sp in spots():
+			if absf(float(sp.x) - (h.x + 10)) < 20 and sp.id != "door":
+				blocked = true
+		if absf(98.0 - (h.x + 10)) < 24 or absf(VGM_POST - (h.x + 10)) < 24:
+			blocked = true
+		if not blocked:
+			# the wall between the left edge and the door (door starts at w - 12)
+			out.append(Vector2(h.x + 2, 87))
+	return out
+
+
+## Taggers: someone walks up with a spray can, paints a throw-up on a wall over a few seconds
+## (outline, then fill, then drips), and walks off. Pieces stay (saved), up to 12.
+func _taggers(dt: float) -> void:
+	if not Game.s.has("graf"):
+		Game.s.graf = []
+	if tagger == null:
+		tag_t -= dt
+		if tag_t > 0:
+			return
+		# about one piece every month and a half to two months, and never more than 7 a year
+		tag_t = Game.MONTH * randf_range(1.4, 2.0)
+		var yr = str(int(Game.s.m) / 12)
+		if int(Game.s.get("graf_year", {}).get(yr, 0)) >= 7:
+			return
+		var spots = _tag_spots().filter(func(p): return not Game.s.graf.any(func(g): return absf(g.x - p.x) < 4))
+		if spots.is_empty():
+			return
+		# prefer a wall near where the player is, so it might be seen
+		spots.sort_custom(func(a, b): return absf(a.x - pl.pos.x) < absf(b.x - pl.pos.x))
+		var spot: Vector2 = spots[mini(randi() % 3, spots.size() - 1)]
+		var d = 1.0 if randf() < 0.5 else -1.0
+		var col = TAG_COLS.pick_random()
+		tagger = {"x": spot.x - d * 160.0, "y": 104.0, "d": d, "tx": spot.x + 8, "spot": spot, "st": "walk", "t": 0.0, "pp": randi() % PP_N, "walk": 0.0,
+			"word": TAG_WORDS.pick_random(), "c1": col[0], "c2": col[1]}
+		return
+	var tg = tagger
+	match tg.st:
+		"walk":
+			tg.x += tg.d * 18.0 * dt
+			tg.walk += dt
+			if (tg.tx - tg.x) * tg.d <= 0:
+				tg.x = tg.tx; tg.st = "spray"; tg.t = 0.0
+				var yr2 = str(int(Game.s.m) / 12)
+				if not Game.s.has("graf_year"):
+					Game.s.graf_year = {}
+				Game.s.graf_year[yr2] = int(Game.s.graf_year.get(yr2, 0)) + 1
+				var piece = {"x": tg.spot.x, "y": tg.spot.y, "word": tg.word, "c1": tg.c1, "c2": tg.c2, "prog": 0.0}
+				Game.s.graf.append(piece)
+				while Game.s.graf.size() > 12:
+					Game.s.graf.pop_front()
+				tg.piece = piece
+		"spray":
+			tg.t += dt
+			tg.piece.prog = clampf(tg.t / 6.0, 0.0, 1.0)
+			if randf() < dt * 30.0:
+				mist.append({"x": tg.spot.x + 1 + tg.piece.prog * 15.0 + randf_range(-2, 2), "y": tg.spot.y + randf_range(0, 8), "life": 0.6, "c": tg.c1})
+			if absf(tg.x - cam_x - VW / 2.0) < VW / 2.0:
+				Sfx.play("spray", -14, randf_range(0.9, 1.1), 0.45)
+			if tg.t >= 6.5:
+				tg.st = "leave"; tg.d = -tg.d if randf() < 0.5 else tg.d
+		"leave":
+			tg.x += tg.d * 24.0 * dt
+			tg.walk += dt
+			if absf(tg.x - tg.tx) > 220:
+				tagger = null
+	for m2 in mist:
+		m2.life -= dt
+		m2.y -= 3.0 * dt
+	mist = mist.filter(func(m2): return m2.life > 0)
+
+
+## A throw-up: bubble letters with a thick outline, a fill, a highlight and drips. prog < 0.55
+## draws the outline appearing letter by letter; after that the fill and drips come in.
+func _throwup(g: Dictionary) -> void:
+	var x = float(g.x)
+	var y = float(g.y)
+	var c1 = C(g.c1)
+	var c2 = C(g.c2)
+	var prog = float(g.get("prog", 1.0))
+	var word: String = g.word
+	var n = word.length()
+	var shown = word.substr(0, int(ceil(clampf(prog / 0.55, 0.0, 1.0) * n)))
+	if shown == "":
+		return
+	var cx = x + 8
+	var by = y + 8
+	# a rough backing blob, like a quick fill-in behind the letters
+	if prog > 0.55:
+		Rf(x, y + 1, 17, 7, Color(c2, 0.35))
+	for o in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1), Vector2(-1, -1), Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1)]:
+		text(cx + o.x, by + o.y, shown, 5, c2, true, 16)
+	if prog > 0.55:
+		var fill = c1 if prog >= 0.75 else c1.darkened(0.4)
+		text(cx, by, shown, 5, fill, true, 16)
+		# highlight dots and drips
+		R(x + 3, y + 2, 1, 1, Color(1, 1, 1, 0.8)); R(x + 12, y + 2, 1, 1, Color(1, 1, 1, 0.7))
+		if prog >= 0.9:
+			for k in 4:
+				var dx = x + 2 + k * 4 + (int(g.x) * 7 + k * 3) % 3
+				var dl = 1 + (int(g.x) + k * 5) % 3
+				R(dx, by + 1, 1, dl, c1.darkened(0.15))
+
+
+func _tagger_draw(tg: Dictionary) -> void:
+	var spraying = tg.st == "spray"
+	person({"kind": "human", "spr": 1, "pp": tg.pp, "face": 1 if spraying else (3 if tg.d > 0 else 2), "moving": not spraying, "walk": tg.walk}, tg.x, tg.y)
+	if spraying:
+		# arm up with the can, a mist cone towards the wall
+		R(tg.x - 3, tg.y - 12, 2, 3, C(tg.c1)); R(tg.x - 3, tg.y - 13, 2, 1, C("#c8d0dc"))
+	else:
+		R(tg.x + (3 if tg.d > 0 else -5), tg.y - 7, 2, 3, C(tg.c1))
 
 
 ## People strolling the park path: they walk in from the far end or the gate, cross the park and
@@ -344,7 +606,7 @@ func collide(p: Vector2, dir := 0) -> bool:
 func spots() -> Array:
 	var a = [{"id": "door", "x": DOORX, "y0": 64, "y1": 106}, {"id": "cart", "x": 130.0, "y0": 84, "y1": 116}, {"id": "bench", "x": 420.0, "y0": 100, "y1": 122},
 		{"id": "board", "x": 505.0, "y0": 80, "y1": 112}, {"id": "coffee", "x": coffee_x, "y0": 70, "y1": 106}, {"id": "casino", "x": CASDOOR, "y0": 60, "y1": 106}, {"id": "races", "x": RACEDOOR, "y0": 40, "y1": 106}, {"id": "club", "x": CLUBDOOR, "y0": 30, "y1": 106}, {"id": "bouncer", "x": CLUBDOOR + 20.0, "y0": 86, "y1": 108},
-		{"id": "automat", "x": automat_x, "y0": 70, "y1": 106}, {"id": "vgm", "x": VGM_POST, "y0": 84, "y1": 114}, {"id": "avond", "x": avond_x, "y0": 68, "y1": 106}, {"id": "parkgate", "x": -21.0, "y0": 60, "y1": 104}]
+		{"id": "automat", "x": automat_x, "y0": 70, "y1": 106}, {"id": "vgm", "x": VGM_POST, "y0": 84, "y1": 114}, {"id": "avond", "x": avond_x, "y0": 68, "y1": 106}, {"id": "parkgate", "x": -21.0, "y0": 60, "y1": 104}, {"id": "uva", "x": UVA_DOOR, "y0": 20, "y1": 106}]
 	for i in Game.VENDS.size():
 		a.append({"id": "vend" + str(i), "x": Game.VENDS[i][0] + 7.0, "y0": 78, "y1": 106})
 	for i in CHESS_X.size():
@@ -508,12 +770,18 @@ func _draw() -> void:
 		_house(h, night, dusk)
 	if absf(VGM_BANNER - cam_x - VW / 2.0) < VW:
 		_vgm_banner(night)
+	for g in Game.s.get("graf", []):
+		if absf(float(g.x) - cam_x - VW / 2.0) < VW:
+			_throwup(g)
+	for m2 in mist:
+		Rf(m2.x, m2.y, 1, 1, Color(C(m2.c), m2.life))
 	signs = []
 	_shop_front(night)
 	_ams_flag(250.0, 34.0)
 	_casino_front(night)
 	_races_front(night)
 	_club_front(night)
+	_uva_front(night)
 	# pavement
 	R(PX0, 100, SW - PX0, 16, C("#5c5c64"))
 	for x in range(int(PX0), int(SW), 12):
@@ -582,6 +850,10 @@ func _draw() -> void:
 		items.append([115.5, draw_car.bind(park.car, 115.5, 1.0, C(mc[2]), C(mc[3]), C(mc[4]), mc[5], false)])
 	for c in cars:
 		items.append([c.y, _traffic_car.bind(c)])
+	if tagger != null:
+		items.append([tagger.y, _tagger_draw.bind(tagger)])
+	for st in students:
+		items.append([st.y, _student.bind(st)])
 	items.append([104, _mob.bind(984.0, 104.0)])
 	if absf(clog_x - cam_x - VW / 2.0) < VW:
 		items.append([113, _clog])
@@ -1717,7 +1989,7 @@ func _club_door_people(night: bool) -> void:
 
 
 ## Dealers pacing the street at night near the club and De Wallen.
-const DEALERS := [620.0, 1225.0, 1450.0]
+const DEALERS := [620.0, 1225.0, 1372.0]
 
 
 func _dealer_pos(base: float) -> Vector2:

@@ -859,6 +859,8 @@ func _spot(id: String) -> void:
 		_go_casino()
 	elif id == "parkgate":
 		_go_park()
+	elif id == "uva":
+		_uva()
 	elif id == "club":
 		_go_club()
 	elif id == "bouncer":
@@ -1051,6 +1053,35 @@ func _club_bar() -> void:
 				give(it[0]), Game.s.cash < c))
 		col.add_child(btn("Never mind", close_popup))
 		v.add_child(col))
+
+
+## The University of Amsterdam: guest lectures on the music business, once a month.
+const LECTURES := [
+	["The Economics of Scarcity", "Why a limited pressing of 300 sells better than an unlimited stream. You take notes on the back of a flyer."],
+	["Vinyl in the Age of Implants", "A professor plays a record to a hall of students with neural ports. Half of them cry."],
+	["Retail Psychology", "End caps, staff picks and the smell of old paper. You recognise every trick. You invented some of them."],
+	["The History of the Canal Ring", "Four hundred years of merchants, houseboats and stubborn shopkeepers. It feels personal."],
+	["Building a Brand", "Logos, loyalty and the long game. A student asks if Groove Records is hiring."],
+]
+
+
+func _uva() -> void:
+	var c = roundf(40.0 * Game.K())
+	var taken = int(Game.s.get("lecture_m", -1)) == int(Game.s.m)
+	var lec = LECTURES[int(Game.s.m) % LECTURES.size()]
+	popup("Universiteit van Amsterdam", func(v):
+		v.add_child(label("Students spill down the steps between classes. A board by the door lists today's guest lecture: \"%s\"." % lec[0], 16))
+		var row = HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		row.add_child(btn("Attend the lecture (%s)" % Game.money(c) if not taken else "Already went this month", func():
+			close_popup()
+			Game.s.cash -= c
+			Game.s.lecture_m = Game.s.m
+			Game.s.rep = minf(100.0, Game.s.rep + 2.0)
+			Sfx.play("chime", -6)
+			talk([["", lec[1]], ["", "You leave with new ideas and a few students who promise to come by the shop (+2 rep)."]]), taken or Game.s.cash < c))
+		row.add_child(btn("Not today", close_popup))
+		v.add_child(row))
 
 
 func _go_park() -> void:
