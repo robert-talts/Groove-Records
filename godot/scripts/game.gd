@@ -260,7 +260,7 @@ func fx(k: String) -> float:
 func pet_vibe() -> int:
 	var v = 0
 	for k in s.pets:
-		var h = s.pets[k].h
+		var h = float(s.pets[k].get("h", 80.0)) if s.pets[k] is Dictionary else 80.0
 		v += 3 if h >= 60 else (-3 if h < 20 else 0)
 	return v
 

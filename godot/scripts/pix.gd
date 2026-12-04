@@ -933,7 +933,7 @@ func _pets(dt: float) -> void:
 			p.heart -= dt
 		if p.s == "walk" or p.s == "to_bowl":
 			var d = Vector2(p.tx - p.x, p.ty - p.y)
-			var sp = (13.0 if p.k == "cat" else 16.0) * (0.6 if P0.h < 20 else 1.0) * dt
+			var sp = (13.0 if p.k == "cat" else 16.0) * (0.6 if float(P0.get("h", 80.0)) < 20 else 1.0) * dt
 			if absf(d.x) > 0.3:
 				p.dir = 1 if d.x > 0 else -1
 			if d.length() <= sp:
@@ -1011,19 +1011,19 @@ func _pet(p: Dictionary) -> void:
 	var st2 = mv and int(p.walk * 8) % 2 == 1
 	var a = 1 if mv and st2 else 2
 	var b2 = 1 if mv and not st2 else 2
-	var wag = int(tp * (10 if p.s == "dance" or P0.h > 60 else 4)) % 2
+	var wag = int(tp * (10 if p.s == "dance" or float(P0.get("h", 80.0)) > 60 else 4)) % 2
 	var hd = 3 if p.s == "eat" else 0
 	var pose = "walk" if mv else "sleep" if p.s == "sleep" else "eat" if p.s == "eat" else "sit"
 	if p.s == "dance":
 		pose = "walk"
 	pet_sprite(p.k, pose, x, y, f, p.walk if mv else (tp if p.s == "dance" else 0.0))
 	# a wagging tail when happy: a pixel that flicks above the rump
-	if (pose == "sit" or pose == "walk") and wag == 1 and P0.h > 60:
+	if (pose == "sit" or pose == "walk") and wag == 1 and float(P0.get("h", 80.0)) > 60:
 		var tx = x - (7 if p.k == "dog" else 6) * f
 		R(tx, y - (9 if p.k == "dog" else 8), 1, 1, C("#c8873e") if p.k == "dog" else C("#b8682a"))
 	if p.s == "sleep":
 		text(x + 5 * f, y - 9 - fmod(tp * 4, 6), "z", 5, Color(0.9, 0.95, 1, 0.8))
-	if P0.h < 25 and p.s != "to_bowl" and p.s != "eat" and int(tp * 2) % 2 == 0:
+	if float(P0.get("h", 80.0)) < 25 and p.s != "to_bowl" and p.s != "eat" and int(tp * 2) % 2 == 0:
 		R(x - 3, y - 19, 8, 6, C("#e8f4ff")); R(x - 2, y - 16, 6, 2, C("#ff4fd8"))
 	if p.heart > 0:
 		text(x, y - 14 - (1.5 - p.heart) * 4, "♥", 7, C("#ff4f6a"))
