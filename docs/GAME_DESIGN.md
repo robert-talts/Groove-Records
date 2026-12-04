@@ -1,0 +1,288 @@
+# Groove Tycoon: Game Design Document
+
+*A living document. Update it whenever a system changes, so it stays the single place that says how the game is meant to work.*
+
+| | |
+|---|---|
+| **Working title** | Groove Tycoon |
+| **Genre** | Management sim with life-sim exploration and arcade mini-games |
+| **Engine** | Godot 4.7 (GDScript), GL Compatibility renderer |
+| **Platforms** | Windows (primary), Linux, macOS; Steam later |
+| **Players** | Single player |
+| **Owner** | Robert Talts. All rights reserved (see `LICENSE`) |
+
+---
+
+## 1. Vision
+
+You inherit a tiny record shop in an Amsterdam canal house in **2070**. Music now streams straight into people's brains through implants, and a megacorp wants the whole canal. Keep the shop alive for twenty years, build it into a chain that reaches the Moon, become a legendary DJ on the side, and decide what kind of person runs the last record shop in the city.
+
+**The feeling we're after:** a warm, neon-soaked pixel world that rewards careful play. The economy is *tight*. Money is always a little short, and the side activities (gambling, racing, DJing, vending machines) can save a bad month or sink you.
+
+### Design pillars
+
+1. **Tough but fair economy.** Prices, rent and wages are tuned so a lazy month loses money. Difficulty comes from the systems rather than hidden rules, and the game always says why something went wrong (hints, monthly report).
+2. **A living city.** The street keeps moving: cyclists, boats, trams, regulars with problems, weather, seasons, day and night. You can walk anywhere, so the city feels like a place and not a menu.
+3. **Music is the soul.** The radio, the club, the DJ booth and the genres in your crates all tie back to music. Every system should make you care about what's playing.
+4. **Short sessions, long arc.** A game month is nine real minutes. Each one has something to do, and the twenty-year story gives it all a direction.
+5. **Hand-made look, code-drawn world.** Almost everything (buildings, people, cars, signs) is drawn by code in a 256×144 pixel world, with artist art dropped in where it exists.
+
+---
+
+## 2. Setting and tone
+
+- **Place:** Amsterdam in 2070–2089: canals, gabled houses, bikes, trams and neon, with robots and cyborgs as ordinary citizens and customers.
+- **Tone:** affectionate, funny and a little melancholy. Mom, the regulars and the robot DJs are warm. Neuro Tune is corporate and cold. Don Vinnie is tempting.
+- **Visual style:** 8-bit/16-bit pixel art, synthwave colours (pink `#ff4fd8`, cyan `#4ff3ff`, lime `#c6ff4f`, amber `#ffb24f`), bloom, scanlines, rain, seasons. Optional "painted nights" turn the canal into a Van Gogh swirl.
+
+---
+
+## 3. Core loop
+
+```
+Stock crates with the right genres → serve customers (answer their questions, recommend records)
+        ↓                                            ↑
+Earn cash and reputation → pay rent and wages at month end → reinvest
+        ↓                                            ↑
+Upgrades, staff, research, branches ← side money (club, DJ sets, vending, races, casino)
+```
+
+- **Moment to moment:** walk the shop or the street, click to interact, answer shoppers' questions, keep crates full, react to events.
+- **Month to month:** the monthly report, rent, goals, story beats, genre trends changing.
+- **Year to year:** goals and perks, career rank, the story's chapters, the chain spreading across the world map.
+
+---
+
+## 4. Time and economy
+
+| Rule | Value |
+|---|---|
+| One game day | 180 real seconds at 1× speed |
+| One game month | 3 days (9 minutes) |
+| Game length | Jan 2070 to Dec 2089 (240 months), then free play |
+| Starting cash / rep | €2,500 / 25 |
+| Inflation | Prices rise about 11% a year (`Game.K()`) |
+| Speeds | Pause, 1×, 2×, 4×. Time stops behind pop-ups and conversations |
+
+- **Income:** record sales (price tier Bargain, Fair or Premium), club takings, vending machines, branch income, DJ fees, winnings.
+- **Costs:** rent (rises if Neuro Tune buys the building), staff wages, stock, upgrades, loans (Don Vinnie, 1% a month), fines.
+- **Tuning principle:** upgrades and expansions cost about 3× what feels comfortable. The 20-year balance bot run (see `tools/`) should end with a modest fortune for good play and bankruptcy for passive play.
+
+---
+
+## 5. The shop
+
+- **Genres:** ten genres (Synthwave, Chrome Funk, Colony Country, Quantum Jazz, Lunar Dub, Bot-Pop, Gridpunk, Holowave, Mech Metal, Orbital Ambient). Popularity shifts every year, and the Charts page shows the trend.
+- **Crates:** each holds one genre and sells down. Empty crates cost sales.
+- **Customers:** humans, cyborgs, robots and aliens. They browse, queue, pay, dance and sit. Some ask questions (a gold **?**): answer right and they buy.
+- **Upgrades:** lounge chairs, aquarium, listening pod, neon, DJ Fox, cassette wall and more. Each adds **vibe**. Too much clutter for a small crowd draws a city inspector's fine.
+- **Staff:** clerk bots, buyer AI, security mech, DJ Fox.
+- **Pets:** Biscuit the dog and Pixel the cat. Feed and pet them for vibe, and walk the dog outside.
+
+---
+
+## 6. The city
+
+The street is a **ring of four districts**, Stardew-style. Walk off either end of a street to reach the next district, or take the tram (paid) from a red **T** stop. **M** shows the city map.
+
+| District | What's there |
+|---|---|
+| **The canal** (home) | Your shop, the robot chess park, houseboats, cheese shop, souvenir shop, automat, avondwinkel, internet café |
+| **De Wallen** | The coffeeshop, the Huis van Geluk casino, the club (the old printing house), dealers, red neon |
+| **Museumplein** | Van Gogh Museum (monthly visit: +rep, more shoppers), the university, the market (crate-digging gamble, poffertjes) |
+| **Edge of town** | Tulip Turf racetrack, Loods 7 and 8 warehouse raves (rent one at 40 rep), the Neuro Tune tower, a scrap dealer selling bulk lots |
+
+- **Vehicles:** bike, motorbike, skateboard and three synthwave cars. Cars and motorbikes stay on the road and bikes and skateboards use the bike lane. Vehicles stay parked in the district where you left them.
+- **Regulars and quests:** canal NPCs with a gold **!** ask favours. Helping them builds the union (see Story).
+- **Weather and seasons:** rain, snow, autumn leaves, the summer "Miami Vice" heatwave.
+
+---
+
+## 7. Activities
+
+| Activity | Where | Risk / reward |
+|---|---|---|
+| Blackjack, Hold'em, slots, Don Vinnie | Casino (De Wallen) | Gambling. The Don lends money, and missed payments get ugly |
+| Horse races | Tulip Turf | Bet on robot horses |
+| Fishing | The canal | Line tension; rare catches |
+| Robot chess | Canal park | Playable chess against bots |
+| Vending machines | Six spots on the canal | Buy, stock (from the avondwinkel) and collect income |
+| Houseboat | The canal | Live aboard, steer it, upgrade the cabin |
+| Coffeeshop | De Wallen | Smoking gives a wavy screen effect |
+| Club ownership | De Wallen | Buy the club: entry price, bar stock, staff, theme nights, balcony |
+| **DJ sets** | **The club, at night** | **See §8** |
+
+---
+
+## 8. The DJ booth
+
+**Goal:** a skill-based music mini-game that ties the club into the music theme and gives a long-term progression track of its own.
+
+### When and where
+- Click the DJ booth in the club **at night** (the evening third of the day or the very early morning). One set per night.
+- You don't need to own the club. Owners also lift their club's rep with good sets.
+
+### How a set works
+- A set is a short playlist: **3 songs at the start, up to 7 at higher ranks**. Each song is a 16-bar DJ edit (about 30–40 seconds), made by the game's own music generator:
+  - bars 1–4: drums only (mix in here)
+  - the full song
+  - the last 4 bars: no lead (mix out here). The drums stop at the end.
+- **Two decks and a crossfader.** One song plays live while the next one waits on the other deck at a different tempo.
+- **Controls:**
+
+| Action | Key | On screen |
+|---|---|---|
+| Start the cued song | Space | Play |
+| Tempo of the cued song | W / S (Shift for faster) | Tempo − / + |
+| Nudge the cued song back or forward | ← / → | < Nudge / Nudge > |
+| Crossfader | A / D | Slider |
+| Kill the cued deck's bass | B | Bass button |
+| Kill the live deck's bass | V | Bass button |
+
+- **Aids on screen:** BPM readouts, the BPM gap, four beat lights per deck (the big one is the downbeat), a 16-bar song map with intro and outro marked, a **phase meter** that shows how far apart the beats are, a crowd-energy bar, and a hint line.
+- **Timing follows what you hear:** positions subtract the audio buffer and output latency, so the lights flash with the sound.
+
+### Scoring: the quality of each transition (0–100)
+
+| Part | Weight | What it measures |
+|---|---|---|
+| Tempo | 28% | Average BPM difference while both songs are audible (tolerance 3.0 BPM, tightening to 1.4 with rank) |
+| Phase | 28% | Average beat offset while both are audible (tolerance 0.25 beats, tightening to 0.14) |
+| Phrasing | 16% | How close to the first beat of a bar the new song came in, with a bonus for the top of a 4-bar phrase |
+| Timing | 12% | Starting the mix 3–9 bars before the live song ends; earlier cuts the song, later risks silence |
+| Smoothness | 16% | Bass clash time (both basslines loud together) and overlap length (at least 2 bars) |
+| Penalties | | Dead air (−12 per second, up to −40) and letting the song run out before fading (−15) |
+
+**Grades:** PERFECT 90+, SMOOTH 75+, DECENT 55+, ROUGH 35+, TRAINWRECK below that. If nothing is cued when a song ends, the music stops and the next song slams in as a trainwreck.
+
+### Progression
+- **XP per transition** = score − 35 (so ROUGH or worse earns nothing).
+- **DJ ranks:**
+
+| Rank | XP |
+|---|---|
+| Bedroom DJ | 0 |
+| Warm-up DJ | 180 |
+| Club Resident | 540 |
+| Headliner | 1,200 |
+| Festival Act | 2,250 |
+| Superstar DJ | 3,900 |
+| Legend of De Wallen | 6,300 |
+
+- **Higher ranks:** more songs per set, wider tempo gaps between songs (±3 BPM, growing by 2 per rank), genre-hopping sets from Club Resident and any-genre sets from Festival Act, and tighter tolerances.
+- **Rewards per set:** a fee of (30 + 45 × rank) × inflation × average score / 100, rep of (average − 50) / 25 scaled up by rank, and +2 rep on a rank up. A bad set costs rep.
+
+### Planned
+- Mixing songs from the synthwave pack in sets (the tempo comes from the file name; they would need time-stretching or vinyl-style pitch).
+- A DJ rank shown on the club poster, and guest bookings at the warehouses.
+- EQ knobs (low, mid, high) instead of a single bass kill, and loops and effects at higher ranks.
+
+---
+
+## 9. Story: "Keep the Music Playing"
+
+- **Antagonist:** Neuro Tune and Ms Vane, beaming music into four billion heads from an 80-floor glass tower at the edge of town.
+- **Threads:**
+  - **The union:** win over six canal shopkeepers to form a traders' union, as your grandfather did with the lithographers in New York.
+  - **Mom's lost album:** find four tapes, then press the album.
+  - **Don Vinnie:** take his help, at a price.
+- **Mechanics:** at most one story beat per month, played as a dialogue scene that sometimes ends in a choice. Its effects feed the economy (rent multiplier, rival pressure, album hype, the Don's cut).
+- **Endings (December 2089):**
+  - **Indie:** you stand alone.
+  - **Co-op:** the union wins.
+  - **Don:** you owe the mob.
+  - **Sold:** you sell out to Neuro Tune at any time, and your shop becomes "Experience Hub 112".
+
+---
+
+## 10. Progression summary
+
+| Track | Unit | Where it shows |
+|---|---|---|
+| Career rank | Yearly goals completed (Garage Hopeful → Hall of Famer) | Menu header |
+| Yearly goals and perks | 3 goals a year; pick a perk | Goals page |
+| Research | Tech tree (auto-feeder, Franchise OS…) | Research page |
+| Chain | Branches across Earth, the Moon and Mars | Chain page and world map |
+| DJ rank | DJ XP | DJ booth |
+| Story | Chapters and union members | Goals page and dialogue |
+| Achievements | 18 achievements (Steam-ready) | Goals page |
+
+---
+
+## 11. Difficulty
+
+- **Default: hard.** New systems should be tuned harder rather than easier, then checked with the balance bot.
+- Information is never hidden: tips, contextual hints and the monthly report explain losses.
+- **Risky shortcuts exist** (loans, gambling, selling out) and each has a lasting cost.
+
+---
+
+## 12. Interface
+
+- **Play view:** the game uses the whole 16:9 screen. A slim **top bar** shows the Menu button, date, cash, rep, speed buttons, Walk, Dance, Smoke and Music.
+- **Menu screen:** click **Menu** (or press **Tab**, or a number key for a page) to open a full screen with the stats header, the Walkman radio, and the pages: Stock, Shop, Staff, Pets, Party, Chain, Goals, Research, Charts, Club and Houseboat. Settings, Save, Title screen and Close sit in its header. Esc or right-click closes it.
+- **Pop-ups:** centred panels. Esc, controller B or right-click backs out.
+- **Dialogue:** a portrait box at the bottom with typewriter text.
+- **Input:** mouse, keyboard (arrows or WASD) and controller.
+
+---
+
+## 13. Audio
+
+- **Generative radio:** seven stations (synthwave, chrome funk, lunar dub, bot-pop, gridpunk, neuro-rap, orbital ambient), each inventing endless songs (tempo, key, chords, bass, drums, melody, artist and title) with a small software synth. Songs run 24 bars, about a minute. Robot DJs talk between songs.
+- **Neon Nights FM:** one channel that plays every song in `godot/audio/music/synthwave/` (the synthwave pack), shuffled. File names give the song name and, optionally, the tempo: `Artist - Title [118 BPM].ogg`.
+- **Streamer mode** (Settings): switches Neon Nights FM off, so only the game's own generated music plays and streams or videos can't be claimed. DJ sets always use generated music.
+- **Effects:** synthesised effects plus Kenney's CC0 interface sounds. Engine sounds for vehicles, and the club's thump through the walls on the street.
+
+---
+
+## 14. Art pipeline
+
+- The world is drawn in code (`pix.gd` helpers). Artist art can replace pieces through drop-in folders, each with its own README: `art/portraits`, `art/cutscenes`, `art/buildings`, `art/objects`, `art/races`, `art/title`.
+- Characters come from sprite sheets in `art/characters`.
+- Fonts: Press Start 2P, VT323, DotGothic16 and Fusion Pixel (for Japanese and Chinese), all under the SIL OFL.
+
+---
+
+## 15. Localisation
+
+- English plus German, Spanish, Portuguese, Italian, Dutch, Japanese and Chinese, covering the UI, dialogue and story.
+- Strings are translated with `Settings.T()` or Godot's automatic translation of Controls. The files are `data/i18n/<lang>.json`, with the English text as the key.
+- Every new player-facing string needs all seven translations before release.
+
+---
+
+## 16. Technical overview
+
+| File | Role |
+|---|---|
+| `scripts/main.gd` | Scene setup, UI (top bar, menu screen, pop-ups), input, movement, cutscenes |
+| `scripts/game.gd` | Game state (`Game.s`), economy, saves, events, upgrades |
+| `scripts/shop_view.gd` / `street_view.gd` / `club_view.gd` / … | Drawing and simulation of each scene |
+| `scripts/districts.gd` | Tram, museum, market, warehouse, tower and scrap dealer |
+| `scripts/dj.gd` | The DJ booth: decks, scoring, ranks |
+| `scripts/music.gd` | The generative radio synth and the pack channel (also used per DJ deck) |
+| `scripts/story.gd`, `quests.gd`, `activities.gd` | Story, side quests, pop-up activities |
+| `scripts/settings.gd` | Options, languages, fonts |
+
+- **Saves:** JSON, autosaved every month, with a backup copy. Old saves are migrated on load (missing keys are filled in).
+- **Builds:** `.github/workflows/release-windows.yml` builds the Windows release from GitHub's Actions tab, and `tools/build_all.sh` builds locally.
+- **Testing:** a scripted sweep visits every scene and pop-up, and a 20-year balance bot plays a whole game.
+
+---
+
+## 17. Roadmap and open questions
+
+**Next up**
+- [ ] Drop in the synthwave pack (Neon Nights FM). Check its licence for streaming and for keeping the files in a public repository.
+- [ ] Playtest the DJ booth's tolerances and XP curve with real players.
+- [ ] Artist portraits and cutscene paintings.
+
+**Later**
+- [ ] DJ: EQ knobs, pack songs in sets, warehouse guest bookings.
+- [ ] Steam release: achievements (already wired), store page, trailer.
+- [ ] Controller support for the DJ booth.
+
+**Open questions**
+- Should the menu screen pause the game? It doesn't today, so managing the shop still costs time.
+- How often should the rival's pressure spike in the late game?

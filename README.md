@@ -14,6 +14,10 @@ An 8-bit record shop sim. Run a record shop in an old canal house in Amsterdam f
 2. Unzip it and double-click `GrooveTycoon.exe`. Nothing to install.
 3. Windows may say "Windows protected your PC" because the game isn't signed. Click **More info → Run anyway**.
 
+## Design
+
+The game design document lives in [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md): vision, systems, economy, districts, the DJ booth, story, UI, audio and the roadmap.
+
 ## Two versions
 
 - **Web version** (this folder: `index.html`, `game.js`, `style.css`, `dialogue.js`, `sprites.png`): the full game, playable in a browser and on GitHub Pages.

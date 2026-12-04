@@ -9,6 +9,7 @@ const StreetView := preload("res://scripts/street_view.gd")
 const CasinoView := preload("res://scripts/casino_view.gd")
 const ParkView := preload("res://scripts/park_view.gd")
 const Districts := preload("res://scripts/districts.gd")
+const Dj := preload("res://scripts/dj.gd")
 const ClubView := preload("res://scripts/club_view.gd")
 const HboatView := preload("res://scripts/hboat_view.gd")
 const Activities := preload("res://scripts/activities.gd")
@@ -127,7 +128,10 @@ var toys
 const Toys := preload("res://scripts/toys.gd")
 const Quests := preload("res://scripts/quests.gd")
 const Story := preload("res://scripts/story.gd")
-var hud_panel: PanelContainer
+var hud_panel: PanelContainer  # the menu screen: stats, radio, tabs and their pages
+var top_bar: PanelContainer     # the slim strip along the top while you play
+var menu_on := false
+var tlbl := {}
 var side: Node2D
 var world_base := Vector2.ZERO
 ## Zoom on the world view (1x, 1.5x, 2x), centred on the shopkeeper; the +/- buttons set it.
@@ -156,7 +160,7 @@ var tut = null    # the short tutorial: {step}
 var tut_box: PanelContainer
 var tut_lbl: Label
 const TUT_STEPS := [
-	["Customers flip through your crates, so keep them full. Open the Stock tab and buy +1 crate.", "crate"],
+	["Customers flip through your crates, so keep them full. Click Menu at the top left, open the Stock tab and buy +1 crate.", "crate"],
 	["A shopper with a gold ? block wants a recommendation. Click the block and pick the genre that fits. Get it right and they buy.", "ans"],
 	["Click anywhere on the shop floor (or use WASD / the arrow keys) to step out from behind the counter and walk around. Click the counter to go back to serving.", "walk"],
 	["Walk out of the door on the right, onto the canal street.", "out"],
@@ -264,18 +268,18 @@ func _relayout() -> void:
 	Pix.VW = vwl
 	Pix.ROOM_OX = floorf((vwl - 256.0) / 2.0)
 	var ox = floorf((vs.x - 1280.0) / 2.0)
-	var oy = floorf(maxf(0.0, vs.y - 1080.0) / 2.0)
+	var oy = floorf(maxf(0.0, vs.y - 720.0) / 2.0)
 	world_base = Vector2(0, oy)
 	ui.offset = Vector2(ox, oy)
 	hl.offset = Vector2(0, oy)
 	if zoom_box:
 		# top right, under the message log, so it never covers the lounge or the street
-		zoom_box.position = Vector2(vs.x - ox - 118, 128)
+		zoom_box.position = Vector2(vs.x - ox - 118, 10)
 	if kmh_box:
 		kmh_box.position = Vector2(vs.x - ox - 196, 600)
 	if hud_panel:
-		hud_panel.position = Vector2(-ox, 720)
-		hud_panel.size = Vector2(vs.x, 360)
+		hud_panel.position = Vector2(-ox + 24, 60)
+		hud_panel.size = Vector2(vs.x - 48, 640)
 	for r in [water_rect, post_rect, fade_rect]:
 		r.size.x = vs.x
 	if street:
@@ -392,7 +396,7 @@ func _process(dt: float) -> void:
 			_radio_ui()
 	if Game.rave > 0:
 		Game.rave -= dt
-		Music.player.pitch_scale = 0.8 if Game.rave > 0 else 1.0
+		Music.set_pitch(0.8 if Game.rave > 0 else 1.0)
 	if float(pl.get("hold_t", 0.0)) > 0:
 		pl.hold_t -= dt
 		if pl.hold_t <= 0:
@@ -414,7 +418,7 @@ func _process(dt: float) -> void:
 	post_rect.material.set_shader_parameter("chroma", 1.0 if S.bloom else 0.0)
 	post_rect.material.set_shader_parameter("pal_on", false)  # dithering made a checkered "boxes" pattern
 	var win = get_window().size
-	post_rect.material.set_shader_parameter("cell", SCALE * minf(win.x / 1280.0, win.y / 1080.0))
+	post_rect.material.set_shader_parameter("cell", SCALE * minf(win.x / 1280.0, win.y / 720.0))
 	water_rect.visible = S.reflections and pl.scene == "out"
 	var view = cutscene if cutscene.visible else {"in": shop, "out": street, "casino": casino, "hboat": hboat, "club": club, "park": park}[pl.scene]
 	var room_off = Vector2(0 if pl.scene == "out" and not cutscene.visible else Pix.ROOM_OX, 0)
@@ -435,7 +439,12 @@ func _process(dt: float) -> void:
 	if title_mode or story != null or cine != null:
 		zoom = 1.0
 	if zoom_box:
-		zoom_box.visible = not title_mode and story == null and cine == null
+		zoom_box.visible = not title_mode and story == null and cine == null and not menu_on
+	var play_ui = not title_mode and story == null and cine == null
+	if top_bar:
+		top_bar.visible = play_ui
+	if hud_panel:
+		hud_panel.visible = play_ui and menu_on
 	world.scale = Vector2.ONE * SCALE * zoom
 	world.position = world_base + wp + _zoom_offset()
 	var party_now = Game.party != null
@@ -837,7 +846,7 @@ func _arrive_with(a: Dictionary) -> void:
 			if pl.balcony:
 				Game.say("You climb up to the balcony. The whole floor is moving below you.", false)
 		"bar": _club_bar()
-		"dj": Game.say("The DJ doesn't even look up. The kick drum rattles your ribs." if not Game.s.club.owned else "Your DJ throws you a nod. The floor is going off.", false)
+		"dj": Dj.open(self)
 		"forsale": _club_offer()
 		"bj": act.open_blackjack()
 		"poker": act.open_poker()
@@ -978,7 +987,7 @@ func _go_club() -> void:
 	# the club plays four-on-the-floor: switch the radio to Bot-Pop while inside
 	if Music.on and Music.station != 3:
 		club_prev_station = Music.station
-		Music.tune(3 - Music.station, Music.STATIONS.size())
+		Music.tune(3 - Music.station, Music.n_stations())
 	if C.owned:
 		Game.say(Settings.T("Welcome back to %s. The floor's packed.") % C.name, false)
 	elif int(C.seen) == 1:
@@ -992,7 +1001,7 @@ func _leave_club() -> void:
 	_district_now("wallen")
 	pl.scene = "out"; pl.pos = Vector2(street.CLUBDOOR, 104); pl.path = []
 	if club_prev_station >= 0 and Music.on:
-		Music.tune(club_prev_station - Music.station, Music.STATIONS.size())
+		Music.tune(club_prev_station - Music.station, Music.n_stations())
 	club_prev_station = -1
 
 
@@ -1216,12 +1225,20 @@ func _unhandled_input(e: InputEvent) -> void:
 			_back_out()
 			get_viewport().set_input_as_handled()
 		return
-	# switch tabs: number keys 1-0, or the controller's right shoulder / triggers
+	# the menu screen: Tab (or controller Y... Start) opens and closes it; Esc or right-click closes it
+	if not title_mode and e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_TAB:
+		toggle_menu(); get_viewport().set_input_as_handled(); return
+	if menu_on:
+		var shut = (e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_ESCAPE) or (e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_B) \
+			or (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT)
+		if shut:
+			set_menu(false); get_viewport().set_input_as_handled(); return
+	# switch tabs: number keys 1-0, or the controller's right shoulder / triggers (opens the menu)
 	if e is InputEventKey and e.pressed and not e.echo and e.keycode >= KEY_0 and e.keycode <= KEY_9:
 		var ti = (int(e.keycode) - int(KEY_1)) if e.keycode != KEY_0 else 9
 		var tabs_now = _tab_names()
 		if ti >= 0 and ti < tabs_now.size():
-			tab = tabs_now[ti]; _rebuild()
+			set_menu(true, tabs_now[ti])
 		return
 	if e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_RIGHT_SHOULDER:
 		_cycle_tab(1); return
@@ -1232,7 +1249,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		pl.path = []; pl.act = {}
 		return
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
-		if e.position.y > world_base.y + 720:
+		if e.position.y > world_base.y + 720 or menu_on:
 			return
 		var p: Vector2 = (e.position - world_base - _zoom_offset()) / (SCALE * zoom)
 		if pl.scene != "out":
@@ -1328,8 +1345,7 @@ func _tab_names() -> Array:
 func _cycle_tab(d: int) -> void:
 	var a = _tab_names()
 	var i = a.find(tab)
-	tab = a[posmod(i + d, a.size())]
-	_rebuild()
+	set_menu(true, a[posmod(i + d, a.size())])
 
 
 func _ride_key() -> void:
@@ -1777,7 +1793,7 @@ func _build_ui() -> void:
 	ui.layer = 2
 	add_child(ui)
 	toasts = VBoxContainer.new()
-	toasts.position = Vector2(20, 16)
+	toasts.position = Vector2(20, 64)
 	toasts.custom_minimum_size = Vector2(1240, 0)
 	toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	toasts.theme = theme
@@ -1814,8 +1830,9 @@ func _build_ui() -> void:
 	ui.add_child(zoom_box)
 	var panel = PanelContainer.new()
 	hud_panel = panel
-	panel.position = Vector2(0, 720)
-	panel.size = Vector2(1280, 360)
+	panel.position = Vector2(24, 60)
+	panel.size = Vector2(1232, 640)
+	panel.visible = false
 	var sb = UiArt.frame(Color("#0e1222"), Color("#4ff3ff"), Color("#2a3556"), 3)
 	sb.content_margin_left = 16; sb.content_margin_right = 16; sb.content_margin_top = 10; sb.content_margin_bottom = 8
 	panel.add_theme_stylebox_override("panel", sb)
@@ -1837,20 +1854,18 @@ func _build_ui() -> void:
 	var spacer = Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hud.add_child(spacer)
-	for pair in [["Pause", 0.0], ["1x", 1.0], ["2x", 2.0], ["4x", 4.0]]:
-		var b = btn(pair[0], _set_speed.bind(pair[1]))
-		b.toggle_mode = true
-		b.set_meta("v", pair[1])
-		speed_btns.append(b)
-		hud.add_child(b)
 	walk_btn = btn("Walk", _toggle_walk)
-	hud.add_child(walk_btn)
 	dance_btn = btn("Dance", _toggle_dance)
-	hud.add_child(dance_btn)
 	smoke_btn = btn("Smoke", func(): act.smoke())
-	hud.add_child(smoke_btn)
 	music_btn = btn("Music: off", func(): Music.set_on(not Music.on))
-	hud.add_child(music_btn)
+	# Settings, Save, the title screen and Close sit at the right of the menu's header
+	fx_btn = btn("Settings", _settings)
+	hud.add_child(fx_btn)
+	hud.add_child(btn("Save", func(): Game.save_game(); Game.say("Game saved.", false)))
+	hud.add_child(btn("Title screen", _title))
+	var close_b = btn("Close", func(): set_menu(false))
+	close_b.add_theme_color_override("font_color", Color("#ff4fd8"))
+	hud.add_child(close_b)
 	radio_row = HBoxContainer.new()
 	radio_row.add_theme_constant_override("separation", 10)
 	radio_row.add_child(btn("< Station", func(): _tune(-1)))
@@ -1875,24 +1890,71 @@ func _build_ui() -> void:
 		tabs.add_child(tb)
 		if t == "club":
 			club_tab = tb
-	# Settings, Save and Menu sit at the end of the tab row, where there's room for them
-	var tab_gap = Control.new()
-	tab_gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tabs.add_child(tab_gap)
-	fx_btn = btn("Settings", _settings)
-	tabs.add_child(fx_btn)
-	tabs.add_child(btn("Save", func(): Game.save_game(); Game.say("Game saved.", false)))
-	tabs.add_child(btn("Menu", _title))
 	tab_row = tabs
 	_lang_layout()
 	var scroll = ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(1180, 180)
+	scroll.custom_minimum_size = Vector2(1150, 420)
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	v.add_child(scroll)
 	content = VBoxContainer.new()
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(content)
+	_build_top_bar()
+
+
+## The slim bar along the top while you play: the menu button, the date, cash and rep,
+## and the game speed. Everything else (stock, shop, staff...) lives in the menu screen.
+func _build_top_bar() -> void:
+	top_bar = PanelContainer.new()
+	var sb = UiArt.frame(Color(0.03, 0.04, 0.09, 0.88), Color("#4ff3ff"), Color("#2a3556"), 2)
+	sb.content_margin_left = 8; sb.content_margin_right = 10; sb.content_margin_top = 4; sb.content_margin_bottom = 4
+	top_bar.add_theme_stylebox_override("panel", sb)
+	top_bar.position = Vector2(12, 8)
+	top_bar.theme = theme
+	ui.add_child(top_bar)
+	var h = HBoxContainer.new()
+	h.add_theme_constant_override("separation", 12)
+	top_bar.add_child(h)
+	var mb = btn("Menu", toggle_menu)
+	mb.icon = UiArt.icon("shop", Color("#ff4fd8"), 2)
+	mb.tooltip_text = "Stock, shop, staff, pets, party, chain, goals and settings (Tab)"
+	h.add_child(mb)
+	for k in ["Date", "Cash", "Rep"]:
+		var l = label("-", 10, Color("#4ff3ff"))
+		l.add_theme_font_override("font", PIX_FONT)
+		l.autowrap_mode = TextServer.AUTOWRAP_OFF
+		l.custom_minimum_size = Vector2(0, 0)
+		l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		tlbl[k] = l
+		h.add_child(l)
+	for pair in [["Pause", 0.0], ["1x", 1.0], ["2x", 2.0], ["4x", 4.0]]:
+		var b = btn(pair[0], _set_speed.bind(pair[1]))
+		b.toggle_mode = true
+		b.set_meta("v", pair[1])
+		b.custom_minimum_size = Vector2(0, 34)
+		speed_btns.append(b)
+		h.add_child(b)
+	_set_speed(speed)
+	for b in [walk_btn, dance_btn, smoke_btn, music_btn]:
+		b.custom_minimum_size = Vector2(0, 34)
+		h.add_child(b)
+
+
+## Open or close the menu screen (the Stock, Shop, Staff... pages).
+func set_menu(v: bool, to_tab := "") -> void:
+	if to_tab != "":
+		tab = to_tab
+	menu_on = v
+	if hud_panel:
+		hud_panel.visible = v
+	if v:
+		Sfx.play("click", -6)
+		_rebuild()
+
+
+func toggle_menu() -> void:
+	set_menu(not menu_on)
 
 
 func _hud() -> void:
@@ -1903,6 +1965,11 @@ func _hud() -> void:
 	lbl.Rep.text = str(int(Game.s.rep))
 	lbl.Vibe.text = str(Game.vibe())
 	lbl.Rank.text = Game.rank()
+	if tlbl.has("Date"):
+		tlbl.Date.text = lbl.Date.text
+		tlbl.Cash.text = lbl.Cash.text
+		tlbl.Cash.add_theme_color_override("font_color", Color("#ff5a6a") if Game.s.cash < 0 else Color("#c6ff4f"))
+		tlbl.Rep.text = Settings.T("Rep %d") % int(Game.s.rep)
 	music_btn.text = "Music: on" if Music.on else "Music: off"
 	radio_row.visible = Game.up("walkman") > 0
 	club_tab.visible = bool(Game.s.club.owned)
@@ -1929,7 +1996,7 @@ func _cycle_hp() -> void:
 
 
 func _tune(d: int) -> void:
-	Music.tune(d, Music.STATIONS.size() if Game.up("walkman") > 0 else 1)
+	Music.tune(d, Music.n_stations() if Game.up("walkman") > 0 else 1)
 	Game.s.radio = Music.station
 	if not Music.on:
 		Music.set_on(true)
@@ -1950,7 +2017,7 @@ func _dj_chatter() -> void:
 	dj_last = now
 	if prev == "" or randf() > 0.4:
 		return
-	var S = Music.STATIONS[Music.station]
+	var S = Music.info()
 	var dj = RADIO_DJS[Music.station % RADIO_DJS.size()]
 	var f = Game.dayf()
 	var tod = "this morning" if f < 0.3 else "this afternoon" if f < 0.6 else "tonight"
@@ -1974,7 +2041,7 @@ func _radio_ui() -> void:
 	if dj_t > 0 and dj_line != "":
 		radio_lbl.text = "ON AIR  " + dj_line
 		return
-	var S = Music.STATIONS[Music.station]
+	var S = Music.info()
 	radio_lbl.text = Settings.T("RADIO  %s  ·  %s") % [S.n, (Settings.T("Now playing: %s · %s") % [Music.trk.name, S.d]) if Music.on and not Music.trk.is_empty() else "off · " + S.d]
 
 
@@ -2014,7 +2081,7 @@ func _row(swatch: Color, title: String, sub: String, buttons: Array) -> void:
 func _note(t: String, color := Color("#93a8cc")) -> void:
 	var l = label(t, 14, color)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.custom_minimum_size = Vector2(1200, 0)
+	l.custom_minimum_size = Vector2(1140, 0)
 	content.add_child(l)
 
 
@@ -2493,7 +2560,7 @@ func _settings() -> void:
 		var toggles = [["fullscreen", "Fullscreen"], ["bloom", "Neon bloom"], ["lights", "Dynamic lights"],
 			["reflections", "Canal reflections"], ["scanlines", "Scanlines"], ["shake", "Screen shake"], ["canal_cine", "Canal cutscenes"], ["vangogh", "Painted nights"]]
 		var grid = GridContainer.new()
-		grid.columns = 2
+		grid.columns = 3
 		grid.add_theme_constant_override("h_separation", 24)
 		for t in toggles:
 			var cb = CheckButton.new()
@@ -2525,6 +2592,20 @@ func _settings() -> void:
 		sl.value_changed.connect(func(x): Settings.set_v("music_vol", x))
 		mrow.add_child(sl)
 		v.add_child(mrow)
+		# streamer mode: only the game's own generated music, never the licensed synthwave pack
+		var srow = HBoxContainer.new()
+		srow.add_theme_constant_override("separation", 16)
+		var scb = CheckButton.new()
+		scb.text = "Streamer mode"
+		scb.button_pressed = bool(S.get("streamer", false))
+		scb.toggled.connect(func(on):
+			Settings.set_v("streamer", on)
+			Music.refresh_streamer())
+		srow.add_child(scb)
+		var snote = label("Only the game's own generated music plays: Neon Nights FM (the synthwave pack) is switched off, so streams and videos stay free of claims.", 13, Color("#93a8cc"))
+		snote.custom_minimum_size = Vector2(640, 0)
+		srow.add_child(snote)
+		v.add_child(srow)
 		var lrow = HBoxContainer.new()
 		lrow.add_child(label("Language  ", 16))
 		var lob = OptionButton.new()
@@ -2560,9 +2641,8 @@ func _settings() -> void:
 		sl2.value_changed.connect(func(x): Settings.set_v("sfx_vol", x); Sfx.play("click"))
 		frow.add_child(sl2)
 		v.add_child(frow)
-		v.add_child(label("Keyboard: arrows move · E or Enter uses · W walk mode · B bike/boat · D dance · Space pauses · 1-0 switch tabs · Esc settings or back · F11 fullscreen", 14, Color("#93a8cc")))
-		v.add_child(label("Mouse: click to walk or use things · right-click backs out of a pop-up or stops walking", 14, Color("#93a8cc")))
-		v.add_child(label("Controller: stick or d-pad moves · A uses · B back / bike · Y walk mode · X smoke · LB dance · RB next tab · Start pauses · Select settings", 14, Color("#93a8cc")))
+		v.add_child(label("Keyboard: arrows move · E or Enter uses · W walk mode · B bike/boat · D dance · Space pauses · Tab opens the menu · 1-0 menu pages · Esc settings or back · F11 fullscreen", 12, Color("#93a8cc")))
+		v.add_child(label(Settings.T("Mouse: click to walk or use things · right-click backs out of a pop-up or stops walking") + "   " + Settings.T("Controller: stick or d-pad moves · A uses · B back / bike · Y walk mode · X smoke · LB dance · RB next tab · Start pauses · Select settings"), 12, Color("#93a8cc")))
 		var brow = HBoxContainer.new()
 		brow.add_theme_constant_override("separation", 12)
 		brow.add_child(btn("Done", func():
@@ -2925,7 +3005,7 @@ func _start() -> void:
 	_set_speed(1.0)
 	Game.say(Settings.T("Doors open! Welcome to %s.") % Game.s.name, false)
 	if Game.up("walkman") > 0 and int(Game.s.radio) != Music.station:
-		Music.tune(int(Game.s.radio) - Music.station, Music.STATIONS.size())
+		Music.tune(int(Game.s.radio) - Music.station, Music.n_stations())
 	_radio_ui()
 	_rebuild()
 	if not Game.s.flags.has("tut") and Game.s.m == 0 and Game.s.mt < 5.0:

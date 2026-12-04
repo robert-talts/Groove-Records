@@ -2,7 +2,7 @@ extends Node
 ## Player settings (display, sound, effects), saved to user://settings.json. Autoloaded as "Settings".
 
 const PATH := "user://settings.json"
-var d := {"fullscreen": false, "window": 1, "music_vol": 0.8, "sfx_vol": 0.8, "bloom": true, "palette": false, "lights": true, "scanlines": true, "shake": true, "reflections": false, "canal_cine": true, "vangogh": true, "brightness": 1.0, "lang": "en"}
+var d := {"fullscreen": false, "window": 1, "music_vol": 0.8, "sfx_vol": 0.8, "bloom": true, "palette": false, "lights": true, "scanlines": true, "shake": true, "reflections": false, "canal_cine": true, "vangogh": true, "brightness": 1.0, "lang": "en", "streamer": false}
 ## Window sizes. The game stretches to any shape, so these are plain 16:9 sizes; one that is
 ## bigger than the screen is shrunk to fit, which is why only sizes that fit are offered.
 const WINDOWS := [[1280, 720], [1600, 900], [1920, 1080], [2560, 1440]]

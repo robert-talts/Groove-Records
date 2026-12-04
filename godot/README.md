@@ -22,7 +22,9 @@ To make an app for Windows, Mac, Android or the web, use **Project → Export** 
 - Click shops, vending machines, characters, chess tables, your houseboat, your parked bike, motorcycle or car, or the canal to fish. **B** gets on or off your ride or boat. Cars and motorcycles stay on the road; bikes and skateboards use the bike lane.
 - **Settings** has the language (English, Deutsch, Español, Português, Italiano, Nederlands, 日本語, 中文), window size, brightness and effects.
 - **Smoke** appears once you have joints (coffeeshop) or cigarettes (vending machines).
-- Space pauses. The tabs under the game run the shop: Stock, Shop, Staff, Pets, Party, Chain, Goals, Research and Charts.
+- Space pauses. The game fills the screen; the bar along the top shows the date, cash, rep and speed. Click **Menu** (or press **Tab**, or 1-0 for a page) to open the shop pages: Stock, Shop, Staff, Pets, Party, Chain, Goals, Research, Charts, Club and Houseboat. Esc or right-click closes it.
+- **DJ booth:** at night, click the decks in the club to play a short set. Match tempos, start songs on the bar, nudge the beats into line and crossfade. Every transition is scored, and good sets earn DJ XP towards the next DJ rank (Bedroom DJ to Legend of De Wallen).
+- **Streamer mode** (Settings) turns off Neon Nights FM, the channel that plays the synthwave pack, so only the game's own generated music plays.
 - The game autosaves every month; **Save** saves right away, and the title screen offers **Continue**.
 
 ## What's in it
@@ -66,7 +68,7 @@ The Godot version goes beyond the web version where the engine allows:
 - **Tutorial:** a one-minute guided start (Mom walks you through stocking a crate, walking and stepping outside), skippable any time.
 - **Conversations:** the dialogue box with character portraits plays when you first meet Don Vinnie, Mira, Nova-9 and Zara (placeholder portraits for now).
 - **Fullscreen:** press F11 (or Settings > Fullscreen).
-- **Controls:** keyboard (arrows, E/Enter use, W walk, B ride, D dance, Space pause, 1-0 tabs, Esc settings/back), mouse (right-click backs out or stops walking) and controller (A use, B back/ride, Y walk, X smoke, LB dance, RB next tab, Start pause, Select settings). The full list is in Settings.
+- **Controls:** keyboard (arrows, E/Enter use, W walk, B ride, D dance, Space pause, Tab menu, 1-0 menu pages, Esc settings/back), mouse (right-click backs out or stops walking) and controller (A use, B back/ride, Y walk, X smoke, LB dance, RB next tab, Start pause, Select settings). The full list is in Settings.
 
 - **Seasons on the canal:** elms in fresh green with blossom in spring, deep green in summer, orange/red/gold in autumn with falling leaves and leaf litter, and bare branches in winter (with snow on them in snowy months). Bike racks full of parked bikes line the canal.
 - **Sound:** synthesised effects plus Kenney's CC0 "Interface Sounds" for clicks, purchases, errors, pop-ups, slot ticks, glass clinks and achievements. Drop a WAV/OGG named like a sound into `audio/sfx/` to replace it (see the README there).

@@ -2,6 +2,11 @@ extends Node
 ## Generative electronic radio. Seven stations; each keeps generating new tracks
 ## (tempo, key, chords, bassline, drums, melody, invented artist and title).
 ## A tiny software synth fills an AudioStreamGenerator. Autoloaded as "Music".
+##
+## One more channel plays real songs: every .ogg/.mp3/.wav in res://audio/music/synthwave
+## (the synthwave pack) shows up as "Neon Nights FM". Streamer mode (Settings) hides that
+## channel, so streams and videos only ever carry the game's own generated music.
+## The DJ booth makes extra instances of this script, one per deck.
 
 signal track_changed
 
@@ -15,6 +20,9 @@ const STATIONS := [
 	{"n": "Neuro-Rap Uplink", "d": "neuro-rap", "bpm": [84, 94], "sc": [0, 3, 5, 7, 10], "kick": [0, 3, 10], "snare": [4, 12], "hat": "16", "bass": "808", "bw": "sine", "lead": "sparse", "lw": "triangle"},
 	{"n": "Orbital Drift", "d": "orbital ambient", "bpm": [64, 72], "sc": [0, 2, 4, 7, 9], "kick": [], "snare": [], "hat": "none", "bass": "drone", "bw": "sine", "lead": "bells", "lw": "sine", "pad": true, "echo": true, "vol": 2.2},
 ]
+const PACK_DIR := "res://audio/music/synthwave"
+const PACK := {"n": "Neon Nights FM", "d": "synthwave pack", "pack": true}
+const RADIO_BARS := 24  # how long a generated radio song runs before the next one
 const ART := ["NEURAL//KID", "DJ CORTEX", "Synth Mother", "OMNI-7", "Lady Voltage", "The Glitch Choir", "KR0NOS", "Mira Mix", "Byte Club", "Echo Unit", "PROXY", "Velvet Machine"]
 const W1 := ["Midnight", "Chrome", "Neon", "Orbital", "Quantum", "Electric", "Digital", "Lunar", "Binary", "Hyper", "Canal", "Static"]
 const W2 := ["Circuit", "Drift", "Overdrive", "Heartbeat", "Rain", "Signal", "Skyline", "Protocol", "Dream", "Pulse", "Memory", "Groove"]
@@ -35,6 +43,13 @@ var mute := {}           # parts to leave out: "drums", "bass", "lead", "pad"
 var part := ""           # which part on_step is currently adding
 var clock := 0.0         # seconds rendered so far
 var note_log = null      # Array of note events when exporting MIDI
+# the synthwave pack channel
+var file_player: AudioStreamPlayer
+var pack_files: Array = []
+var pack_order: Array = []
+var pitch := 1.0
+var gain_db := -4.0
+var dj_mode := false     # DJ booth decks: drums-only intro and outro to mix on
 
 
 func _ready() -> void:
@@ -43,8 +58,123 @@ func _ready() -> void:
 	gen.mix_rate = SR
 	gen.buffer_length = 0.3
 	player.stream = gen
-	player.volume_db = -4.0
+	player.volume_db = gain_db
 	add_child(player)
+	file_player = AudioStreamPlayer.new()
+	file_player.volume_db = gain_db
+	file_player.finished.connect(func():
+		if on and is_pack():
+			_pack_next())
+	add_child(file_player)
+	pack_files = scan_pack()
+
+
+# ---------- the synthwave pack channel ----------
+## Every song file in the pack folder (works in exported builds too).
+static func scan_pack() -> Array:
+	var out = []
+	if not DirAccess.dir_exists_absolute(PACK_DIR):
+		return out
+	for n in ResourceLoader.list_directory(PACK_DIR):
+		if String(n).get_extension().to_lower() in ["ogg", "mp3", "wav"]:
+			out.append(PACK_DIR + "/" + String(n))
+	out.sort()
+	return out
+
+
+## Is channel i (default: the current one) the synthwave pack?
+func is_pack(i := -1) -> bool:
+	return (station if i < 0 else i) == STATIONS.size()
+
+
+## The pack channel exists when there are songs in the folder and streamer mode is off.
+func pack_ok() -> bool:
+	return not pack_files.is_empty() and not bool(Settings.d.get("streamer", false))
+
+
+func n_stations() -> int:
+	return STATIONS.size() + (1 if pack_ok() else 0)
+
+
+## The current channel's info: name ("n") and style ("d").
+func info(i := -1) -> Dictionary:
+	var k = station if i < 0 else i
+	return PACK if is_pack(k) else STATIONS[clampi(k, 0, STATIONS.size() - 1)]
+
+
+## "Artist - Title [118 BPM].ogg" -> name "Artist - Title", bpm 118 (100 when not given).
+static func file_info(path: String) -> Dictionary:
+	var base = path.get_file().get_basename().replace("_", " ")
+	var bpm = 100.0
+	var re = RegEx.new()
+	re.compile("(?i)\\[?\\(?\\s*(\\d{2,3})\\s*bpm\\s*\\)?\\]?")
+	var mt = re.search(base)
+	if mt:
+		bpm = float(mt.get_string(1))
+		base = base.replace(mt.get_string(0), "").strip_edges()
+	return {"name": base.strip_edges(), "bpm": bpm}
+
+
+func _pack_next() -> void:
+	if pack_files.is_empty():
+		return
+	if pack_order.is_empty():
+		pack_order = pack_files.duplicate()
+		pack_order.shuffle()
+	var path = pack_order.pop_back()
+	var st = load(path)
+	if st == null:
+		return
+	if "loop" in st:
+		st.loop = false
+	file_player.stream = st
+	file_player.pitch_scale = pitch
+	file_player.play()
+	var fi = file_info(path)
+	trk = {"S": PACK, "bpm": fi.bpm, "name": fi.name, "file": path}
+	bar = 0
+	track_changed.emit()
+
+
+## Start whatever the current channel is: the synth, or the pack's player.
+func _start_current() -> void:
+	voices.clear()
+	step = 0
+	to_next = 0
+	if is_pack():
+		player.stop()
+		pb = null
+		_pack_next()
+	else:
+		file_player.stop()
+		trk = {}
+		new_track()
+		player.play()
+		pb = player.get_stream_playback()
+
+
+## Streamer mode was switched: leave the pack channel if it's no longer allowed.
+func refresh_streamer() -> void:
+	if is_pack() and not pack_ok():
+		station = 0
+		if on:
+			_start_current()
+		else:
+			trk = {}
+	track_changed.emit()
+
+
+## Slow down / speed up everything (the rave effect).
+func set_pitch(v: float) -> void:
+	pitch = v
+	player.pitch_scale = v
+	file_player.pitch_scale = v
+
+
+func set_gain(db: float) -> void:
+	gain_db = db
+	player.volume_db = db
+	file_player.volume_db = db
 
 
 # ---------- tracks ----------
@@ -92,6 +222,9 @@ func deg(i: int) -> int:
 
 
 func new_track() -> void:
+	if is_pack():
+		_pack_next()
+		return
 	nseed = randi()
 	bar = 0
 	trk = make_track(station, nseed)
@@ -101,22 +234,36 @@ func new_track() -> void:
 func set_on(v: bool) -> void:
 	on = v
 	if on:
-		if trk.is_empty():
-			new_track()
-		player.play()
-		pb = player.get_stream_playback()
+		if is_pack() and not pack_ok():
+			station = 0
+		if is_pack():
+			_start_current()
+		else:
+			if trk.is_empty() or trk.S.get("pack", false):
+				trk = {}
+				new_track()
+			player.play()
+			pb = player.get_stream_playback()
 	else:
 		player.stop()
+		file_player.stop()
 		voices.clear()
 	track_changed.emit()
 
 
-func tune(d: int, n_stations: int) -> void:
-	station = posmod(station + d, n_stations)
-	voices.clear()
-	step = 0
-	to_next = 0
-	new_track()
+func tune(d: int, n: int) -> void:
+	station = posmod(station + d, maxi(1, n))
+	if is_pack() and not pack_ok():
+		station = 0
+	if on:
+		_start_current()
+	else:
+		voices.clear()
+		step = 0
+		to_next = 0
+		trk = {}
+		if not is_pack():
+			new_track()
 
 
 # ---------- synth ----------
@@ -143,7 +290,7 @@ func on_step() -> void:
 	var s = step % 16
 	if s == 0 and step > 0:
 		bar += 1
-		if bar >= 32 and song_bars == 0:
+		if bar >= RADIO_BARS and song_bars == 0:
 			new_track()
 			T = trk
 			S = T.S
@@ -155,6 +302,11 @@ func on_step() -> void:
 	var ch = T.prog[(sb >> 1) % 4]
 	var root = T.root + deg(ch)
 	var drop = ((sb >> 3) % 4 == 2 and S.kick.size() > 0) or intro or (song_bars > 0 and bar >= song_bars - 2)
+	if dj_mode:
+		# a DJ edit: 4 bars of drums to mix in on, the full song, 4 bars to mix out over
+		intro = bar < 4
+		outro = bar >= song_bars - 4
+		drop = bar >= song_bars
 	part = "drums"
 	if S.kick.has(s) and not drop:
 		add_voice("kick", 0, 0.3, 0.5 if S.bass == "808" else 0.42)
@@ -175,6 +327,8 @@ func on_step() -> void:
 	part = "bass"
 	if song_bars > 0 and bar >= song_bars:
 		b = -1
+	if dj_mode and (bar < 4 or bar >= song_bars - 2):
+		b = -1
 	if b >= 0:
 		var d = sp * 6 if S.bass == "808" else sp * 16 if S.bass == "drone" else sp * 3 if S.bass == "dub" else sp * 1.6
 		add_voice("tone", midi(root + b), d, 0.22 if S.bass == "808" else 0.08 if S.bass == "drone" else 0.11, S.bw, 900.0 if S.bw == "saw" else 2000.0)
@@ -187,7 +341,7 @@ func on_step() -> void:
 		else:
 			add_voice("tone", midi(T.root + 24 + deg(ch + L)), sp * 8 if S.lead == "bells" else sp * 1.5, 0.04 if S.lead == "bells" else 0.025, S.lw, 3000)
 	part = "pad"
-	if S.get("pad", false) and s == 0 and sb % 2 == 0 and not (song_bars > 0 and bar >= song_bars):
+	if S.get("pad", false) and s == 0 and sb % 2 == 0 and not (song_bars > 0 and bar >= song_bars) and not (dj_mode and (intro or outro)):
 		for iv in [0, 2, 4]:
 			add_voice("tone", midi(T.root + 12 + deg(ch + iv)), sp * 30, 0.018, "triangle", 1500)
 	step += 1
