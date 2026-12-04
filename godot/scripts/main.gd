@@ -385,6 +385,7 @@ func _process(dt: float) -> void:
 			and Vector2(Input.get_axis("move_left", "move_right"), Input.get_axis("move_up", "move_down")) != Vector2.ZERO:
 		_toggle_walk()  # a movement key steps you out from behind the counter, like a click does
 	wrap_t = maxf(0.0, wrap_t - dt)
+	honk_t = maxf(0.0, honk_t - dt)
 	if pl.walk_on and overlay == null and not menu_on and not aiming():
 		if pl.get("stun", 0.0) > 0:
 			pl.stun -= dt
@@ -1205,6 +1206,9 @@ func _dismount() -> void:
 	if pl.ride != "":
 		street.park[pl.ride] = pl.pos.x
 		street.park_d[pl.ride] = street.district
+		if pl.ride == "car" and street.district == "wallen" and absf(pl.pos.x - street.CLUB_BAY) < 40:
+			street.park.car = street.CLUB_BAY
+			Game.say("You pull into the bay outside the club. The bouncer gives the car an approving nod.", false)
 		# near a bike rack: lock the bike into the free slot at the end of it
 		if pl.ride == "bike" and pl.scene == "out":
 			for rx in street.BIKE_RACKS:
@@ -1334,10 +1338,18 @@ func _unhandled_input(e: InputEvent) -> void:
 			JOY_BUTTON_RIGHT_STICK: _set_speed(0.0 if not paused else speed)
 			JOY_BUTTON_B: _ride_key()
 			JOY_BUTTON_X: act.smoke()
-			JOY_BUTTON_LEFT_SHOULDER: _toggle_dance()
+			JOY_BUTTON_LEFT_SHOULDER:
+				if pl.scene == "out" and pl.ride in ["car", "moto"]:
+					honk()
+				else:
+					_toggle_dance()
 	elif e is InputEventKey and e.pressed and not e.echo:
 		match e.keycode:
-			KEY_SPACE: _set_speed(0.0 if not paused else speed)
+			KEY_SPACE:
+				if pl.scene == "out" and pl.ride in ["car", "moto"] and not paused:
+					honk()
+				else:
+					_set_speed(0.0 if not paused else speed)
 			KEY_Q: _toggle_walk()
 			KEY_F: _toggle_dance()
 			KEY_F11: Settings.set_v("fullscreen", not bool(Settings.d.fullscreen))
@@ -1410,6 +1422,18 @@ func _ride_key() -> void:
 			if (street.my_car() != null if k == "car" else Game.up(k) > 0) and street.park_d[k] == street.district and absf(street.park[k] - pl.pos.x) < 16:
 				_mount(k)
 				return
+
+
+## Beep beep. Pedestrians in the road jump aside, and the car in front honks back now and then.
+var honk_t := 0.0
+
+
+func honk() -> void:
+	if honk_t > 0.0:
+		return
+	honk_t = 0.35
+	Sfx.play("honk", 0.0 if pl.ride == "car" else 2.0, 1.0 if pl.ride == "car" else 1.35)
+	street.honked(pl.pos)
 
 
 ## Use whatever is in front of you (E / Enter / controller A).

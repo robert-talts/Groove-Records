@@ -44,6 +44,7 @@ const VEND_SPR := ["#e0c060", "#ff4fd8", "#4ff3ff", "#5dff9a", "#ff4fd8", "#e0c0
 var avond_x := 1217.0      # the corner night shop that sells vending stock
 const VGM_POST := 762.0   # the fingerpost to the Van Gogh Museum
 const KIOSK_X := 700.0    # the New York style newsstand
+const CLUB_BAY := 1372.0  # a marked parking bay outside the club (De Wallen)
 const VGM_BANNER := 940.0  # the museum's banner hung on a facade
 # the canal road, between the pavement and the bike lane: westbound lane on top, eastbound below
 const ROAD_TOP := 117.0
@@ -680,10 +681,15 @@ func click(p: Vector2) -> Dictionary:
 	if pl.ride != "":
 		if absf(wx - pl.pos.x) < 9 and p.y > pl.pos.y - 16:
 			return {"act": "dismount"}
+		# cars and motorbikes stay on the road (the eastbound lane); bikes and boards use the bike lane
+		var ry = LANE_E if pl.ride in ["car", "moto"] else 129.0
 		for s in spots():
 			if absf(s.x - wx) < 10 and p.y >= s.y0 and p.y <= s.y1:
-				return {"to": Vector2(s.x, 129), "act": "ride_to", "spot": s.id}
-		return {"to": Vector2(clampf(wx, PX0 + 6, SW - 6), 129), "act": ""}
+				var sx = s.x
+				if pl.ride == "car" and district == "wallen" and s.id in ["club", "bouncer"]:
+					sx = CLUB_BAY  # pull into the parking bay
+				return {"to": Vector2(sx, ry), "act": "ride_to", "spot": s.id}
+		return {"to": Vector2(clampf(wx, PX0 + 6, SW - 6), ry), "act": ""}
 	# side quests: the canal regulars, the lost cat in the park and Yara's flyer posts
 	for n in Quests.NPCS:
 		if npc_here(n) and absf(wx - n.x) < 7 and p.y >= n.y - 18 and p.y <= n.y + 2:
@@ -925,6 +931,7 @@ func _draw() -> void:
 		items.append([st.y, _student.bind(st)])
 	if district == "wallen":
 		items.append([104, _mob.bind(984.0, 104.0)])
+		items.append([110, _parking_bay])
 		items.append([104.5, _club_door_people.bind(night)])
 	if district == "canal" and absf(clog_x - cam_x - VW / 2.0) < VW:
 		items.append([113, _clog])
@@ -1441,8 +1448,13 @@ func _player() -> void:
 
 func _walker(w: Dictionary) -> void:
 	var row = 3 if w.d > 0 else 2
-	person(w.merged({"moving": true, "face": row}), w.x, w.y)
-	held(str(w.get("hold", "")), w.x, w.y, row, float(w.get("seed", 0.0)))
+	var st = float(w.get("startle", 0.0))
+	var hop = 2.0 if st > 0.3 else 0.0
+	person(w.merged({"moving": true, "face": row}), w.x, w.y - hop)
+	held(str(w.get("hold", "")), w.x, w.y - hop, row, float(w.get("seed", 0.0)))
+	if st > 0.0:
+		w.startle = st - get_process_delta_time()
+		text(w.x, w.y - 20, "!", 5, C("#ffd24f"))
 
 
 ## The robot park: lawn with a duck pond, a fountain, a gravel path with dog walkers and benches.
@@ -2179,9 +2191,38 @@ func _races_front(night: bool) -> void:
 	signs.append([x + w / 2, 46, C("#c6ff4f")]); signs.append([D, 62, C("#c6ff4f")])
 
 
+## You honked: a car right ahead may honk back, and people nearby flinch.
+func honked(p: Vector2) -> void:
+	for c in cars:
+		if absf(c.y - p.y) < 3.0 and (c.x - p.x) * c.d > 0 and absf(c.x - p.x) < 70 and randf() < 0.4:
+			c.honk = 0.0
+			get_tree().create_timer(0.45).timeout.connect(func(): Sfx.play("honk", -4, 0.85))
+			break
+	for w in walkers:
+		if absf(w.x - p.x) < 40:
+			w.startle = 0.6
+
+
+## A marked parking bay outside the club, with a blue P sign on a pole.
+func _parking_bay() -> void:
+	var x = CLUB_BAY
+	for k in 2:
+		R(x - 15 + k * 30, 117, 1, 8, Color(1, 1, 1, 0.55))
+	R(x - 15, 117, 31, 1, Color(1, 1, 1, 0.45))
+	R(x + 18, 96, 1, 18, C("#9aa6b8"))
+	R(x + 14, 89, 9, 9, C("#1e5ad8")); R(x + 14, 89, 9, 1, C("#e8e4dc")); R(x + 14, 97, 9, 1, C("#e8e4dc"))
+	text(x + 18.5, 96.5, "P", 6, C("#ffffff"), true)
+
+
+## The Don's crew hanging around outside the Huis van Geluk: the boss, a goon and the slick one
+## with the cigar, from the townsfolk sheet (9, 11, 12).
 func _mob(x: float, y: float) -> void:
-	person({"kind": "cyborg", "shirt": "#1c1c24", "skin": "#e0ac69", "hair": "#141414"}, x, y)
-	R(x - 3, y - 14, 6, 1, C("#141414")); R(x - 2, y - 16, 4, 2, C("#141414")); R(x - 2, y - 12, 4, 1, C("#000"))
+	person({"kind": "human", "spr": 1, "pp": 12, "face": 3}, x - 11, y + 1)
+	person({"kind": "human", "spr": 1, "pp": 9, "face": 0}, x, y)
+	person({"kind": "human", "spr": 1, "pp": 11, "face": 2}, x + 11, y + 1)
+	for k in 2:
+		var q = fmod(tp * 0.6 + k * 0.5, 1.0)
+		draw_circle(Vector2(x - 6 + sin(q * 6.0 + k) * 1.5, y - 8 - q * 10.0), 0.8 + q * 1.5, Color(0.85, 0.85, 0.9, 0.45 * (1.0 - q)))
 
 
 func _cart() -> void:
