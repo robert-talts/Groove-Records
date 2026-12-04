@@ -108,6 +108,7 @@ var gig  # the comic-book intro before a live band night
 var club_gain_on := false
 var room_from := 0.0
 var room_slide := -1
+var room_beat := -1
 var act
 var speed := 1.0
 var paused := true
@@ -938,6 +939,8 @@ func _spot(id: String) -> void:
 		_go_park()
 	elif id == "uva":
 		_uva()
+	elif id == "comedy":
+		_comedy()
 	elif id == "club":
 		_go_club()
 	elif id == "bouncer":
@@ -1216,6 +1219,10 @@ func enter_room(k: String) -> void:
 			Game.say("The galleries are hushed. Walk up to a painting and press E, or click it, for a closer look.", false)
 		"neuro":
 			Game.say("Cold air, white floors, a hum you can feel in your teeth.", false)
+		"comedy":
+			pl.seat_pos = Vector2(208, 138)
+			room_beat = -1
+			Game.say("You take the last table at the back. The room smells of popcorn and warm circuits. Leave any time: click the exit or press a movement key.", false)
 
 
 func leave_room(early := false) -> void:
@@ -1235,8 +1242,14 @@ func leave_room(early := false) -> void:
 			Game.say(Settings.T("You slip out early. You caught some of it (+%s rep).") % str(gain), false)
 		else:
 			Game.say("You slip out before it really starts.", false)
+	if k == "comedy":
+		if room.beat_i() < 0:
+			Game.s.rep = minf(100.0, Game.s.rep + 1.0)
+			Game.say("You walk out still laughing (+1 rep). Somewhere a toaster is taking a bow.", false)
+		else:
+			Game.say("You slip out mid-set. A robot in the front row turns its head 180 degrees to watch you go.", false)
 	pl.erase("seat_pos")
-	_district_now({"lecture": "museum", "vgm": "museum", "neuro": "edge"}[k])
+	_district_now({"lecture": "museum", "vgm": "museum", "neuro": "edge", "comedy": "wallen"}[k])
 	pl.scene = "out"; pl.pos = Vector2(room_from, 104); pl.path = []
 	Sfx.play("door", -6)
 
@@ -1266,7 +1279,7 @@ func _club_volume() -> void:
 ## Leaving with the keys: walk out of the exit, or any key out of your lecture seat.
 func _room_key_exit(k: Vector2) -> bool:
 	match room.kind:
-		"lecture": return k != Vector2.ZERO
+		"lecture", "comedy": return k != Vector2.ZERO
 		"vgm": return k.x < 0 and pl.pos.x <= 12
 		"neuro": return k.x < 0 and pl.pos.x <= 44
 	return false
@@ -1278,6 +1291,26 @@ func _room_tick(dt: float) -> void:
 			room_sub.visible = false
 		return
 	match room.kind:
+		"comedy":
+			var bi = room.beat_i()
+			if bi < 0:
+				if room.t > room.show_len() + 2.0:
+					leave_room()
+				elif room_sub != null:
+					room_sub.visible = false
+				return
+			_room_sub_show()
+			if bi != room_beat:
+				# the punchline before this beat lands: rimshot, then the room reacts
+				if room_beat >= 0 and room.show[room_beat][3] != "":
+					var rk = String(room.show[room_beat][3])
+					room.laugh(rk)
+					Sfx.play({"big": "robolaugh", "mid": "robolaugh", "groan": "cricket"}[rk], -4.0 if rk == "big" else -9.0)
+					if rk != "groan":
+						Sfx.play("rimshot", -6)
+				room_beat = bi
+				room_sub.text = Settings.T(room.show[bi][0]) + ": " + Settings.T(room.show[bi][1])
+				room_sub.size = Vector2(1000, 0)
 		"lecture":
 			if room_sub == null:
 				var lay = CanvasLayer.new()
@@ -1322,6 +1355,43 @@ func _room_tick(dt: float) -> void:
 						room.set_meta("escort", false)
 						leave_room()
 						Game.say("The doors hiss shut behind you. Two red eyes watch until you're off the steps.", false)
+
+
+## The subtitle line at the bottom of the screen in the lecture hall and the comedy club.
+func _room_sub_show() -> void:
+	if room_sub == null:
+		var lay = CanvasLayer.new()
+		lay.layer = 2
+		add_child(lay)
+		room_sub = Label.new()
+		room_sub.add_theme_font_size_override("font_size", 20)
+		room_sub.add_theme_color_override("font_color", Color("#f4f1e8"))
+		room_sub.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+		room_sub.add_theme_constant_override("outline_size", 6)
+		room_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		room_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		room_sub.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+		room_sub.custom_minimum_size = Vector2(1000, 0)
+		room_sub.position = Vector2(-500, -150)
+		room_sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		lay.add_child(room_sub)
+	room_sub.visible = true
+
+
+## The Laughing Circuit's door: a ticket for tonight's robot standup.
+func _comedy() -> void:
+	var c = roundf(20.0 * Game.K())
+	var comic = Rooms.COMICS[int(Game.s.m) % Rooms.COMICS.size()]
+	popup("The Laughing Circuit", func(v):
+		v.add_child(label(Settings.T("A robot doorman with a monocle checks tickets under a marquee of blinking bulbs. Tonight: robot standup, headlined by %s. Two-drink minimum (the drinks are mostly oil).") % comic.n, 16))
+		var row = HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		row.add_child(btn(Settings.T("Buy a ticket (%s)") % Game.money(c), func():
+			close_popup()
+			Game.s.cash -= c
+			enter_room("comedy"), Game.s.cash < c))
+		row.add_child(btn("Not tonight", close_popup))
+		v.add_child(row))
 
 
 ## Walk up to a painting: the close-up, with its plaque.

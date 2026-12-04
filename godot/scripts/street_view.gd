@@ -9,8 +9,8 @@ extends Pix
 const DIST := {
 	"canal": {"n": "The canal", "x0": -300.0, "x1": 1260.0, "blocks": [[252, 346]],
 		"trees": [20, 168, 378, 545, 650, 790, 935, 1076, 1180], "lamps": [-250, -150, -40, 95, 236, 452, 580, 680, 860, 1128, 1236], "racks": [600, 835, 1050], "tram": 1004.0},
-	"wallen": {"n": "De Wallen", "x0": 440.0, "x1": 1440.0, "blocks": [[960, 1068], [1260, 1360]],
-		"trees": [545, 790, 1176, 1400], "lamps": [470, 580, 680, 860, 1128, 1236, 1395], "racks": [835], "tram": 1130.0},
+	"wallen": {"n": "De Wallen", "x0": 440.0, "x1": 1440.0, "blocks": [[960, 1068], [1110, 1200], [1260, 1360]],
+		"trees": [545, 790, 1400], "lamps": [470, 580, 680, 860, 1100, 1236, 1395], "racks": [835], "tram": 1225.0},
 	"edge": {"n": "Edge of town", "x0": 1240.0, "x1": 2260.0, "blocks": [[1580, 1696], [1730, 1970], [2010, 2160]],
 		"trees": [1290, 1440, 1545, 2210], "lamps": [1270, 1395, 1500, 1712, 1990, 2180], "racks": [1480], "tram": 1350.0},
 	"museum": {"n": "Museumplein", "x0": 600.0, "x1": 1640.0, "blocks": [[860, 1010], [1390, 1540]],
@@ -28,7 +28,7 @@ var houses_by := {}
 ## where each parked ride was left, and in which district
 var park_d := {"bike": "canal", "moto": "canal", "skate": "canal", "car": "canal"}
 ## which district each fixed spot belongs to; anything not listed is on the canal
-const SPOT_D := {"coffee": "wallen", "casino": "wallen", "club": "wallen", "bouncer": "wallen", "uva": "museum", "museum": "museum",
+const SPOT_D := {"comedy": "wallen", "coffee": "wallen", "casino": "wallen", "club": "wallen", "bouncer": "wallen", "uva": "museum", "museum": "museum",
 	"market": "museum", "races": "edge", "warehouse": "edge", "tower": "edge", "scrap": "edge", "garage": "edge"}
 const ROM_D := {"mira": "wallen", "zara": "wallen", "nova": "canal"}
 const NPC_D := {}
@@ -37,6 +37,7 @@ const CASDOOR := 1010.0
 const UVA_X := 1390.0      # the University of Amsterdam, 150 px wide
 const UVA_DOOR := 1465.0
 const CLUBDOOR := 1310.0
+const COMEDY_DOOR := 1155.0
 const RACEDOOR := 1638.0
 const CHESS_X := [-262, -205, -150, -95]
 const VEND_SPR := ["#e0c060", "#ff4fd8", "#4ff3ff", "#5dff9a", "#ff4fd8", "#e0c060"]
@@ -638,7 +639,7 @@ func collide(p: Vector2, dir := 0) -> bool:
 
 func spots() -> Array:
 	var a = [{"id": "door", "x": DOORX, "y0": 64, "y1": 106}, {"id": "cart", "x": 130.0, "y0": 84, "y1": 116}, {"id": "bench", "x": 420.0, "y0": 100, "y1": 122},
-		{"id": "board", "x": 505.0, "y0": 80, "y1": 112}, {"id": "coffee", "x": coffee_x, "y0": 70, "y1": 106}, {"id": "casino", "x": CASDOOR, "y0": 60, "y1": 106}, {"id": "races", "x": RACEDOOR, "y0": 40, "y1": 106}, {"id": "club", "x": CLUBDOOR, "y0": 30, "y1": 106}, {"id": "bouncer", "x": CLUBDOOR + 20.0, "y0": 86, "y1": 108},
+		{"id": "board", "x": 505.0, "y0": 80, "y1": 112}, {"id": "coffee", "x": coffee_x, "y0": 70, "y1": 106}, {"id": "casino", "x": CASDOOR, "y0": 60, "y1": 106}, {"id": "comedy", "x": COMEDY_DOOR, "y0": 30, "y1": 106}, {"id": "races", "x": RACEDOOR, "y0": 40, "y1": 106}, {"id": "club", "x": CLUBDOOR, "y0": 30, "y1": 106}, {"id": "bouncer", "x": CLUBDOOR + 20.0, "y0": 86, "y1": 108},
 		{"id": "automat", "x": automat_x, "y0": 70, "y1": 106}, {"id": "vgm", "x": VGM_POST, "y0": 84, "y1": 114}, {"id": "avond", "x": avond_x, "y0": 68, "y1": 106}, {"id": "parkgate", "x": -21.0, "y0": 60, "y1": 104}, {"id": "uva", "x": UVA_DOOR, "y0": 20, "y1": 106}]
 	a += [{"id": "museum", "x": 935.0, "y0": 40, "y1": 106}, {"id": "market", "x": 735.0, "y0": 80, "y1": 114}, {"id": "market", "x": 1180.0, "y0": 80, "y1": 114},
 		{"id": "warehouse", "x": 1850.0, "y0": 50, "y1": 106}, {"id": "tower", "x": 2085.0, "y0": 10, "y1": 106}, {"id": "scrap", "x": 1440.0, "y0": 80, "y1": 114},
@@ -837,6 +838,7 @@ func _draw() -> void:
 			_ams_flag(250.0, 34.0)
 		"wallen":
 			_casino_front(night)
+			_comedy_front(night)
 			_club_front(night)
 		"museum":
 			_museum_front(night)
@@ -2052,6 +2054,43 @@ func _casino_front(night: bool) -> void:
 	draw_polyline(PackedVector2Array([Vector2(D - 15, 95), Vector2(D - 12, 98), Vector2(D - 10, 96)]), C("#b0102a"), 1.0)
 	draw_polyline(PackedVector2Array([Vector2(D + 10, 96), Vector2(D + 12, 98), Vector2(D + 15, 95)]), C("#b0102a"), 1.0)
 	signs.append([x + w / 2, 50, C("#ff3a3a")]); signs.append([D, 80, C("#ff5050")])
+
+## The Laughing Circuit: a narrow brick comedy club with a bulb marquee and a neon robot smiley.
+func _comedy_front(night: bool) -> void:
+	var x = 1110.0
+	var w = 90.0
+	var D = COMEDY_DOOR
+	R(x, 14, w, 86, C("#4a2018")); R(x + 4, 8, w - 8, 6, C("#4a2018")); R(x + 4, 8, w - 8, 1, C("#6a3a28"))
+	for yy in range(16, 98, 4):
+		var off = 0 if (yy / 4) % 2 == 0 else 5
+		for xx in range(int(x) + off, int(x + w) - 2, 10):
+			Rf(xx, yy, 1, 3, C("#3a1810"))
+		R(x, yy + 3, w, T, C("#3a1810"))
+	for c in 4:
+		var wx = x + 8 + c * 20
+		R(wx, 20, 12, 14, C("#1a0c0a")); R(wx + 1, 21, 10, 12, C("#ffd27a") if night and (c + 1) % 3 else C("#2a3446"))
+	# the neon robot smiley
+	var cx = x + w / 2.0
+	var wink = fmod(tp, 4.0) < 0.3
+	draw_arc(Vector2(cx, 44), 7, 0, TAU, 20, C("#4ff3ff"), 1.0)
+	R(cx - 3, 41, 2, 2 if not wink else 1, C("#4ff3ff")); R(cx + 2, 41, 2, 2, C("#4ff3ff"))
+	draw_arc(Vector2(cx, 45), 4, 0.3, PI - 0.3, 10, C("#4ff3ff"), 1.0)
+	R(cx - 0.5, 33, 1, 4, C("#4ff3ff")); R(cx - 1.5, 32, 3, 1, C("#ff4fd8"))
+	if night:
+		glow(cx, 44, 16, C("#4ff3ff"), 0.25)
+	# the marquee with chasing bulbs
+	R(x + 6, 56, w - 12, 14, C("#1a0c0a")); R(x + 6, 56, w - 12, 1, C("#c8a040")); R(x + 6, 69, w - 12, 1, C("#c8a040"))
+	text(cx, 63, "THE LAUGHING CIRCUIT", 4, C("#ffd1f4"), true, w - 18, C("#ff4fd8"))
+	text(cx, 68.5, "ROBOT STANDUP TONIGHT", 2, C("#ffd27a"), true, w - 18)
+	for k in range(0, int(w - 12), 4):
+		var on = (int(tp * 6.0) + k / 4) % 3 == 0
+		Rf(x + 7 + k, 55, 1, 1, C("#fff4c0") if on else C("#7a5a20")); Rf(x + 7 + k, 70, 1, 1, C("#fff4c0") if not on else C("#7a5a20"))
+	# the door and a poster of tonight's headliner
+	R(D - 9, 74, 18, 26, C("#1a0c0a")); R(D - 8, 76, 16, 24, C("#2a1a3a")); R(D - 1, 76, T * 2, 24, C("#1a0c0a")); Rf(D + 4, 88, 1, 2, C("#c8a040"))
+	R(x + 66, 76, 16, 20, C("#e8e4dc")); R(x + 67, 77, 14, 12, C("#ff4fd8")); draw_circle(Vector2(x + 74, 83), 3, C("#c8d0dc")); R(x + 72, 82, 1, 1, C("#4ff3ff")); R(x + 75, 82, 1, 1, C("#4ff3ff"))
+	text(x + 74, 94, "HA HA", 2, C("#2a2a2a"))
+	signs.append([cx, 62, C("#ff4fd8")]); signs.append([cx, 44, C("#4ff3ff")])
+
 
 ## The club: a hulking old printing house with its name in neon and a queue at night.
 func _club_front(night: bool) -> void:

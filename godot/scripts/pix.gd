@@ -1205,3 +1205,83 @@ func folk(seed: int, x: float, y: float, dir := 1, arms := false, back := false,
 		draw_texture_rect(t, Rect2(ox, oy, w, h), false)
 	else:
 		draw_texture_rect(t, Rect2(ox + w, oy, -w, h), false)
+
+
+# ---------- chunky robots, in the same outlined style as the townsfolk ----------
+const ROBO_HEAD := {
+	"box": ["......A.......", "......L.......", "...HHHHHHHH...", "..HHHHHHHHHH..", "..HEEHHHHEEH..", "..HEEHHHHEEH..", "..HHHHHHHHHH..", "..HHMMMMMMHH..", "...HHHHHHHH..."],
+	"dome": ["..............", ".....DDDD.....", "....DDDDDD....", "...DDDDDDDD...", "...HEEEEEEH...", "...HHHHHHHH...", "..AHHHHHHHHA..", "...HHMMMMHH...", "....HHHHHH...."],
+	"tv": ["..A......A....", "...A....A.....", "..HHHHHHHHHH..", "..HVVVVVVVVH..", "..HVEVVVVEVH..", "..HVVVVVVVVH..", "..HVVMMMMVVH..", "..HHHHHHHHHH..", ".....NNNN....."]}
+const ROBO_BODY := ["......NN......", ".BBBBBTTBBBBB.", ".BBPPPPPPPPBB.", "GBBPLPLPLPPBBG", "GBBPPPPPPPPBBG", "G.BBBBBBBBBB.G", "c.BBBBBBBBBB.c", "...BBBBBBBB..."]
+const ROBO_LEGS := ["...JJJ..JJJ...", "...JJJ..JJJ...", "...JJJ..JJJ...", "..FFFF..FFFF..", "..FFFF..FFFF.."]
+const ROBO_SHELL := ["#c8d0dc", "#7fa8c9", "#e0c060", "#c86a4a", "#8ac88a", "#b48cff", "#e8e4dc", "#5a6a7a"]
+const ROBO_GLOW := ["#4ff3ff", "#ff4fd8", "#c6ff4f", "#ff3a3a", "#ffd24f"]
+static var _robo_tex := {}
+
+
+## A robot's look for a seed. over: palette overrides; tie: wear a bow tie.
+static func robo_look(seed: int, over := {}) -> Dictionary:
+	var r = RandomNumberGenerator.new()
+	r.seed = seed * 40503 + 7
+	var shell = Color(ROBO_SHELL[r.randi() % ROBO_SHELL.size()])
+	var glow = ROBO_GLOW[r.randi() % ROBO_GLOW.size()]
+	var pal = {"H": shell.to_html(false), "D": shell.lightened(0.25).to_html(false), "A": "#9aa6b8", "L": glow, "E": glow, "M": "#1a1a24",
+		"V": "#10202a", "N": "#4a5468", "B": shell.darkened(0.2).to_html(false), "P": shell.darkened(0.45).to_html(false), "G": "#6a7488", "c": "#9aa6b8",
+		"J": "#4a5468", "F": "#2a3040", "T": shell.darkened(0.2).to_html(false)}
+	pal.merge(over, true)
+	return {"head": ROBO_HEAD.keys()[r.randi() % ROBO_HEAD.size()], "pal": pal}
+
+
+func _robo_texture(seed: int, back: bool, talk: bool, over := {}) -> ImageTexture:
+	var key = "%d_%s_%s_%s" % [seed, back, talk, str(over)]
+	if _robo_tex.has(key):
+		return _robo_tex[key]
+	var L = robo_look(seed, over)
+	var pal: Dictionary = L.pal.duplicate()
+	if talk:
+		pal.M = pal.E
+	var rows: Array = []
+	for r in ROBO_HEAD[L.head] + ROBO_BODY + ROBO_LEGS:
+		rows.append(String(r))
+	if back:
+		for y in range(0, 17):
+			var row = ""
+			for ch in rows[y]:
+				row += {"E": "H", "M": "H", "V": "H", "L": "P", "T": "B"}.get(ch, ch) if not (y < 2 and ch == "L") else ch
+			rows[y] = row
+		rows[5] = rows[5].substr(0, 5) + "PPPP" + rows[5].substr(9)  # a vent on the back of the head
+	var w = 14
+	var h = rows.size()
+	var img = Image.create(w + 2, h + 1, false, Image.FORMAT_RGBA8)
+	for y in h:
+		for x in mini(rows[y].length(), w):
+			var ch = rows[y][x]
+			if ch != ".":
+				img.set_pixel(x + 1, y, Color(pal.get(ch, "#ff00ff")))
+	var src = img.duplicate()
+	for y in h:
+		for x in w + 2:
+			if src.get_pixel(x, y).a > 0:
+				continue
+			for dd in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var q = Vector2i(x, y) + dd
+				if q.x >= 0 and q.y >= 0 and q.x < w + 2 and q.y < h and src.get_pixelv(q).a > 0:
+					img.set_pixel(x, y, Color("#0a0808"))
+					break
+	var t = ImageTexture.create_from_image(img)
+	_robo_tex[key] = t
+	return t
+
+
+## A chunky robot with feet at (x, y). back: seen from behind; talk: mouth grille lit.
+func robo(seed: int, x: float, y: float, dir := 1, back := false, talk := false, over := {}) -> void:
+	var t = _robo_texture(seed, back, talk, over)
+	var w = t.get_width()
+	var h = t.get_height()
+	var ox = roundf(x - w / 2.0)
+	var oy = roundf(y - h + 1)
+	Rf(x - 6, y, 12, 1, Color(0, 0, 0, 0.35))
+	if dir >= 0:
+		draw_texture_rect(t, Rect2(ox, oy, w, h), false)
+	else:
+		draw_texture_rect(t, Rect2(ox + w, oy, -w, h), false)

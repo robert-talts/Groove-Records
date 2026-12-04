@@ -131,6 +131,19 @@ func _build() -> void:
 	for i in b.size():
 		b[i] *= minf(1.0, float(i) / (SR * 0.3))
 	bank["cheer"] = _wav(b)
+	# comedy club: ba-dum-tss rimshot, and a room of robots laughing in chopped square-wave "ha"s
+	b = _len(1.0); _tone(b, 0.0, 0.09, 220, 140, 0.45); _noise(b, 0.0, 0.06, 0.25, 0.6); _tone(b, 0.16, 0.12, 180, 110, 0.5); _noise(b, 0.16, 0.08, 0.3, 0.6)
+	_noise(b, 0.34, 0.6, 0.3, 0.95, 3.0); bank["rimshot"] = _wav(b)
+	b = _len(1.6)
+	for k in 12:
+		var f = randf_range(330.0, 620.0)
+		_tone(b, k * 0.11 + randf() * 0.05, 0.07, f, f * 0.85, 0.12, "square")
+		_tone(b, k * 0.13 + 0.03, 0.06, f * 1.5, f * 1.2, 0.07, "square")
+	bank["robolaugh"] = _wav(b)
+	b = _len(1.2)
+	for k in 3:
+		_tone(b, k * 0.3, 0.12, 4200, 4100, 0.05, "square")
+	bank["cricket"] = _wav(b)
 	# water splash and bloop
 	b = _len(0.6); _noise(b, 0.0, 0.5, 0.5, 0.35, 2.5); _tone(b, 0.0, 0.15, 300, 120, 0.3); bank["splash"] = _wav(b)
 	b = _len(0.2); _tone(b, 0.0, 0.15, 400, 900, 0.35); bank["bloop"] = _wav(b)

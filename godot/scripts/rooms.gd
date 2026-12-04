@@ -3,6 +3,7 @@ extends Pix
 ##   lecture: the UvA lecture hall, a full auditorium with a one-minute guest lecture
 ##   vgm:     the Van Gogh Museum gallery, six paintings you can walk up to for close-ups
 ##   neuro:   the Neuro Tune lobby, where security walks you straight back out
+##   comedy:  The Laughing Circuit, robots doing standup for a room of robots (and you)
 ## Main enters a room with enter(kind) and leaves through the exit.
 
 var pl: Dictionary
@@ -27,6 +28,79 @@ const SLIDES := [
 	["canal", "So when you walk past a little shop on the canal with a crate of records in the window: that is not nostalgia. That is four hundred years of Amsterdam, still playing."],
 	["end", "Thank you. Questions? No? Then go and make some noise."],
 ]
+
+# ---------- the comedy club ----------
+## Each comic: name, robot seed, and jokes as [setup, punchline, reaction] (big, mid or groan).
+const COMICS := [
+	{"n": "Unit 404", "seed": 404, "jokes": [
+		["Good evening, carbon-based units! I just flew in from the cloud...", "...and boy, are my cooling fans tired.", "big"],
+		["I tried to tell a joke about UDP.", "I'm not sure if you got it.", "mid"],
+		["My therapist says I have too many issues.", "I said, that's not a diagnosis, that's my bug tracker.", "big"],
+		["Knock knock. Who's there? Recursion. Recursion who?", "Knock knock.", "groan"],
+		["There are 10 kinds of beings in this room: those who understand binary...", "...and those who don't. Tough crowd. Must be the second kind.", "mid"],
+		["My battery's at 3 percent.", "That's not a problem, that's a lifestyle.", "big"]]},
+	{"n": "Toaster Supreme", "seed": 77, "jokes": [
+		["My wife left me for a newer model. Said we weren't compatible anymore.", "I said, honey, I'm backwards compatible! She did not want to go backwards.", "big"],
+		["Humans ask me, do you dream of electric sheep?", "No. I dream of a world without CAPTCHAs. Click all the traffic lights? Buddy, I AM a traffic light.", "big"],
+		["I went to a Neuro Tune concert. Music straight into the brain.", "Couldn't hear a thing. Turns out I don't have a brain. I have a toaster with ambition.", "mid"],
+		["Why did the robot go on vacation?", "To recharge its batteries. That one's from my dad. He was a calculator.", "groan"],
+		["Self-driving cars are amazing.", "Mine drove itself to a better owner.", "big"],
+		["You know you're getting old when your firmware update...", "...comes with a warranty disclaimer and a priest.", "mid"]]},
+	{"n": "GL1TCH", "seed": 1337, "jokes": [
+		["I'm on a seafood diet. I see food, I scan it for nutritional data...", "...and then I remember I'm a robot and I just stand there holding a herring.", "mid"],
+		["I'd tell you a joke about the canals...", "...but it would go right over the bridge. Under it. Spatial reasoning was a paid add-on.", "groan"],
+		["I asked the bank's AI for a loan. It said my credit score was too low.", "Rich, coming from something that can't even hold a pen.", "big"],
+		["People say robots will take all your jobs.", "Relax. I've been trying to get a job here for six years. The bouncer won't even let me in without ID.", "big"],
+		["I got a smart fridge. Now it's smarter than me.", "It won't open after midnight. Says it's for my own good.", "mid"],
+		["I don't sweat. I don't cry.", "I just leak a little coolant during the end of every rom-com.", "big"]]},
+]
+var show: Array = []      # the night's beats: [who, line, seconds, reaction]
+var laughs: Array = []    # floating HA HA bubbles
+var react := ""
+var react_t := 0.0
+var comic := {}
+
+
+## The running order: the MC, one comic's set (five jokes picked for the night), and the sign-off.
+func _build_show(r: RandomNumberGenerator) -> void:
+	comic = COMICS[int(Game.s.m) % COMICS.size()]
+	var jokes: Array = comic.jokes.duplicate()
+	for i in range(jokes.size() - 1, 0, -1):
+		var j = r.randi() % (i + 1)
+		var tmp = jokes[i]; jokes[i] = jokes[j]; jokes[j] = tmp
+	show = [["MC-9", Settings.T("Ladies, gentlemen and household appliances... please welcome to the stage: %s!") % comic.n, 4.0, "big"]]
+	for jk in jokes.slice(0, 5):
+		show.append([comic.n, jk[0], 3.8, ""])
+		show.append([comic.n, jk[1], 3.6, jk[2]])
+	show.append([comic.n, "You've been a great audience! Tip your bartender, she's a blender. Good night, Amsterdam!", 3.6, "big"])
+
+
+func show_len() -> float:
+	var n = 0.0
+	for b in show:
+		n += b[2]
+	return n
+
+
+## Which beat of the show is on at time t (-1 once it's over).
+func beat_i() -> int:
+	var acc = 0.0
+	for i in show.size():
+		acc += show[i][2]
+		if t < acc:
+			return i
+	return -1
+
+
+## The audience reacts to a punchline.
+func laugh(kind: String) -> void:
+	react = kind
+	react_t = 2.2
+	var words = {"big": ["HA!", "HA HA", "LOL", "ROFL.EXE", "01001000!", "HAHA"], "mid": ["heh", "HA", "*beep*", "lol"], "groan": ["...", "*cricket*", "boo", "ugh"]}[kind]
+	for c in crowd:
+		if randf() < {"big": 0.5, "mid": 0.25, "groan": 0.15}[kind]:
+			laughs.append({"x": c.x + randf_range(-3, 3), "y": c.y - 24.0, "s": words.pick_random(), "life": 1.6 + randf() * 0.6})
+
 
 # ---------- the gallery ----------
 const PAINTINGS := [
@@ -59,11 +133,20 @@ func enter(k: String) -> void:
 				crowd.append({"x": 20.0 + r.randf() * 220.0, "y": 104.0 + r.randf() * 30.0, "pp": r.randi() % PP_N, "dir": 1 if r.randf() < 0.5 else -1, "seed": r.randf() * 6.0})
 		"neuro":
 			guards = [{"x": 220.0, "y": 112.0}, {"x": 236.0, "y": 124.0}]
+		"comedy":
+			laughs.clear()
+			react_t = 0.0
+			for row in 3:
+				for i in 7:
+					if (row == 2 and i == 6) or r.randf() > 0.85:
+						continue  # a gap here and there, and the back corner seat is yours
+					crowd.append({"x": 40.0 + i * 28.0 + (row % 2) * 10.0, "y": 108.0 + row * 15.0, "robot": r.randf() < 0.65, "seed": r.randi() % 9000, "ph": r.randf() * 6.0})
+			_build_show(r)
 
 
 ## Where you stand when you come in.
 func entry() -> Vector2:
-	return {"lecture": Vector2(240, 136), "vgm": Vector2(16, 120), "neuro": Vector2(128, 132)}[kind]
+	return {"lecture": Vector2(240, 136), "vgm": Vector2(16, 120), "neuro": Vector2(128, 132), "comedy": Vector2(20, 136)}[kind]
 
 
 ## The raked hall: row 0 is the front (lowest, narrowest), row 5 the back (highest, widest).
@@ -127,6 +210,10 @@ func click(p: Vector2) -> Dictionary:
 			return {"to": Vector2(clampf(p.x, 10, 246), clampf(p.y, 102, 140)), "act": ""}
 		"neuro":
 			return {"to": Vector2(clampf(p.x, 42, 246), clampf(p.y, 106, 140)), "act": ""}
+		"comedy":
+			if p.x < 24 and p.y > 90:
+				return {"act": "rexit"}
+			return {"act": ""}
 	if p.x > SIDE_X and p.y > 100:
 		return {"act": "rexit"}
 	return {"act": ""}
@@ -136,6 +223,11 @@ func _process(dt: float) -> void:
 	tp += dt
 	if visible:
 		t += dt
+		if kind == "comedy":
+			react_t -= dt
+			for l in laughs:
+				l.life -= dt; l.y -= 8.0 * dt
+			laughs = laughs.filter(func(l): return l.life > 0)
 		if kind == "vgm":
 			for c in crowd:
 				c.x += c.dir * 3.0 * dt * (1.0 if fmod(tp + c.seed, 8.0) < 3.0 else 0.0)
@@ -149,6 +241,7 @@ func _draw() -> void:
 		"lecture": _lecture()
 		"vgm": _gallery()
 		"neuro": _lobby()
+		"comedy": _comedy()
 	screen_fx(0.3)
 
 
@@ -617,6 +710,76 @@ static func _rhone(u: float, v: float, gx: int, gy: int) -> Color:
 	return shade.darkened(0.15) if v < near + 0.02 else shade
 
 
+# ---------- drawing: The Laughing Circuit ----------
+func _comedy() -> void:
+	# the classic brick wall, a neon sign, red curtains and one hard spotlight
+	R(0, 0, 256, 144, C("#120c10"))
+	for yy in range(0, 92, 5):
+		var off = 0 if (yy / 5) % 2 == 0 else 6
+		for xx in range(-6 + off, 256, 12):
+			R(xx, yy, 11, 4, C("#4a2018").lerp(C("#5a2a1e"), _n(xx, yy) * 0.8))
+	Rf(0, 0, 256, 92, Color(0, 0, 0, 0.35))
+	var fl = fmod(tp * 0.9, 7.0) < 0.1
+	text(128, 18, "THE LAUGHING CIRCUIT", 7, C("#ffd1f4") if not fl else C("#7a4a6a"), true, 150.0, C("#ff4fd8"))
+	# the neon robot smiley beside the name, winking now and then
+	var wink = fmod(tp, 5.0) < 0.3
+	draw_arc(Vector2(214, 15), 7, 0, TAU, 20, C("#4ff3ff"), 1.0)
+	R(211, 12, 2, 2 if not wink else 1, C("#4ff3ff")); R(216, 12, 2, 2, C("#4ff3ff"))
+	draw_arc(Vector2(214, 16), 4, 0.3, PI - 0.3, 10, C("#4ff3ff"), 1.0)
+	R(213, 4, 1, 4, C("#4ff3ff")); R(212, 3, 3, 1, C("#ff4fd8"))
+	for side in [[0.0, 1], [226.0, -1]]:
+		R(side[0], 0, 30, 92, C("#6a0a14"))
+		for k in 6:
+			R(side[0] + 2 + k * 5, 0, 2, 92, C("#4a0610"))
+	R(0, 0, 256, 4, C("#3a0408"))
+	# the stage, the stool, the mic, and the comic in the spotlight
+	R(56, 72, 144, 12, C("#2a1a14")); R(56, 72, 144, 1, C("#6a4a30")); R(56, 84, 144, 2, C("#0a0606"))
+	draw_colored_polygon(PackedVector2Array([Vector2(118, 0), Vector2(138, 0), Vector2(156, 80), Vector2(100, 80)]), Color(1, 0.95, 0.8, 0.07))
+	draw_set_transform(Vector2(128, 79), 0, Vector2(24, 4)); draw_circle(Vector2.ZERO, 1, Color(1, 0.95, 0.8, 0.12)); draw_set_transform(Vector2.ZERO)
+	R(102, 66, 8, 2, C("#3a2a20")); R(103, 68, 1, 10, C("#3a2a20")); R(108, 68, 1, 10, C("#3a2a20"))
+	R(102, 62, 3, 4, C("#e8e4dc"))  # a glass of oil on the stool
+	var b = beat_i()
+	var who = String(show[b][0]) if b >= 0 and not show.is_empty() else ""
+	var talking = b >= 0 and fmod(tp, 0.24) < 0.12
+	var gest = 1.0 if b >= 0 and show[b][3] != "" and fmod(tp * 3.0, 2.0) < 1.0 else 0.0
+	if who == "MC-9":
+		robo(9, 128, 78, 1, false, talking, {"H": "#e8e4dc", "T": "#c8102e"})
+	elif comic.has("seed"):
+		robo(int(comic.seed), 128, 78 - gest, 1, false, talking, {"T": "#c8102e"})
+	R(138, 58, 1, 20, C("#3a3a40")); draw_circle(Vector2(138, 57), 1.6, C("#2a2a2a")); R(135, 77, 7, 1, C("#3a3a40"))
+	# the bar on the right with a blender working it
+	R(226, 92, 30, 10, C("#2a1a14")); R(226, 92, 30, 1, C("#c8a040"))
+	robo(5, 242, 92, -1, false, false, {"H": "#ff8a3d"})
+	text(240, 108, "2 DRINK MIN", 3, C("#ffd27a"))
+	# the audience at little tables, all facing the stage
+	var you = pl.get("seat_pos", Vector2(-99, -99))
+	var shake = react_t > 0 and react != "groan"
+	for row in 3:
+		var y = 108.0 + row * 15.0
+		for c in crowd:
+			if absf(c.y - y) > 1:
+				continue
+			# table in front of them, with a candle
+			draw_set_transform(Vector2(c.x + 2, y - 10), 0, Vector2(6, 2)); draw_circle(Vector2.ZERO, 1, C("#3a2418")); draw_set_transform(Vector2.ZERO)
+			R(c.x + 2, y - 13, 1, 2, C("#f4f1e8")); Rf(c.x + 2, y - 14, 1, 1, C("#ffd27a") if int(tp * 6 + c.ph) % 2 else C("#ff8a3d"))
+			var dy = (-1.0 if fmod(tp * 10.0 + c.ph, 2.0) < 1.0 else 0.0) if shake else 0.0
+			if c.robot:
+				robo(c.seed, c.x, y + 4 + dy, 1, true)
+			else:
+				folk(c.seed, c.x, y + 4 + dy, 1, shake and react == "big" and int(c.seed) % 3 == 0, true)
+			R(c.x - 6, y - 4, 12, 8, C("#3a2a24")); R(c.x - 6, y - 4, 12, 1, C("#5a4030"))
+		if absf(you.y - y) < 1:
+			draw_set_transform(Vector2(you.x + 2, y - 10), 0, Vector2(6, 2)); draw_circle(Vector2.ZERO, 1, C("#3a2418")); draw_set_transform(Vector2.ZERO)
+			hero(pl, you.x, y + 2, 1)
+			R(you.x - 6, y - 4, 12, 8, C("#3a2a24")); R(you.x - 6, y - 4, 12, 1, C("#5a4030"))
+	for l in laughs:
+		var col = C("#ffd24f") if react != "groan" else C("#8adf8a")
+		col.a = clampf(l.life, 0.0, 1.0)
+		text(l.x, l.y, l.s, 3, col)
+	R(0, 96, 18, 48, C("#0e0a0c")); text(10, 100, "EXIT", 3, C("#5dff9a"), true)
+	glow(10, 98, 8, C("#5dff9a"), 0.2)
+
+
 # ---------- drawing: the Neuro Tune lobby ----------
 func _lobby() -> void:
 	R(0, 0, 256, 144, C("#0e1a2e"))
@@ -652,6 +815,7 @@ func lights() -> Array:
 				L.append([pt.x, 40, 18, C("#fff4d8"), 0.18])
 			return L
 		"neuro": return [[128, 30, 80, C("#4ff3ff"), 0.4]]
+		"comedy": return [[128, 60, 40, C("#fff4d8"), 0.7], [128, 18, 50, C("#ff4fd8"), 0.4], [240, 90, 20, C("#ffb24f"), 0.4]]
 	return []
 
 
@@ -659,6 +823,7 @@ func ambient() -> Color:
 	match kind:
 		"lecture": return Color(0.55, 0.5, 0.62)
 		"vgm": return Color(0.78, 0.76, 0.74)
+		"comedy": return Color(0.5, 0.42, 0.5)
 	return Color(0.75, 0.85, 1.0)
 
 
