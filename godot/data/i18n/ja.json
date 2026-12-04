@@ -86,7 +86,6 @@
  "Sound effects  ": "効果音  ",
  "Keyboard: arrows move · E or Enter uses · W walk mode · B bike/boat · D dance · Space pauses · 1-0 switch tabs · Esc settings or back · F11 fullscreen": "キーボード：矢印で移動 · EかEnterで使う · W歩行モード · B自転車/ボート · D踊る · スペースで一時停止 · 1-0でタブ切替 · Escで設定/戻る · F11フルスクリーン",
  "Mouse: click to walk or use things · right-click backs out of a pop-up or stops walking": "マウス：クリックで移動・使用 · 右クリックでポップアップを閉じる/歩行をやめる",
- "Controller: stick or d-pad moves · A uses · B back / bike · Y walk mode · X smoke · LB dance · RB next tab · Start pauses · Select settings": "コントローラー：スティックか十字キーで移動 · A使う · B戻る/自転車 · Y歩行モード · X吸う · LB踊る · RB次のタブ · Startで一時停止 · Selectで設定",
  "Save & back to main menu": "セーブしてメインメニューへ",
  "Skip tutorial": "チュートリアルをスキップ",
  "Click, E or Enter to continue · Esc skips": "クリック、EかEnterで次へ · Escでスキップ",
@@ -1431,5 +1430,7 @@
  "SMOOTH": "スムーズ",
  "DECENT": "まずまず",
  "ROUGH": "ぎこちない",
- "TRAINWRECK": "大事故"
+ "TRAINWRECK": "大事故",
+ "Controller: stick or d-pad moves · A uses · B back / bike · Y walk mode · X smoke · LB dance · Start menu (LB/RB pages) · R3 pauses · Select settings": "コントローラー：スティック/十字キー 移動・A 使う・B 戻る/自転車・Y 歩行モード・X 一服・LB ダンス・Start メニュー（LB/RBでページ）・R3 一時停止・Select 設定",
+ "Controller: A play · d-pad left/right nudge, up/down tempo · right stick tempo · left stick or triggers crossfader · X kill the cued bass · Y kill the live bass · B leave": "コントローラー：A 再生・十字キー左右 ナッジ、上下 テンポ・右スティック テンポ・左スティック/トリガー クロスフェーダー・X 待機中の低音カット・Y 再生中の低音カット・B 離れる"
 }

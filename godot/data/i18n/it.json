@@ -86,7 +86,6 @@
  "Sound effects  ": "Effetti sonori  ",
  "Keyboard: arrows move · E or Enter uses · W walk mode · B bike/boat · D dance · Space pauses · 1-0 switch tabs · Esc settings or back · F11 fullscreen": "Tastiera: frecce per muoversi · E o Invio per usare · W modalità cammino · B bici/barca · D ballare · Spazio pausa · 1-0 cambiano scheda · Esc impostazioni o indietro · F11 schermo intero",
  "Mouse: click to walk or use things · right-click backs out of a pop-up or stops walking": "Mouse: clic per camminare o usare le cose · clic destro chiude un pop-up o smette di camminare",
- "Controller: stick or d-pad moves · A uses · B back / bike · Y walk mode · X smoke · LB dance · RB next tab · Start pauses · Select settings": "Controller: levetta o croce per muoversi · A usa · B indietro / bici · Y modalità cammino · X fuma · LB balla · RB scheda successiva · Start pausa · Select impostazioni",
  "Save & back to main menu": "Salva e torna al menu",
  "Skip tutorial": "Salta il tutorial",
  "Click, E or Enter to continue · Esc skips": "Clic, E o Invio per continuare · Esc salta",
@@ -1429,5 +1428,7 @@
  "SMOOTH": "FLUIDO",
  "DECENT": "DIGNITOSO",
  "ROUGH": "SPORCO",
- "TRAINWRECK": "DISASTRO"
+ "TRAINWRECK": "DISASTRO",
+ "Controller: stick or d-pad moves · A uses · B back / bike · Y walk mode · X smoke · LB dance · Start menu (LB/RB pages) · R3 pauses · Select settings": "Controller: levetta o croce direzionale per muoverti · A usa · B indietro / bici · Y modalità camminata · X fuma · LB balla · Start menu (LB/RB pagine) · R3 pausa · Select impostazioni",
+ "Controller: A play · d-pad left/right nudge, up/down tempo · right stick tempo · left stick or triggers crossfader · X kill the cued bass · Y kill the live bass · B leave": "Controller: A avvia · croce sinistra/destra spingi, su/giù tempo · levetta destra tempo · levetta sinistra o grilletti crossfader · X taglia il basso in attesa · Y taglia il basso in onda · B esci"
 }

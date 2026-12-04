@@ -100,6 +100,10 @@ static func open(m) -> void:
 		var how = m.label("How to mix: the next song waits on the other deck. Match its tempo to the song that's playing (W/S or the tempo buttons), start it on the first beat of a bar (Space, watch the big light), nudge it into line with the beat (arrow keys), then slide the crossfader across (A/D). Kill one bassline (B) while both play so the basses don't clash. Don't let the music stop.", 14, Color("#93a8cc"))
 		how.custom_minimum_size = Vector2(900, 0)
 		v.add_child(how)
+		if Input.get_connected_joypads().size() > 0:
+			var pad = m.label("Controller: A play · d-pad left/right nudge, up/down tempo · right stick tempo · left stick or triggers crossfader · X kill the cued bass · Y kill the live bass · B leave", 14, Color("#93a8cc"))
+			pad.custom_minimum_size = Vector2(900, 0)
+			v.add_child(pad)
 		var row = HBoxContainer.new()
 		row.add_theme_constant_override("separation", 12)
 		row.add_child(m.btn("Start the set", func(): _start(m, L)))
@@ -332,19 +336,47 @@ class Booth extends Control:
 
 	# ---------- the set ----------
 	func _input(e: InputEvent) -> void:
-		if over or not (e is InputEventKey and e.pressed and not e.echo):
+		if over:
 			return
 		var inc = 1 - live
 		var used = true
-		match e.keycode:
-			KEY_SPACE: _play(inc)
-			KEY_LEFT: _nudge(inc, -1)
-			KEY_RIGHT: _nudge(inc, 1)
-			KEY_B: _bass(inc)
-			KEY_V: _bass(live)
-			_: used = false
+		if e is InputEventKey and e.pressed and not e.echo:
+			match e.keycode:
+				KEY_SPACE: _play(inc)
+				KEY_LEFT: _nudge(inc, -1)
+				KEY_RIGHT: _nudge(inc, 1)
+				KEY_B: _bass(inc)
+				KEY_V: _bass(live)
+				_: used = false
+		elif e is InputEventJoypadButton and e.pressed:
+			# controller / Steam Deck: A play, X/Y bass kills, d-pad nudge (left/right) and tempo (up/down)
+			match e.button_index:
+				JOY_BUTTON_A: _play(inc)
+				JOY_BUTTON_X: _bass(inc)
+				JOY_BUTTON_Y: _bass(live)
+				JOY_BUTTON_DPAD_LEFT: _nudge(inc, -1)
+				JOY_BUTTON_DPAD_RIGHT: _nudge(inc, 1)
+				JOY_BUTTON_DPAD_UP: _tempo(inc, 0.1)
+				JOY_BUTTON_DPAD_DOWN: _tempo(inc, -0.1)
+				_: used = false
+		else:
+			used = false
 		if used:
 			get_viewport().set_input_as_handled()
+
+	## Controller analog input: left stick or triggers for the crossfader, right stick for tempo.
+	func _pad_axes() -> Vector2:
+		var x = 0.0
+		var tp = 0.0
+		for j in Input.get_connected_joypads():
+			var lx = Input.get_joy_axis(j, JOY_AXIS_LEFT_X)
+			if absf(lx) > 0.25:
+				x += lx
+			x += Input.get_joy_axis(j, JOY_AXIS_TRIGGER_RIGHT) - Input.get_joy_axis(j, JOY_AXIS_TRIGGER_LEFT)
+			var ry = Input.get_joy_axis(j, JOY_AXIS_RIGHT_Y)
+			if absf(ry) > 0.3:
+				tp -= ry
+		return Vector2(clampf(x, -1.0, 1.0), clampf(tp, -1.0, 1.0))
 
 	func _process(dt: float) -> void:
 		t += dt
@@ -353,10 +385,11 @@ class Booth extends Control:
 		if over:
 			return
 		var inc = 1 - live
-		var dx = (1.0 if Input.is_key_pressed(KEY_D) else 0.0) - (1.0 if Input.is_key_pressed(KEY_A) else 0.0)
+		var pad = _pad_axes()
+		var dx = clampf((1.0 if Input.is_key_pressed(KEY_D) else 0.0) - (1.0 if Input.is_key_pressed(KEY_A) else 0.0) + pad.x, -1.0, 1.0)
 		if dx != 0.0 and slider:
 			slider.value = clampf(xf + dx * dt * 0.8, 0.0, 1.0)
-		var dtp = (1.0 if Input.is_key_pressed(KEY_W) else 0.0) - (1.0 if Input.is_key_pressed(KEY_S) else 0.0)
+		var dtp = clampf((1.0 if Input.is_key_pressed(KEY_W) else 0.0) - (1.0 if Input.is_key_pressed(KEY_S) else 0.0) + pad.y, -1.0, 1.0)
 		if dtp != 0.0:
 			_tempo(inc, dtp * dt * (6.0 if Input.is_key_pressed(KEY_SHIFT) else 1.5))
 		for i in 2:
@@ -480,7 +513,9 @@ class Booth extends Control:
 			var g = host.grade(results[k].score)
 			draw_rect(Rect2(520 + k * 26, 279, 20, 12), Color(g[2]))
 		draw_string(f, Vector2(14, 318), _hint(), HORIZONTAL_ALIGNMENT_LEFT, size.x - 28, 15, Color("#ffd1f4"))
-		draw_string(f, Vector2(14, 344), Settings.T("Keys: Space play · W/S tempo (Shift faster) · arrows nudge · A/D crossfader · B kill the cued bass · V kill the live bass"), HORIZONTAL_ALIGNMENT_LEFT, size.x - 28, 12, Color("#5a6a8a"))
+		var keys = Settings.T("Controller: A play · d-pad left/right nudge, up/down tempo · right stick tempo · left stick or triggers crossfader · X kill the cued bass · Y kill the live bass · B leave") if Input.get_connected_joypads().size() > 0 \
+			else Settings.T("Keys: Space play · W/S tempo (Shift faster) · arrows nudge · A/D crossfader · B kill the cued bass · V kill the live bass")
+		draw_string(f, Vector2(14, 344), keys, HORIZONTAL_ALIGNMENT_LEFT, size.x - 28, 12, Color("#5a6a8a"))
 		if flash_t > 0:
 			var a = clampf(flash_t, 0.0, 1.0)
 			draw_string(f, Vector2(0, 150), flash, HORIZONTAL_ALIGNMENT_CENTER, size.x, 40, Color(flash_c, a))

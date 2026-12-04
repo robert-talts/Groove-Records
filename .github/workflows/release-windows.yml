@@ -1,8 +1,8 @@
-# Builds the Godot game for Windows and publishes it as a GitHub Release.
+# Builds the Godot game for Windows, macOS and Linux and publishes them as one GitHub Release.
 #
-# To make a new download: Actions tab > "Build Windows release" > Run workflow.
+# To make a new download: Actions tab > "Build game release" > Run workflow.
 # Leave the version empty to number it automatically (v0.9.<run number>).
-name: Build Windows release
+name: Build game release
 
 on:
   workflow_dispatch:
@@ -16,7 +16,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: release-windows
+  group: release-game
   cancel-in-progress: false
 
 env:
@@ -60,22 +60,52 @@ jobs:
           cp ../LICENSE export/windows/LICENSE.txt
           cd export/windows && zip -q -r ../../../GrooveTycoon_Windows.zip .
 
+      - name: Build the Linux game
+        working-directory: godot
+        run: |
+          mkdir -p export/linux
+          ../godot-bin --headless --path . --export-release "Linux" export/linux/GrooveTycoon.x86_64
+          test -s export/linux/GrooveTycoon.x86_64
+          chmod +x export/linux/GrooveTycoon.x86_64
+          cp ../LICENSE export/linux/LICENSE.txt
+          printf '%s\n' "Groove Tycoon for Linux (x86_64)" "" "Unzip, then double-click GrooveTycoon.x86_64 or run ./GrooveTycoon.x86_64." \
+            "If it won't start: chmod +x GrooveTycoon.x86_64. Needs OpenGL 3.3." > export/linux/README.txt
+          cd export/linux && zip -q -r ../../../GrooveTycoon_Linux.zip .
+
+      - name: Build the macOS game
+        working-directory: godot
+        run: |
+          mkdir -p export/macos
+          ../godot-bin --headless --path . --export-release "macOS" export/macos/GrooveTycoon.zip
+          test -s export/macos/GrooveTycoon.zip
+          cd export/macos
+          unzip -q GrooveTycoon.zip && rm GrooveTycoon.zip
+          cp ../../../LICENSE LICENSE.txt
+          printf '%s\n' "Groove Tycoon for macOS (Apple Silicon and Intel)" "" \
+            "Drag Groove Tycoon.app into Applications. The first time, right-click it and choose Open (it isn't notarized yet)." \
+            "If macOS says it is damaged, run in Terminal: xattr -dr com.apple.quarantine \"/Applications/Groove Tycoon.app\"" > README.txt
+          zip -q -r -y ../../../GrooveTycoon_macOS.zip .
+
       - name: Publish the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.ver.outputs.tag }}
         run: |
           cat > notes.md <<'EOF'
-          ## Groove Tycoon for Windows
+          ## Groove Tycoon
 
-          **To play:** download `GrooveTycoon_Windows.zip` below, unzip it and double-click `GrooveTycoon.exe`. Nothing to install.
+          Download the zip for your computer below. Nothing to install.
 
-          If Windows says "Windows protected your PC", click **More info → Run anyway**. The game isn't code-signed yet.
+          - **Windows:** `GrooveTycoon_Windows.zip`. Unzip and double-click `GrooveTycoon.exe`. If Windows says "Windows protected your PC", click **More info → Run anyway** (the game isn't code-signed yet).
+          - **macOS** (Apple Silicon and Intel): `GrooveTycoon_macOS.zip`. Unzip, then right-click `Groove Tycoon.app` and choose **Open** the first time (it isn't notarized yet).
+          - **Linux** (x86_64): `GrooveTycoon_Linux.zip`. Unzip and run `GrooveTycoon.x86_64`.
+
+          Controllers and the Steam Deck are supported.
 
           Copyright (c) 2026 Robert Talts. All rights reserved. You may download and play this build for personal use, but not redistribute it. See LICENSE.txt in the zip.
           EOF
-          gh release create "$TAG" GrooveTycoon_Windows.zip \
+          gh release create "$TAG" GrooveTycoon_Windows.zip GrooveTycoon_macOS.zip GrooveTycoon_Linux.zip \
             --target "$GITHUB_SHA" \
-            --title "Groove Tycoon $TAG (Windows)" \
+            --title "Groove Tycoon $TAG" \
             --notes-file notes.md \
             --latest

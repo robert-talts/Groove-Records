@@ -37,6 +37,7 @@ static var lights := PackedByteArray()    # 1 where a city glows at night
 func _init() -> void:
 	custom_minimum_size = Vector2(N * PX + 120, N * PX + 30)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	focus_mode = Control.FOCUS_ALL
 	img = Image.create(N, N, false, Image.FORMAT_RGBA8)
 	tex = ImageTexture.create_from_image(img)
 	_build_map()
@@ -204,6 +205,16 @@ func _gui_input(e: InputEvent) -> void:
 		rot -= e.relative.x * 0.008
 		tilt = clampf(tilt + e.relative.y * 0.005, -0.9, 0.9)
 		moved += e.relative.length()
+		accept_event()
+	elif e.is_action_pressed("ui_left") or e.is_action_pressed("ui_right"):
+		# keyboard / controller: step through the cities and the off-world branches
+		var ids = PLACES.keys().filter(func(x): return x != "ams") + ORBIT.keys()
+		var i = ids.find(sel)
+		sel = ids[posmod(i + (1 if e.is_action_pressed("ui_right") else -1), ids.size())]
+		if PLACES.has(sel):
+			rot = deg_to_rad(float(PLACES[sel][1]))  # turn the globe to face it
+		Sfx.play("click", -6)
+		picked.emit(sel)
 		accept_event()
 
 

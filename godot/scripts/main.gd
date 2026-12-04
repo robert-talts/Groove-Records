@@ -132,6 +132,7 @@ var hud_panel: PanelContainer  # the menu screen: stats, radio, tabs and their p
 var top_bar: PanelContainer     # the slim strip along the top while you play
 var menu_on := false
 var tlbl := {}
+var tab_btns := {}
 var side: Node2D
 var world_base := Vector2.ZERO
 ## Zoom on the world view (1x, 1.5x, 2x), centred on the shopkeeper; the +/- buttons set it.
@@ -362,11 +363,11 @@ func _process(dt: float) -> void:
 		# the clock stops behind popups and conversations, but the street keeps living:
 		# cyclists, walkers and boats carry on while you bet on the races or chat
 		street.sim(dt)
-	if not pl.walk_on and overlay == null and convo == null and not title_mode and story == null and cine == null and pl.scene == "in" \
+	if not pl.walk_on and overlay == null and not menu_on and convo == null and not title_mode and story == null and cine == null and pl.scene == "in" \
 			and Vector2(Input.get_axis("move_left", "move_right"), Input.get_axis("move_up", "move_down")) != Vector2.ZERO:
 		_toggle_walk()  # a movement key steps you out from behind the counter, like a click does
 	wrap_t = maxf(0.0, wrap_t - dt)
-	if pl.walk_on and overlay == null:
+	if pl.walk_on and overlay == null and not menu_on:
 		if pl.get("stun", 0.0) > 0:
 			pl.stun -= dt
 		else:
@@ -1228,11 +1229,22 @@ func _unhandled_input(e: InputEvent) -> void:
 	# the menu screen: Tab (or controller Y... Start) opens and closes it; Esc or right-click closes it
 	if not title_mode and e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_TAB:
 		toggle_menu(); get_viewport().set_input_as_handled(); return
+	if not title_mode and e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_START:
+		toggle_menu(); get_viewport().set_input_as_handled(); return
 	if menu_on:
 		var shut = (e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_ESCAPE) or (e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_B) \
 			or (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT)
 		if shut:
 			set_menu(false); get_viewport().set_input_as_handled(); return
+		if e is InputEventJoypadButton and e.pressed:
+			if e.button_index == JOY_BUTTON_RIGHT_SHOULDER:
+				_cycle_tab(1)
+			elif e.button_index == JOY_BUTTON_LEFT_SHOULDER:
+				_cycle_tab(-1)
+			elif e.button_index == JOY_BUTTON_BACK:
+				_settings()
+			get_viewport().set_input_as_handled()
+			return
 	# switch tabs: number keys 1-0, or the controller's right shoulder / triggers (opens the menu)
 	if e is InputEventKey and e.pressed and not e.echo and e.keycode >= KEY_0 and e.keycode <= KEY_9:
 		var ti = (int(e.keycode) - int(KEY_1)) if e.keycode != KEY_0 else 9
@@ -1281,7 +1293,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		match e.button_index:
 			JOY_BUTTON_A: _interact()
 			JOY_BUTTON_Y: _toggle_walk()
-			JOY_BUTTON_START: _set_speed(0.0 if not paused else speed)
+			JOY_BUTTON_RIGHT_STICK: _set_speed(0.0 if not paused else speed)
 			JOY_BUTTON_B: _ride_key()
 			JOY_BUTTON_X: act.smoke()
 			JOY_BUTTON_LEFT_SHOULDER: _toggle_dance()
@@ -1485,7 +1497,7 @@ func popup(title: String, build: Callable) -> void:
 		tw.tween_property(me, "modulate:a", 1.0, 0.14)
 		tw.tween_property(me, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		for b in me.find_children("*", "BaseButton", true, false):
-			if not b.disabled:
+			if not b.disabled and b.focus_mode != Control.FOCUS_NONE and b.is_visible_in_tree():
 				b.grab_focus()
 				break
 
@@ -1888,10 +1900,12 @@ func _build_ui() -> void:
 		var tb = btn(t.capitalize(), func(): tab = t; _rebuild())
 		tb.icon = UiArt.icon(t, Color("#4ff3ff"), 2)
 		tabs.add_child(tb)
+		tab_btns[t] = tb
 		if t == "club":
 			club_tab = tb
 	tab_row = tabs
 	_lang_layout()
+	_link_tabs()
 	var scroll = ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(1150, 420)
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -1941,6 +1955,18 @@ func _build_top_bar() -> void:
 		h.add_child(b)
 
 
+## Left/right on a controller steps along the tab row (skipping hidden tabs) instead of
+## jumping down into the page.
+func _link_tabs() -> void:
+	var vis = []
+	for t in tab_btns:
+		if tab_btns[t].visible:
+			vis.append(tab_btns[t])
+	for i in vis.size():
+		vis[i].focus_neighbor_left = vis[posmod(i - 1, vis.size())].get_path()
+		vis[i].focus_neighbor_right = vis[posmod(i + 1, vis.size())].get_path()
+
+
 ## Open or close the menu screen (the Stock, Shop, Staff... pages).
 func set_menu(v: bool, to_tab := "") -> void:
 	if to_tab != "":
@@ -1951,6 +1977,13 @@ func set_menu(v: bool, to_tab := "") -> void:
 	if v:
 		Sfx.play("click", -6)
 		_rebuild()
+		_link_tabs()
+		if tab_btns.has(tab):
+			tab_btns[tab].grab_focus.call_deferred()
+	else:
+		var fo = get_viewport().gui_get_focus_owner()
+		if fo != null and (hud_panel.is_ancestor_of(fo) or top_bar.is_ancestor_of(fo)):
+			fo.release_focus()
 
 
 func toggle_menu() -> void:
@@ -2085,10 +2118,26 @@ func _note(t: String, color := Color("#93a8cc")) -> void:
 	content.add_child(l)
 
 
+## Rebuild the open menu page, keeping the controller/keyboard focus on the same button.
 func _rebuild() -> void:
 	if content == null:
 		return
+	var fo = get_viewport().gui_get_focus_owner()
+	var fidx = -1
+	if fo != null and content.is_ancestor_of(fo):
+		fidx = content.find_children("*", "BaseButton", true, false).find(fo)
+	_rebuild_page()
+	if fidx >= 0 and menu_on:
+		var bs = content.find_children("*", "BaseButton", true, false)
+		if bs.size() > 0:
+			var b = bs[mini(fidx, bs.size() - 1)]
+			if b.focus_mode != Control.FOCUS_NONE:
+				b.grab_focus()
+
+
+func _rebuild_page() -> void:
 	for c in content.get_children():
+		content.remove_child(c)
 		c.queue_free()
 	var y = Game.year()
 	var k = Game.cpi(y)
@@ -2642,7 +2691,7 @@ func _settings() -> void:
 		frow.add_child(sl2)
 		v.add_child(frow)
 		v.add_child(label("Keyboard: arrows move · E or Enter uses · W walk mode · B bike/boat · D dance · Space pauses · Tab opens the menu · 1-0 menu pages · Esc settings or back · F11 fullscreen", 12, Color("#93a8cc")))
-		v.add_child(label(Settings.T("Mouse: click to walk or use things · right-click backs out of a pop-up or stops walking") + "   " + Settings.T("Controller: stick or d-pad moves · A uses · B back / bike · Y walk mode · X smoke · LB dance · RB next tab · Start pauses · Select settings"), 12, Color("#93a8cc")))
+		v.add_child(label(Settings.T("Mouse: click to walk or use things · right-click backs out of a pop-up or stops walking") + "   " + Settings.T("Controller: stick or d-pad moves · A uses · B back / bike · Y walk mode · X smoke · LB dance · Start menu (LB/RB pages) · R3 pauses · Select settings"), 12, Color("#93a8cc")))
 		var brow = HBoxContainer.new()
 		brow.add_theme_constant_override("separation", 12)
 		brow.add_child(btn("Done", func():

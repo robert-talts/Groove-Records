@@ -86,7 +86,6 @@
  "Sound effects  ": "Soundeffekte  ",
  "Keyboard: arrows move · E or Enter uses · W walk mode · B bike/boat · D dance · Space pauses · 1-0 switch tabs · Esc settings or back · F11 fullscreen": "Tastatur: Pfeile bewegen · E oder Enter benutzt · W Gehmodus · B Rad/Boot · D tanzen · Leertaste pausiert · 1-0 Tabs wechseln · Esc Einstellungen oder zurück · F11 Vollbild",
  "Mouse: click to walk or use things · right-click backs out of a pop-up or stops walking": "Maus: klicken zum Gehen oder Benutzen · Rechtsklick schließt ein Pop-up oder stoppt das Gehen",
- "Controller: stick or d-pad moves · A uses · B back / bike · Y walk mode · X smoke · LB dance · RB next tab · Start pauses · Select settings": "Controller: Stick oder Steuerkreuz bewegt · A benutzt · B zurück / Rad · Y Gehmodus · X rauchen · LB tanzen · RB nächster Tab · Start pausiert · Select Einstellungen",
  "Save & back to main menu": "Speichern & zum Hauptmenü",
  "Skip tutorial": "Tutorial überspringen",
  "Click, E or Enter to continue · Esc skips": "Klick, E oder Enter zum Weiter · Esc überspringt",
@@ -1429,5 +1428,7 @@
  "SMOOTH": "GESCHMEIDIG",
  "DECENT": "ORDENTLICH",
  "ROUGH": "HOLPRIG",
- "TRAINWRECK": "ZUGUNGLÜCK"
+ "TRAINWRECK": "ZUGUNGLÜCK",
+ "Controller: stick or d-pad moves · A uses · B back / bike · Y walk mode · X smoke · LB dance · Start menu (LB/RB pages) · R3 pauses · Select settings": "Controller: Stick oder Steuerkreuz bewegt · A benutzt · B zurück / Rad · Y Gehmodus · X rauchen · LB tanzen · Start Menü (LB/RB Seiten) · R3 Pause · Select Einstellungen",
+ "Controller: A play · d-pad left/right nudge, up/down tempo · right stick tempo · left stick or triggers crossfader · X kill the cued bass · Y kill the live bass · B leave": "Controller: A Start · Steuerkreuz links/rechts Nudge, hoch/runter Tempo · rechter Stick Tempo · linker Stick oder Trigger Crossfader · X Bass des wartenden Decks aus · Y Bass des Live-Decks aus · B gehen"
 }

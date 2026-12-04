@@ -86,7 +86,6 @@
  "Sound effects  ": "Geluidseffecten  ",
  "Keyboard: arrows move · E or Enter uses · W walk mode · B bike/boat · D dance · Space pauses · 1-0 switch tabs · Esc settings or back · F11 fullscreen": "Toetsenbord: pijltjes bewegen · E of Enter gebruikt · W loopmodus · B fiets/boot · D dansen · spatie pauzeert · 1-0 wisselen tabblad · Esc instellingen of terug · F11 volledig scherm",
  "Mouse: click to walk or use things · right-click backs out of a pop-up or stops walking": "Muis: klik om te lopen of iets te gebruiken · rechtsklik sluit een pop-up of stopt met lopen",
- "Controller: stick or d-pad moves · A uses · B back / bike · Y walk mode · X smoke · LB dance · RB next tab · Start pauses · Select settings": "Controller: stick of d-pad beweegt · A gebruikt · B terug / fiets · Y loopmodus · X roken · LB dansen · RB volgend tabblad · Start pauzeert · Select instellingen",
  "Save & back to main menu": "Opslaan & naar hoofdmenu",
  "Skip tutorial": "Tutorial overslaan",
  "Click, E or Enter to continue · Esc skips": "Klik, E of Enter om door te gaan · Esc slaat over",
@@ -1429,5 +1428,7 @@
  "SMOOTH": "SOEPEL",
  "DECENT": "PRIMA",
  "ROUGH": "HOBBELIG",
- "TRAINWRECK": "DRAMA"
+ "TRAINWRECK": "DRAMA",
+ "Controller: stick or d-pad moves · A uses · B back / bike · Y walk mode · X smoke · LB dance · Start menu (LB/RB pages) · R3 pauses · Select settings": "Controller: stick of d-pad loopt · A gebruikt · B terug / fiets · Y loopmodus · X roken · LB dansen · Start menu (LB/RB pagina's) · R3 pauze · Select instellingen",
+ "Controller: A play · d-pad left/right nudge, up/down tempo · right stick tempo · left stick or triggers crossfader · X kill the cued bass · Y kill the live bass · B leave": "Controller: A start · d-pad links/rechts duwen, omhoog/omlaag tempo · rechterstick tempo · linkerstick of triggers crossfader · X bas van het wachtende deck uit · Y bas van het live-deck uit · B weggaan"
 }

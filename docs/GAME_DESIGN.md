@@ -223,7 +223,7 @@ The street is a **ring of four districts**, Stardew-style. Walk off either end o
 - **Menu screen:** click **Menu** (or press **Tab**, or a number key for a page) to open a full screen with the stats header, the Walkman radio, and the pages: Stock, Shop, Staff, Pets, Party, Chain, Goals, Research, Charts, Club and Houseboat. Settings, Save, Title screen and Close sit in its header. Esc or right-click closes it.
 - **Pop-ups:** centred panels. Esc, controller B or right-click backs out.
 - **Dialogue:** a portrait box at the bottom with typewriter text.
-- **Input:** mouse, keyboard (arrows or WASD) and controller.
+- **Input:** mouse, keyboard (arrows or WASD) and controller/Steam Deck. On a pad, Start opens the menu (LB/RB switch pages, the D-pad moves between buttons and B closes it), R3 pauses and Select opens Settings. The DJ booth, chess, vending machines, world map and Neon Snake all have pad controls. The Deck's 1280x800 screen shows the full game with thin bands top and bottom.
 
 ---
 
@@ -266,7 +266,7 @@ The street is a **ring of four districts**, Stardew-style. Walk off either end o
 | `scripts/settings.gd` | Options, languages, fonts |
 
 - **Saves:** JSON, autosaved every month, with a backup copy. Old saves are migrated on load (missing keys are filled in).
-- **Builds:** `.github/workflows/release-windows.yml` builds the Windows release from GitHub's Actions tab, and `tools/build_all.sh` builds locally.
+- **Builds:** `.github/workflows/release-windows.yml` ("Build game release" in the Actions tab) builds Windows, macOS and Linux and publishes them as one GitHub Release. `tools/build_all.sh` builds locally.
 - **Testing:** a scripted sweep visits every scene and pop-up, and a 20-year balance bot plays a whole game.
 
 ---
@@ -281,7 +281,8 @@ The street is a **ring of four districts**, Stardew-style. Walk off either end o
 **Later**
 - [ ] DJ: EQ knobs, pack songs in sets, warehouse guest bookings.
 - [ ] Steam release: achievements (already wired), store page, trailer.
-- [ ] Controller support for the DJ booth.
+- [x] Controller and Steam Deck support (menu, DJ booth, chess, vending, world map, Neon Snake).
+- [ ] On-screen keyboard for naming the shop on Steam Deck (Steam's text input API, via GodotSteam).
 
 **Open questions**
 - Should the menu screen pause the game? It doesn't today, so managing the shop still costs time.

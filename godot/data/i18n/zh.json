@@ -86,7 +86,6 @@
  "Sound effects  ": "音效  ",
  "Keyboard: arrows move · E or Enter uses · W walk mode · B bike/boat · D dance · Space pauses · 1-0 switch tabs · Esc settings or back · F11 fullscreen": "键盘：方向键移动 · E或回车使用 · W步行模式 · B自行车/船 · D跳舞 · 空格暂停 · 1-0切换标签 · Esc设置或返回 · F11全屏",
  "Mouse: click to walk or use things · right-click backs out of a pop-up or stops walking": "鼠标：点击行走或使用物品 · 右键关闭弹窗或停止行走",
- "Controller: stick or d-pad moves · A uses · B back / bike · Y walk mode · X smoke · LB dance · RB next tab · Start pauses · Select settings": "手柄：摇杆或十字键移动 · A使用 · B返回/自行车 · Y步行模式 · X抽烟 · LB跳舞 · RB下一个标签 · Start暂停 · Select设置",
  "Save & back to main menu": "保存并返回主菜单",
  "Skip tutorial": "跳过教程",
  "Click, E or Enter to continue · Esc skips": "点击、E或回车继续 · Esc跳过",
@@ -1431,5 +1430,7 @@
  "SMOOTH": "顺滑",
  "DECENT": "还行",
  "ROUGH": "生硬",
- "TRAINWRECK": "车祸现场"
+ "TRAINWRECK": "车祸现场",
+ "Controller: stick or d-pad moves · A uses · B back / bike · Y walk mode · X smoke · LB dance · Start menu (LB/RB pages) · R3 pauses · Select settings": "手柄：摇杆或十字键移动 · A 使用 · B 返回/自行车 · Y 行走模式 · X 抽烟 · LB 跳舞 · Start 菜单（LB/RB 翻页）· R3 暂停 · Select 设置",
+ "Controller: A play · d-pad left/right nudge, up/down tempo · right stick tempo · left stick or triggers crossfader · X kill the cued bass · Y kill the live bass · B leave": "手柄：A 播放 · 十字键左右 微调，上下 速度 · 右摇杆 速度 · 左摇杆或扳机 交叉推子 · X 切待播低音 · Y 切在播低音 · B 离开"
 }

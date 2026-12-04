@@ -4,7 +4,7 @@ This is the Godot 4 version of Groove Tycoon. It is a separate project from the 
 
 ## Just want to play?
 
-Download `GrooveTycoon_Windows.zip` from the [Releases page](https://github.com/robert-talts/Groove-Records/releases/latest), unzip it and run `GrooveTycoon.exe`. The steps below are for opening the project in Godot.
+Download the zip for your computer (Windows, macOS or Linux) from the [Releases page](https://github.com/robert-talts/Groove-Records/releases/latest), unzip it and run `GrooveTycoon.exe`. The steps below are for opening the project in Godot.
 
 ## Opening it
 
@@ -68,7 +68,7 @@ The Godot version goes beyond the web version where the engine allows:
 - **Tutorial:** a one-minute guided start (Mom walks you through stocking a crate, walking and stepping outside), skippable any time.
 - **Conversations:** the dialogue box with character portraits plays when you first meet Don Vinnie, Mira, Nova-9 and Zara (placeholder portraits for now).
 - **Fullscreen:** press F11 (or Settings > Fullscreen).
-- **Controls:** keyboard (arrows, E/Enter use, W walk, B ride, D dance, Space pause, Tab menu, 1-0 menu pages, Esc settings/back), mouse (right-click backs out or stops walking) and controller (A use, B back/ride, Y walk, X smoke, LB dance, RB next tab, Start pause, Select settings). The full list is in Settings.
+- **Controls:** keyboard (arrows, E/Enter use, W walk, B ride, D dance, Space pause, Tab menu, 1-0 menu pages, Esc settings/back), mouse (right-click backs out or stops walking) and controller or Steam Deck (A use, B back/ride, Y walk, X smoke, LB dance, Start menu with LB/RB to change pages, R3 pause, Select settings; the D-pad moves through every menu, and the DJ booth, chess, vending machines, world map and Neon Snake all work on a pad). The full list is in Settings.
 
 - **Seasons on the canal:** elms in fresh green with blossom in spring, deep green in summer, orange/red/gold in autumn with falling leaves and leaf litter, and bare branches in winter (with snow on them in snowy months). Bike racks full of parked bikes line the canal.
 - **Sound:** synthesised effects plus Kenney's CC0 "Interface Sounds" for clicks, purchases, errors, pop-ups, slot ticks, glass clinks and achievements. Drop a WAV/OGG named like a sound into `audio/sfx/` to replace it (see the README there).
@@ -82,7 +82,7 @@ The Godot version goes beyond the web version where the engine allows:
 
 ## Building for release
 
-**Publishing a Windows download:** on GitHub, open the **Actions** tab, pick **Build Windows release** and click **Run workflow**. GitHub builds the game from the latest code and publishes `GrooveTycoon_Windows.zip` on the Releases page (about 5 minutes). Leave the version empty to number it automatically, or type one like `v1.0.0`.
+**Publishing downloads:** on GitHub, open the **Actions** tab, pick **Build game release** and click **Run workflow**. GitHub builds the game from the latest code for Windows, macOS (Apple Silicon and Intel) and Linux, and publishes `GrooveTycoon_Windows.zip`, `GrooveTycoon_macOS.zip` and `GrooveTycoon_Linux.zip` on the Releases page (about 5 minutes). Leave the version empty to number it automatically, or type one like `v1.0.0`. The macOS build is ad-hoc signed, not notarized: players right-click it and choose Open the first time (Steam installs don't have this problem).
 
 **Building on your own computer:**
 

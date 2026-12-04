@@ -538,6 +538,15 @@ class SnakeGame extends Control:
 			if dead and (e.keycode == KEY_SPACE or e.keycode == KEY_ENTER):
 				_reset()
 			accept_event()
+		elif e is InputEventJoypadButton and e.pressed:
+			# controller: d-pad steers, A restarts
+			var d2 = {JOY_BUTTON_DPAD_UP: Vector2i(0, -1), JOY_BUTTON_DPAD_DOWN: Vector2i(0, 1), JOY_BUTTON_DPAD_LEFT: Vector2i(-1, 0), JOY_BUTTON_DPAD_RIGHT: Vector2i(1, 0)}.get(e.button_index, Vector2i.ZERO)
+			if d2 != Vector2i.ZERO and d2 != -dir:
+				next_dir = d2
+			if dead and e.button_index == JOY_BUTTON_A:
+				_reset()
+			if e.button_index != JOY_BUTTON_B:
+				accept_event()
 		elif e is InputEventMouseButton and e.pressed and dead:
 			_reset()
 

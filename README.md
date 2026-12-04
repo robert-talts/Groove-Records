@@ -8,11 +8,13 @@ An 8-bit record shop sim. Run a record shop in an old canal house in Amsterdam f
 - Look after Biscuit the shop dog and Pixel the shop cat. Feed them, pet them and rename them (Pets tab). Happy pets add vibe.
 - Throw a record store party or an album release party (Party tab). The shop goes dark, the lights come up and the crowds pour in.
 
-## Download and play (Windows)
+## Download and play
 
-1. Go to the [Releases page](https://github.com/robert-talts/Groove-Records/releases/latest) and download `GrooveTycoon_Windows.zip`.
-2. Unzip it and double-click `GrooveTycoon.exe`. Nothing to install.
-3. Windows may say "Windows protected your PC" because the game isn't signed. Click **More info → Run anyway**.
+1. Go to the [Releases page](https://github.com/robert-talts/Groove-Records/releases/latest) and download the zip for your computer: `GrooveTycoon_Windows.zip`, `GrooveTycoon_macOS.zip` or `GrooveTycoon_Linux.zip`.
+2. Unzip it and run the game: `GrooveTycoon.exe` on Windows, `Groove Tycoon.app` on a Mac, `GrooveTycoon.x86_64` on Linux. Nothing to install.
+3. Windows may say "Windows protected your PC" because the game isn't signed: click **More info → Run anyway**. On a Mac, right-click the app and choose **Open** the first time.
+
+Controllers and the Steam Deck are supported.
 
 ## Design
 

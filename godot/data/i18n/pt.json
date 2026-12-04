@@ -86,7 +86,6 @@
  "Sound effects  ": "Efeitos sonoros  ",
  "Keyboard: arrows move · E or Enter uses · W walk mode · B bike/boat · D dance · Space pauses · 1-0 switch tabs · Esc settings or back · F11 fullscreen": "Teclado: setas movem · E ou Enter usa · W modo andar · B bike/barco · D dançar · Espaço pausa · 1-0 trocam abas · Esc configurações ou voltar · F11 tela cheia",
  "Mouse: click to walk or use things · right-click backs out of a pop-up or stops walking": "Mouse: clique para andar ou usar coisas · botão direito fecha uma janela ou para de andar",
- "Controller: stick or d-pad moves · A uses · B back / bike · Y walk mode · X smoke · LB dance · RB next tab · Start pauses · Select settings": "Controle: analógico ou direcional move · A usa · B voltar / bike · Y modo andar · X fumar · LB dançar · RB próxima aba · Start pausa · Select configurações",
  "Save & back to main menu": "Salvar e voltar ao menu",
  "Skip tutorial": "Pular tutorial",
  "Click, E or Enter to continue · Esc skips": "Clique, E ou Enter para continuar · Esc pula",
@@ -1429,5 +1428,7 @@
  "SMOOTH": "SUAVE",
  "DECENT": "OK",
  "ROUGH": "TRUNCADA",
- "TRAINWRECK": "DESASTRE"
+ "TRAINWRECK": "DESASTRE",
+ "Controller: stick or d-pad moves · A uses · B back / bike · Y walk mode · X smoke · LB dance · Start menu (LB/RB pages) · R3 pauses · Select settings": "Controle: analógico ou direcional move · A usa · B voltar / bike · Y modo andar · X fumar · LB dançar · Start menu (LB/RB páginas) · R3 pausa · Select configurações",
+ "Controller: A play · d-pad left/right nudge, up/down tempo · right stick tempo · left stick or triggers crossfader · X kill the cued bass · Y kill the live bass · B leave": "Controle: A solta · direcional esquerda/direita empurra, cima/baixo tempo · analógico direito tempo · analógico esquerdo ou gatilhos crossfader · X corta o grave em espera · Y corta o grave ao vivo · B sair"
 }

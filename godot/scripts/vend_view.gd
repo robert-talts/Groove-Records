@@ -23,6 +23,19 @@ var hover := -1
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	focus_mode = Control.FOCUS_ALL
+
+
+## With a controller plugged in, the machine takes the focus so up/down picks a row.
+func _ready() -> void:
+	if Input.get_connected_joypads().is_empty():
+		return
+	for i in 4:
+		await get_tree().process_frame
+	if is_inside_tree():
+		if hover < 0:
+			hover = 0
+		grab_focus()
 	custom_minimum_size = Vector2(256, 144)
 	clip_contents = true
 
@@ -58,6 +71,16 @@ func _gui_input(e: InputEvent) -> void:
 		var r = _row_at(e.position)
 		if r >= 0 and not busy:
 			pick.emit(r)
+		accept_event()
+	# keyboard / controller: up/down pick a row, Enter / A buys it
+	if e.is_action_pressed("ui_up") and hover > 0:
+		hover -= 1
+		accept_event()
+	elif e.is_action_pressed("ui_down") and hover < 3:
+		hover = 0 if hover < 0 else hover + 1
+		accept_event()
+	elif e.is_action_pressed("ui_accept") and hover >= 0 and not busy:
+		pick.emit(hover)
 		accept_event()
 
 
@@ -201,5 +224,8 @@ func _draw() -> void:
 	R(64, 128, 128, 6, body.darkened(0.2))
 	# the machine's own little neon strip on top
 	R(68, 6, 120, 2, Color.from_hsv(fmod(t * 0.2, 1.0), 0.6, 1.0, 0.8))
+	# the row under the cursor (mouse hover, or the d-pad's choice)
+	if hover >= 0 and not busy:
+		draw_rect(Rect2(72, 12 + hover * 23, 88, 22), Color(0.78, 1.0, 0.31, 0.9 if has_focus() else 0.5), false, 1.0)
 	draw_set_transform(Vector2.ZERO)
 	draw_rect(Rect2(Vector2.ZERO, Vector2(256, 144) * sc), Color("#4ff3ff"), false, 2.0)

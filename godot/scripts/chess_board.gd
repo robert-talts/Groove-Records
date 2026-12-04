@@ -18,6 +18,20 @@ func _init() -> void:
 	custom_minimum_size = Vector2(400, 400)
 	size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	focus_mode = Control.FOCUS_ALL
+
+
+## With a controller plugged in, the board takes the focus so the d-pad moves a cursor.
+func _ready() -> void:
+	if Input.get_connected_joypads().is_empty():
+		return
+	for i in 4:
+		await get_tree().process_frame
+	if is_inside_tree():
+		if hover < 0:
+			hover = 52  # e2: your king's pawn
+		grab_focus()
+		queue_redraw()
 
 
 func _cell() -> float:
@@ -41,6 +55,24 @@ func _gui_input(e: InputEvent) -> void:
 		var q = _sq_at(e.position)
 		if q >= 0:
 			square.emit(q)
+	# keyboard / controller: arrows or d-pad move the cursor, Enter / A picks the square
+	var mv = Vector2i.ZERO
+	if e.is_action_pressed("ui_left"): mv = Vector2i(-1, 0)
+	elif e.is_action_pressed("ui_right"): mv = Vector2i(1, 0)
+	elif e.is_action_pressed("ui_up"): mv = Vector2i(0, -1)
+	elif e.is_action_pressed("ui_down"): mv = Vector2i(0, 1)
+	if mv != Vector2i.ZERO:
+		var h = hover if hover >= 0 else 52
+		var f = clampi((h & 7) + mv.x, 0, 7)
+		var r = clampi((h >> 3) + mv.y, 0, 7)
+		if (h >> 3) + mv.y > 7:
+			return  # off the bottom edge: let the focus move on to the buttons
+		hover = r * 8 + f
+		queue_redraw()
+		accept_event()
+	elif e.is_action_pressed("ui_accept") and hover >= 0:
+		square.emit(hover)
+		accept_event()
 
 
 func _draw() -> void:
@@ -72,6 +104,8 @@ func _draw() -> void:
 				draw_rect(rect.grow(-g * 4), Color(1, 0.15, 0.2, 0.25))
 		if i == hover and (targets.has(i) or (board.size() == 64 and board[i] != "" and board[i] == board[i].to_upper())):
 			draw_rect(rect, Color(1, 1, 1, 0.12))
+		if i == hover and has_focus():
+			draw_rect(rect.grow(-1), Color("#4ff3ff"), false, 3)
 		if i == sel:
 			draw_rect(rect, Color(0.78, 1.0, 0.31, 0.3))
 			draw_rect(rect.grow(-2), Color("#c6ff4f"), false, 3)
