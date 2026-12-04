@@ -10,6 +10,7 @@ const CasinoView := preload("res://scripts/casino_view.gd")
 const ParkView := preload("res://scripts/park_view.gd")
 const Districts := preload("res://scripts/districts.gd")
 const Dj := preload("res://scripts/dj.gd")
+const LabelBiz := preload("res://scripts/label.gd")
 const ClubView := preload("res://scripts/club_view.gd")
 const HboatView := preload("res://scripts/hboat_view.gd")
 const Activities := preload("res://scripts/activities.gd")
@@ -1365,7 +1366,7 @@ func _back_out() -> void:
 
 
 func _tab_names() -> Array:
-	var a = ["stock", "shop", "staff", "pets", "party", "chain", "goals", "research", "charts"]
+	var a = ["stock", "shop", "staff", "pets", "party", "chain", "label", "goals", "research", "charts"]
 	if Game.s.club.owned:
 		a.append("club")
 	return a
@@ -1918,7 +1919,7 @@ func _build_ui() -> void:
 	Music.track_changed.connect(_dj_chatter)
 	var tabs = HBoxContainer.new()
 	v.add_child(tabs)
-	for t in ["stock", "shop", "staff", "pets", "party", "chain", "goals", "research", "charts", "club", "houseboat"]:
+	for t in ["stock", "shop", "staff", "pets", "party", "chain", "label", "goals", "research", "charts", "club", "houseboat"]:
 		var tb = btn(t.capitalize(), func(): tab = t; _rebuild())
 		tb.icon = UiArt.icon(t, Color("#4ff3ff"), 2)
 		tabs.add_child(tb)
@@ -2395,6 +2396,8 @@ func _rebuild_page() -> void:
 				var drinks = ", ".join(Game.DRINKS.filter(func(d): return sv.has(d.id)).map(func(d): return "%d %s" % [int(sv[d.id]), {"beer": "beers", "wine": "wines", "cock": "cocktails"}[d.id]]))
 				_note(Settings.T("Last night: %d guests, %s · takings %s · wages & rent %s · net %s%s") % [int(L.guests), drinks, Game.money(L.rev), Game.money(L.costs), ("-" if float(L.net) < 0 else "") + Game.money(L.net),
 					(" · " + ", ".join(L.notes)) if L.notes.size() > 0 else ""], Color("#5dff9a") if L.net >= 0 else Color("#ff8a8a"))
+		"label":
+			LabelBiz.page(self)
 		"charts":
 			content.add_child(label("What people want, " + Game.date_str(Game.s.m), 16, Color("#c6ff4f")))
 			for g in hs:

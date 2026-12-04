@@ -179,6 +179,32 @@ The street is a **ring of four districts**, Stardew-style. Walk off either end o
 
 ---
 
+## 8b. The record label
+
+**Goal:** a long-term investment track. You sign local artists for a fee up front, then take a share of their record sales every month.
+
+- **Starting the label:** costs €3,000 (× inflation) and needs 35 rep, from the **Label** page in the menu. A one-time tip points to it once you reach 35 rep.
+- **Scouting:** each month the scout brings three local acts. Each has a genre (from the year's top six), a fanbase, an asking fee and the share of sales you'd keep (15–45%; better artists keep more for themselves).
+  - Their true talent (1–5 stars) is hidden. The scout only gives a range (for example "2–4 stars"), and the fee is priced on that guess, so every signing is a gamble.
+  - Once you've helped Bas the busker, he asks to join at a friend's price.
+- **Roster:** 2 artists, plus one more for every 25 rep.
+- **Each month, per artist:**
+  - **Fans** grow or shrink by (talent − 3) × 3%, ±5% chance, and −4% when their genre is unpopular.
+  - **Sales** = fans × 0.3 × genre popularity × (0.6 + rep/100) × 2.5 during album buzz.
+  - **Your income** = sales × LP price × your share. It's paid at month end and shown in the report.
+  - **Random events:** a breakout single (4%, fans ×1.5) or a scandal (3%, fans ×0.6).
+- **Albums:** cost (800 + 300 × talent) × inflation, at most one a year per artist. A hit gives 4 months of buzz and a big fan bump; a flop gives few fans and 1 month of buzz.
+- **Contracts:** run 36 months. In the last 3 months you can re-sign for (600 + fans × 3) × inflation; otherwise they leave for a bigger label. You can drop an artist at any time (no refund).
+- **Balance** (a 3-year contract at 50 rep, median of 20 runs):
+
+| Talent | Fee | Income |
+|---|---|---|
+| 1 star | €1,050 | ≈ €1,200 |
+| 3 stars | €3,500 | ≈ €3,900 |
+| 5 stars | €7,550 | ≈ €17,000 (€6,000–51,000) |
+
+  Weak signings roughly break even and stars can make you rich, which keeps it a gamble.
+
 ## 9. Story: "Keep the Music Playing"
 
 - **Antagonist:** Neuro Tune and Ms Vane, beaming music into four billion heads from an 80-floor glass tower at the edge of town.
@@ -204,6 +230,7 @@ The street is a **ring of four districts**, Stardew-style. Walk off either end o
 | Research | Tech tree (auto-feeder, Franchise OS…) | Research page |
 | Chain | Branches across Earth, the Moon and Mars | Chain page and world map |
 | DJ rank | DJ XP | DJ booth |
+| Record label | Artists' fans and sales | Label page |
 | Story | Chapters and union members | Goals page and dialogue |
 | Achievements | 18 achievements (Steam-ready) | Goals page |
 

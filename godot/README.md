@@ -23,6 +23,7 @@ To make an app for Windows, Mac, Android or the web, use **Project → Export** 
 - **Settings** has the language (English, Deutsch, Español, Português, Italiano, Nederlands, 日本語, 中文), window size, brightness and effects.
 - **Smoke** appears once you have joints (coffeeshop) or cigarettes (vending machines).
 - Space pauses. The game fills the screen; the bar along the top shows the date, cash, rep and speed. Click **Menu** (or press **Tab**, or 1-0 for a page) to open the shop pages: Stock, Shop, Staff, Pets, Party, Chain, Goals, Research, Charts, Club and Houseboat. Esc or right-click closes it.
+- **Record label:** from 35 rep, start Groove Records the label (Label page in the menu). Sign local artists the scout finds for a fee up front, then keep a share of their record sales every month. Their talent is only an estimate until you sign them, albums bring buzz (or flop), and contracts run three years.
 - **DJ booth:** at night, click the decks in the club to play a short set. Match tempos, start songs on the bar, nudge the beats into line and crossfade. Every transition is scored, and good sets earn DJ XP towards the next DJ rank (Bedroom DJ to Legend of De Wallen).
 - **Streamer mode** (Settings) turns off Neon Nights FM, the channel that plays the synthwave pack, so only the game's own generated music plays.
 - The game autosaves every month; **Save** saves right away, and the title screen offers **Continue**.

@@ -11,6 +11,7 @@ signal hint_shown(msg: String)
 signal story_month
 
 ## Time: a day is 3 minutes at 1x (morning to night), and a month is 3 days.
+const LabelBiz := preload("res://scripts/label.gd")
 const DAY := 180.0
 const DAYS := 3
 const MONTH := DAY * DAYS
@@ -542,6 +543,7 @@ func fresh(name := "Groove Records") -> Dictionary:
 		"br": {}, "mgr": {}, "br_last": {}, "fx": [], "done": {}, "flags": {}, "decor": "era",
 		"joints": 0, "cigs": 0, "loan": 0.0, "vends": {}, "vstock": {}, "vsupply": 0, "rom": {}, "hbx": 300.0, "fish_n": 0, "dj_name": "DJ Fox", "radio": 0,
 		"club": new_club(), "loan_strikes": 0, "loan_paid": 0.0, "loan_base": 0.0, "endless": false, "club_event": "",
+		"label": {"on": false, "artists": [], "scout": [], "scout_m": -1, "total": 0.0, "last": 0.0},
 	}
 
 
@@ -1056,7 +1058,13 @@ func month_end() -> void:
 	var club_net = float(M.get("club", 0.0))
 	loan_collect()
 	var goods = float(M.get("goods", 0.0))
-	var net = M.rev + M.snack + vinc + br_net - rent - wages + club_net - goods
+	# your record label: artists' sales pay out your share at the end of the month
+	var lab = LabelBiz.month()
+	if lab > 0.0:
+		s.cash += lab
+		M.label = lab
+		say(Settings.T("Label: your artists' record sales paid you %s this month.") % money(lab), false)
+	var net = M.rev + M.snack + vinc + br_net - rent - wages + club_net - goods + lab
 	# the Don takes his cut of a good month, if you took his deal
 	if s.get("story", {}).get("don", false) and net > 0:
 		var cut = net * 0.08
@@ -1065,7 +1073,7 @@ func month_end() -> void:
 		say(Settings.T("Sal stops by for the Don's 8%%: %s.") % money(cut), false)
 	s.yr.streak = s.yr.streak + 1 if net > 0 else 0
 	s.yr.best = maxi(s.yr.best, s.yr.streak)
-	s.last = {"label": date_str(s.m), "rev": M.rev, "sold": M.sold, "rent": rent, "wages": wages, "net": net, "miss": M.miss, "angry": M.angry, "vend": vinc, "br": br_net, "club": club_net, "goods": goods}
+	s.last = {"label": date_str(s.m), "rev": M.rev, "sold": M.sold, "rent": rent, "wages": wages, "net": net, "miss": M.miss, "angry": M.angry, "vend": vinc, "br": br_net, "club": club_net, "goods": goods, "lab": lab}
 	say(Settings.T("%s: records %s, branches %s, vending %s, stock bought %s, rent & wages %s · net %s") % [date_str(s.m), money(M.rev), money(br_net), money(vinc), money(goods), money(rent + wages), ("-" if net < 0 else "") + money(net)]
 		+ (", %s %s" % [s.club.name, money(club_net)] if s.club.owned else ""))
 	check_goals()
