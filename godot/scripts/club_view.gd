@@ -102,9 +102,9 @@ func _draw() -> void:
 	if Game.s.club.owned:
 		var staff_n = int(Game.s.club.staff.bar)
 		for i in mini(staff_n, 3):
-			person({"kind": "human", "spr": 1, "face": 0, "shirt": "#1c1c24", "seed": i * 5 + 2}, 214 + i * 12, 84)
+			folk(900 + i, 214 + i * 12, 84, 1, false, false, {"S": "#1c1c24", "J": "#1c1c24", "A": "#c8a040"})
 	else:
-		person({"kind": "human", "spr": 1, "face": 0}, 220, 84)
+		folk(907, 220, 84, 1, false, false, {"S": "#1c1c24", "J": "#1c1c24", "A": "#c8a040"})
 	R(196, 84, 60, 6, C("#3a2a20")); R(196, 84, 60, 1, C("#c8a040")); R(196, 90, 60, 18, C("#221a14"))
 	for k in 3:
 		R(206 + k * 10, 79, 2, 5, C("#c8d0dc")); R(205 + k * 10, 78, 4, 1, C("#9aa6b8"))
@@ -140,8 +140,8 @@ func _draw() -> void:
 	# two regulars leaning on the bar with a beer
 	for rg in [[186.0, 110.0, 1, "#b48cff", 1.3], [178.0, 116.0, 3, "#c6ff4f", 2.9]]:
 		items.append([rg[1], func():
-			person({"kind": "human", "spr": rg[2], "face": 3, "shirt": rg[3], "seed": int(rg[0])}, rg[0], rg[1])
-			held("beer", rg[0], rg[1], 3, rg[4])])
+			folk(int(rg[0]) * 3, rg[0], rg[1], 1, false, false, {"S": rg[3]})
+			_beer(rg[0] + 7, rg[1] - 9)])
 	items.sort_custom(func(a, b2): return a[0] < b2[0])
 	for it in items:
 		it[1].call()
@@ -183,14 +183,14 @@ func _balcony() -> void:
 	# people up there, leaning on the rail; some smoke, some drink
 	var folks = [[32.0, 1, "#ff8a3d", "smoke"], [42.0, 3, "#4ff3ff", "beer"], [53.0, 1, "#b48cff", "smoke"], [63.0, 3, "#e8e4dc", ""]]
 	for f in folks:
-		person({"kind": "human", "spr": f[1], "face": 0, "shirt": f[2], "seed": int(f[0])}, f[0], 57)
+		folk(int(f[0]) * 7, f[0], 57, 1, false, false, {"S": f[2]})
 		if f[3] == "beer":
-			held("beer", f[0], 57, 0, f[0])
+			_beer(f[0] + 7, 48)
 		elif f[3] == "smoke":
-			R(f[0] + 3, 49, 3, 1, C("#f4f1e8")); R(f[0] + 5, 49, 1, 1, C("#ff8a3d") if int(tp * 3 + f[0]) % 2 else C("#ffd27a"))
+			R(f[0] + 3, 44, 3, 1, C("#f4f1e8")); R(f[0] + 5, 44, 1, 1, C("#ff8a3d") if int(tp * 3 + f[0]) % 2 else C("#ffd27a"))
 			for k in 3:
 				var q = fmod(tp * 0.35 + k * 0.33 + f[0] * 0.01, 1.0)
-				draw_circle(Vector2(f[0] + 6 + q * 4 + sin(tp + k) * 1.5, 47 - q * 16), 0.8 + q * 2.0, Color(0.85, 0.85, 0.9, 0.35 * (1.0 - q)))
+				draw_circle(Vector2(f[0] + 6 + q * 4 + sin(tp + k) * 1.5, 42 - q * 16), 0.8 + q * 2.0, Color(0.85, 0.85, 0.9, 0.35 * (1.0 - q)))
 	if pl.walk_on and pl.get("balcony", false):
 		hero(pl, pl.pos.x, pl.pos.y, pl.face if pl.moving else 0)
 	# railing in front of everyone up there
@@ -204,24 +204,24 @@ func _balcony() -> void:
 func _band(b: float) -> void:
 	var name = String(Game.s.get("club_band", "The Drifters"))
 	var h = absi(hash(name))
-	var pp = [h % PP_N, (h / 7) % PP_N, (h / 49) % PP_N, (h / 343) % PP_N]
+	var pp = [h % 9973, (h / 7) % 9973, (h / 49) % 9973, (h / 343) % 9973]
 	var hit = fmod(b, 1.0) < 0.2
 	var bob = -1.0 if hit else 0.0
 	R(100, 36, 56, 8, C("#05040a")); R(100, 36, 56, 1, C("#ffd24f")); text(128, 42, name.to_upper(), 4, C("#ffd24f"), true, 52.0)
 	# drum kit: bass drum, toms, a cymbal that wobbles on the hit
-	people_char(pp[3], 0, 0, 128, 74 + bob)
+	folk(pp[3], 128, 74 + bob)
 	draw_circle(Vector2(128, 74), 6, C("#e8e4dc")); draw_circle(Vector2(128, 74), 5, C("#c8102e")); draw_circle(Vector2(128, 74), 2, C("#e8e4dc"))
 	draw_circle(Vector2(120, 68), 2.5, C("#c8c8d0")); draw_circle(Vector2(136, 68), 2.5, C("#c8c8d0"))
 	R(140, 60 + (1 if hit else 0), 8, 1, C("#e0c060")); R(143, 61, 1, 13, C("#6a6a72"))
 	# guitarist and bassist, swinging their instruments
 	for side in [[108.0, pp[1], "#4ff3ff"], [148.0, pp[2], "#ff4fd8"]]:
 		var sw = sin(b * PI) * 1.0
-		people_char(side[1], 0, 0, side[0], 90 + bob)
-		draw_line(Vector2(side[0] - 4, 84 + sw), Vector2(side[0] + 6, 78 - sw), C("#6a4a2a"), 1.0)
-		draw_circle(Vector2(side[0] - 3, 84 + sw), 2.2, C(side[2]))
+		folk(side[1], side[0], 90 + bob)
+		draw_line(Vector2(side[0] - 5, 82 + sw), Vector2(side[0] + 7, 74 - sw), C("#6a4a2a"), 1.0)
+		draw_circle(Vector2(side[0] - 4, 82 + sw), 2.6, C(side[2]))
 	# the singer at the mic stand, front and centre
-	people_char(pp[0], 0, 0, 128, 92 + (bob if int(b) % 2 == 0 else 0.0))
-	R(131, 78, 1, 14, C("#3a3a40")); draw_circle(Vector2(131, 78), 1.2, C("#2a2a2a"))
+	folk(pp[0], 128, 92 + (bob if int(b) % 2 == 0 else 0.0))
+	R(134, 76, 1, 16, C("#3a3a40")); draw_circle(Vector2(134, 76), 1.4, C("#2a2a2a"))
 	# little amps on the floor
 	for ax in [100, 152]:
 		R(ax - 4, 84, 8, 8, C("#1a1a20")); R(ax - 3, 85, 6, 5, C("#2a2a30")); R(ax - 4, 84, 8, 1, C("#c8a040"))
@@ -250,13 +250,23 @@ func _robot_dj(x: float, y: float, b: float) -> void:
 
 func _dancer(d: Dictionary) -> void:
 	var p = dance_pose(_beat() * 0.5, d.seed)
-	person(d.merged({"face": p.row, "moving": p.moving, "walk": p.walk}), d.x + p.dx, d.y + p.dy)
-	if d.get("beer", false) and not (d.arms and fmod(_beat() + d.seed, 2.0) < 1.0):
-		held("beer", d.x + p.dx, d.y + p.dy, p.row, d.seed)
-	if d.arms and fmod(_beat() + d.seed, 2.0) < 1.0:
-		# hands in the air
-		var hc = C("#f1c27d") if d.kind == "human" else C(d.shell)
-		R(d.x + p.dx - 4, d.y + p.dy - 16, 1, 3, hc); R(d.x + p.dx + 3, d.y + p.dy - 16, 1, 3, hc)
+	var up = d.arms and fmod(_beat() + d.seed, 2.0) < 1.0
+	if d.kind != "human":
+		person(d.merged({"face": p.row, "moving": p.moving, "walk": p.walk}), d.x + p.dx, d.y + p.dy)
+		if up:
+			var hc = C(d.shell) if d.kind == "robot" else C("#f1c27d")
+			R(d.x + p.dx - 4, d.y + p.dy - 16, 1, 3, hc); R(d.x + p.dx + 3, d.y + p.dy - 16, 1, 3, hc)
+		return
+	var dir = -1 if p.row == 2 else 1
+	var seed = int(d.seed * 997.0)
+	folk(seed, d.x + p.dx, d.y + p.dy, dir, up, p.row == 1)
+	if d.get("beer", false) and not up and p.row != 1:
+		_beer(d.x + p.dx + 7 * dir, d.y + p.dy - 9)
+
+
+## A beer held at hand height.
+func _beer(x: float, y: float) -> void:
+	R(x - 1, y - 3, 3, 4, C("#e0a030")); R(x - 1, y - 4, 3, 1, C("#f4f1e8")); R(x + 2, y - 2, 1, 2, C("#c8c8d0"))
 
 
 func lights() -> Array:

@@ -1101,3 +1101,107 @@ func mafioso(who: String, x: float, y: float, dir := 1) -> void:
 		draw_texture_rect(t, Rect2(ox, oy, w, h), false)
 	else:
 		draw_texture_rect(t, Rect2(ox + w, oy, -w, h), false)
+
+
+# ---------- chunky townsfolk: Doug-style outlined sprites built from parts, varied by a seed ----------
+const FOLK_HEAD := {
+	"short": ["..............", "....KKKKKK....", "...KKKKKKKK...", "...KKKKKKKK...", "...KFFFFFFK...", "...FFkFFkFF...", "...FFFffFFF...", "....FFmmFF....", ".....FFFF....."],
+	"long": ["..............", "....KKKKKK....", "...KKKKKKKK...", "..KKKKKKKKKK..", "..KKFFFFFFKK..", "..KFFkFFkFFK..", "..KFFFffFFFK..", "..KKFFmmFFKK..", "..KK.FFFF.KK.."],
+	"afro": ["...KKKKKKKK...", "..KKKKKKKKKK..", ".KKKKKKKKKKKK.", ".KKKKKKKKKKKK.", ".KKKFFFFFFKKK.", "..KFFkFFkFFK..", "...FFFffFFF...", "....FFmmFF....", ".....FFFF....."],
+	"mohawk": ["......KK......", ".....KKKK.....", ".....KKKK.....", "...FFKKKKFF...", "...FFFFFFFF...", "...FFkFFkFF...", "...FFFffFFF...", "....FFmmFF....", ".....FFFF....."],
+	"bun": ["......KKK.....", ".....KKKKK....", "....KKKKKK....", "...KKKKKKKK...", "...KFFFFFFK...", "...FFkFFkFF...", "...FFFffFFF...", "....FFmmFF....", ".....FFFF....."],
+	"cap": ["..............", "....CCCCCC....", "...CCCCCCCC...", "...CCCCCCCCCC.", "...KFFFFFFK...", "...FFkFFkFF...", "...FFFffFFF...", "....FFmmFF....", ".....FFFF....."],
+	"bald": ["..............", "....FFFFFF....", "...FFFFFFFF...", "...FFFFFFFF...", "..fFFFFFFFFf..", "...FFkFFkFF...", "...FFFffFFF...", "....FFmmFF....", ".....FFFF....."]}
+const FOLK_BODY := {
+	"tee": ["...SSSSSSSS...", ".SSSSSSSSSSSS.", ".SSSSSAASSSSS.", ".FFSSSAASSSFF.", ".FFSSSSSSSSFF.", ".F.SSSSSSSS.F.", "...SSSSSSSS...", "...PPPPPPPP..."],
+	"jacket": ["...JJSSSSJJ...", ".JJJJSAASJJJJ.", ".JJJJSAASJJJJ.", ".JjJJSSSSJJjJ.", ".JjJJSSSSJJjJ.", ".FJJJSSSSJJJF.", "...JJSSSSJJ...", "...PPPPPPPP..."]}
+const FOLK_LEGS := {
+	"pants": ["..PPPPPPPPPP..", "..PPPP..PPPP..", "..PPPP..PPPP..", "..PPpP..PpPP..", ".BBBBB..BBBBB."],
+	"skirt": ["..PPPPPPPPPP..", ".PPPPPPPPPPPP.", "...FF....FF...", "...FF....FF...", "..BBB....BBB.."],
+	"shorts": ["..PPPPPPPPPP..", "..PPPP..PPPP..", "...FF....FF...", "...FF....FF...", "..BBBB..BBBB.."]}
+const FOLK_SKIN := ["#f1c27d", "#e0ac69", "#c68642", "#8d5524", "#ffdbac", "#5a3a22"]
+const FOLK_HAIR := ["#141414", "#3a2414", "#7a4a26", "#d8b060", "#c8102e", "#ff4fd8", "#4ff3ff", "#e8e4dc", "#141414", "#3a2414"]
+const FOLK_SHIRT := ["#2a2a5a", "#3a5a7a", "#ff4fd8", "#4ff3ff", "#b48cff", "#c6ff4f", "#ff8a3d", "#1c1c24", "#e8e4dc", "#c8102e"]
+const FOLK_PANTS := ["#2a2c3e", "#3a5a8a", "#1c1c24", "#5a4a3a", "#7a2a3a", "#2a4a3a"]
+static var _folk_tex := {}
+
+
+## The look for a seed: which head, body, legs, colours. over: palette overrides (e.g. a uniform).
+static func folk_look(seed: int, over := {}) -> Dictionary:
+	var r = RandomNumberGenerator.new()
+	r.seed = seed * 2654435761 + 17
+	var heads = FOLK_HEAD.keys()
+	var skin = FOLK_SKIN[r.randi() % FOLK_SKIN.size()]
+	var shirt = FOLK_SHIRT[r.randi() % FOLK_SHIRT.size()]
+	var pal = {"F": skin, "f": Color(skin).darkened(0.18).to_html(false), "k": "#141414", "m": Color(skin).darkened(0.35).to_html(false),
+		"K": FOLK_HAIR[r.randi() % FOLK_HAIR.size()], "C": FOLK_SHIRT[r.randi() % FOLK_SHIRT.size()], "G": "#101018",
+		"S": shirt, "A": FOLK_SHIRT[r.randi() % FOLK_SHIRT.size()], "J": FOLK_PANTS[r.randi() % FOLK_PANTS.size()],
+		"j": "#141420", "P": FOLK_PANTS[r.randi() % FOLK_PANTS.size()], "p": "#141420", "B": "#141010"}
+	pal.merge(over, true)
+	return {"head": heads[r.randi() % heads.size()], "body": "jacket" if r.randf() < 0.3 else "tee",
+		"legs": ["pants", "pants", "skirt", "shorts"][r.randi() % 4], "shades": r.randf() < 0.25, "pal": pal}
+
+
+func _folk_texture(seed: int, arms: bool, back: bool, over := {}) -> ImageTexture:
+	var key = "%d_%s_%s_%s" % [seed, arms, back, str(over)]
+	if _folk_tex.has(key):
+		return _folk_tex[key]
+	var L = folk_look(seed, over)
+	var rows: Array = []
+	for r in FOLK_HEAD[L.head] + FOLK_BODY[L.body] + FOLK_LEGS[L.legs]:
+		rows.append(String(r))
+	if L.shades and not back:
+		rows[5] = rows[5].replace("FkFFkF", "GGFFGG")
+	if back:
+		# from behind: hair (or scalp) where the face was
+		var hairy = L.head not in ["bald", "mohawk"]
+		for y in range(3, 9):
+			var row = ""
+			for ch in rows[y]:
+				row += ("K" if hairy else "F") if ch in "kmGf" or (ch == "F" and hairy and y < 8) else ch
+			rows[y] = row
+		rows[10] = rows[10].replace("AA", "SS"); rows[11] = rows[11].replace("AA", "SS")
+	if arms:
+		# hands in the air: arms up the sides of the head
+		for y in range(3, 10):
+			var rr: String = rows[y]
+			rows[y] = rr.substr(0, 1) + ("F" if y < 6 else "S") + rr.substr(2, 10) + ("F" if y < 6 else "S") + rr.substr(13)
+		for y in range(12, 15):
+			rows[y] = rows[y].replace(".FF", "..S").replace("FF.", "S..").replace(".F.", "...")
+	var pal: Dictionary = L.pal
+	var w = 14
+	var h = rows.size()
+	var img = Image.create(w + 2, h + 1, false, Image.FORMAT_RGBA8)
+	for y in h:
+		for x in mini(rows[y].length(), w):
+			var ch = rows[y][x]
+			if ch != ".":
+				img.set_pixel(x + 1, y, Color(pal.get(ch, "#ff00ff")))
+	var src = img.duplicate()
+	for y in h:
+		for x in w + 2:
+			if src.get_pixel(x, y).a > 0:
+				continue
+			for dd in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var q = Vector2i(x, y) + dd
+				if q.x >= 0 and q.y >= 0 and q.x < w + 2 and q.y < h and src.get_pixelv(q).a > 0:
+					img.set_pixel(x, y, Color("#0a0808"))
+					break
+	var t = ImageTexture.create_from_image(img)
+	_folk_tex[key] = t
+	return t
+
+
+## A chunky townsperson with feet at (x, y). dir -1 faces left, back shows them from behind,
+## arms puts their hands in the air. Drawn about 23 px tall.
+func folk(seed: int, x: float, y: float, dir := 1, arms := false, back := false, over := {}) -> void:
+	var t = _folk_texture(seed, arms, back, over)
+	var w = t.get_width()
+	var h = t.get_height()
+	var ox = roundf(x - w / 2.0)
+	var oy = roundf(y - h + 1)
+	Rf(x - 6, y, 12, 1, Color(0, 0, 0, 0.35))
+	if dir >= 0:
+		draw_texture_rect(t, Rect2(ox, oy, w, h), false)
+	else:
+		draw_texture_rect(t, Rect2(ox + w, oy, -w, h), false)

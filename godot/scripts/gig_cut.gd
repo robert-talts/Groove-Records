@@ -13,7 +13,7 @@ func play(band_name: String, club_name: String) -> void:
 	band = band_name
 	club = club_name
 	var h = absi(hash(band_name))
-	pp = [h % PP_N, (h / 7) % PP_N, (h / 49) % PP_N, (h / 343) % PP_N]
+	pp = [h % 9973, (h / 7) % 9973, (h / 49) % 9973, (h / 343) % 9973]
 	t = 0.0
 	visible = true
 
@@ -67,8 +67,8 @@ func _sfx(x: float, y: float, s: String, size: int, fill: Color, ang := 0.0) -> 
 
 ## A band member drawn big and chunky (the townsfolk sprite scaled up).
 func _big(i: int, x: float, y: float, sc: float, row := 0) -> void:
-	draw_set_transform(Vector2(x, y), 0, Vector2(sc, sc))
-	people_char(pp[i], row, 0, 0, 0)
+	draw_set_transform(Vector2(x, y), 0, Vector2(sc, sc) * 0.72)
+	folk(pp[i], 0, 0, 1, false, row == 1)
 	draw_set_transform(Vector2.ZERO)
 
 
