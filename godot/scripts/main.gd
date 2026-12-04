@@ -1294,6 +1294,7 @@ func _painting(i: int) -> void:
 	popup(Settings.T(pt.n) + " · Vincent van Gogh, " + pt.y, func(v):
 		var c = Rooms.Close.new()
 		c.id = pt.id
+		c.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		c.custom_minimum_size = Vector2(900, 470)
 		v.add_child(c)
 		v.add_child(label(pt.d, 16, Color("#ffd27a")))

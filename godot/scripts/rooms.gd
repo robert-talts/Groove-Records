@@ -30,11 +30,12 @@ const SLIDES := [
 
 # ---------- the gallery ----------
 const PAINTINGS := [
-	{"id": "potato", "x": 34.0, "n": "The Potato Eaters", "y": "1885", "d": "Van Gogh's first big painting: a peasant family eating by lamplight, painted in earthy browns to show the hands that dug the potatoes."},
-	{"id": "selfportrait", "x": 76.0, "n": "Self-Portrait with Grey Felt Hat", "y": "1887", "d": "Painted in Paris, where he discovered colour. The background is all short, rhythmic strokes, like a halo of energy."},
-	{"id": "sunflowers", "x": 118.0, "n": "Sunflowers", "y": "1889", "d": "Yellow on yellow. Vincent painted sunflowers to decorate the room of his friend Gauguin in Arles. This is the version in Amsterdam."},
-	{"id": "bedroom", "x": 160.0, "n": "The Bedroom", "y": "1888", "d": "His room in the Yellow House in Arles. He wanted it to feel restful, with flat bright colours: blue walls, a red blanket, yellow chairs."},
-	{"id": "almond", "x": 202.0, "n": "Almond Blossom", "y": "1890", "d": "A gift for his newborn nephew, named Vincent after him. White blossom against a blue sky: a symbol of new life."},
+	{"id": "selfportrait", "x": 24.0, "n": "Self-Portrait with Grey Felt Hat", "y": "1887", "d": "Painted in Paris, where he discovered colour. The background is all short, rhythmic strokes, like a halo of energy."},
+	{"id": "sunflowers", "x": 56.0, "n": "Sunflowers", "y": "1889", "d": "Yellow on yellow. Vincent painted sunflowers to decorate the room of his friend Gauguin in Arles. This is the version in Amsterdam."},
+	{"id": "starry", "x": 92.0, "n": "The Starry Night", "y": "1889", "d": "On loan from MoMA in New York for the 2070 exhibition. The view from his window at the asylum in Saint-Remy, just before sunrise: a sky that boils with swirls, eleven blazing stars, a crescent moon, and a cypress like a dark flame."},
+	{"id": "rhone", "x": 132.0, "n": "Starry Night Over the Rhone", "y": "1888", "d": "On loan from the Musee d'Orsay in Paris. Painted on the riverbank at Arles by night: the Big Dipper overhead, and the new gas lamps of the town spilling gold reflections into the dark blue water. A couple walks along the shore."},
+	{"id": "bedroom", "x": 170.0, "n": "The Bedroom", "y": "1888", "d": "His room in the Yellow House in Arles. He wanted it to feel restful, with flat bright colours: blue walls, a red blanket, yellow chairs."},
+	{"id": "almond", "x": 204.0, "n": "Almond Blossom", "y": "1890", "d": "A gift for his newborn nephew, named Vincent after him. White blossom against a blue sky: a symbol of new life."},
 	{"id": "crows", "x": 238.0, "n": "Wheatfield with Crows", "y": "1890", "d": "One of his last paintings: a stormy sky, a golden field and black crows over three paths that lead nowhere."},
 ]
 
@@ -192,11 +193,13 @@ func _lecture() -> void:
 		for c in crowd:
 			if absf(c.y - y) < 1:
 				var nod = 1.0 if fmod(tp * 0.7 + c.seed, 9.0) < 0.4 else 0.0
-				people_char(int(c.pp), 1, 0, c.x, c.y - 2 + nod)
+				people_char(int(c.pp), 1, 0, c.x, c.y + 0 + nod)
 		if absf(you.y - y) < 1:
-			hero(pl, you.x, you.y - 2, 1)
+			hero(pl, you.x, you.y, 1)
 		for sx in row_seats(row):
-			R(sx - 4, y - 5, 9, 6, C("#7a1a2a")); R(sx - 4, y - 5, 9, 1, C("#a83040")); R(sx + 4, y - 5, 1, 6, C("#4a0e18"))
+			# a tall padded seat back: only heads and shoulders show above it
+			R(sx - 5, y - 7, 10, 9, C("#7a1a2a")); R(sx - 4, y - 8, 8, 1, C("#a83040")); R(sx - 5, y - 7, 10, 1, C("#a83040"))
+			R(sx + 4, y - 7, 1, 9, C("#4a0e18")); R(sx - 5, y - 7, 1, 9, C("#5a1220")); R(sx - 1, y - 5, 2, 5, C("#6a1424"))
 	# the side stairs running down to the stage, with a handrail and step lights
 	draw_colored_polygon(PackedVector2Array([Vector2(SIDE_X, 66), Vector2(244, 66), Vector2(256, 144), Vector2(SIDE_X - 4, 144)]), C("#2e2434"))
 	for k in 13:
@@ -290,8 +293,9 @@ func _gallery() -> void:
 		R(x, 100, 1, 44, C("#8a7a64"))
 	R(0, 0, 256, 6, C("#d0c8b8"))
 	for pt in PAINTINGS:
-		var w = 26.0 if pt.id != "crows" else 30.0
-		var h = 20.0 if pt.id not in ["selfportrait", "sunflowers"] else 26.0
+		var sz = psize(pt.id)
+		var w = sz.x
+		var h = sz.y
 		var x = pt.x - w / 2.0
 		var y = 44.0 - h / 2.0
 		R(x - 3, y - 3, w + 6, h + 6, C("#8a6a30")); R(x - 2, y - 2, w + 4, h + 4, C("#c8a040"))
@@ -312,15 +316,44 @@ func _gallery() -> void:
 		it[1].call()
 
 
-## A pixel version of one of the paintings, drawn into rect r on a grid of cells.
-## cell: 1 for the little ones on the wall, bigger numbers make finer close-ups.
-func painting(id: String, r: Rect2, cell: int) -> void:
-	var gw = int(r.size.x / cell)
-	var gh = int(r.size.y / cell)
+## How big each painting hangs on the wall (in world pixels).
+static func psize(id: String) -> Vector2:
+	if id in ["selfportrait", "sunflowers"]:
+		return Vector2(20, 26)
+	if id in ["crows", "starry", "rhone"]:
+		return Vector2(30, 20)
+	return Vector2(26, 20)
+
+
+static var _ptex := {}
+
+
+## The painting rendered once into a texture of gw x gh cells (cached).
+static func paint_tex(id: String, gw: int, gh: int) -> ImageTexture:
+	var key = "%s_%d_%d" % [id, gw, gh]
+	if _ptex.has(key):
+		return _ptex[key]
+	var img = Image.create(gw, gh, false, Image.FORMAT_RGBA8)
 	for gy in gh:
 		for gx in gw:
-			var c = paint_px(id, (gx + 0.5) / gw, (gy + 0.5) / gh, gx, gy)
-			draw_rect(Rect2(r.position.x + gx * r.size.x / gw, r.position.y + gy * r.size.y / gh, r.size.x / gw + 0.05, r.size.y / gh + 0.05), c)
+			img.set_pixel(gx, gy, paint_px(id, (gx + 0.5) / gw, (gy + 0.5) / gh, gx, gy))
+	var t = ImageTexture.create_from_image(img)
+	_ptex[key] = t
+	return t
+
+
+## A pixel version of one of the paintings in rect r, one cell per world pixel on the wall.
+func painting(id: String, r: Rect2, _cell: int) -> void:
+	draw_texture_rect(paint_tex(id, int(r.size.x), int(r.size.y)), r, false)
+
+
+## Brushwork: noise that stays constant along strokes running at angle a (dashes ~len cells long).
+static func _stroke(gx: int, gy: int, a: float, len := 3.0) -> float:
+	var ca = cos(a)
+	var sa = sin(a)
+	var along = gx * ca + gy * sa
+	var across = -gx * sa + gy * ca
+	return _n(int(floor(along / len)) + 4000, int(floor(across)) + 4000)
 
 
 static func _n(x: int, y: int) -> float:
@@ -342,6 +375,10 @@ static func paint_px(id: String, u: float, v: float, gx: int, gy: int) -> Color:
 	var stroke = _n(gx / 2, gy) * 0.12 - 0.06
 	var c = Color.BLACK
 	match id:
+		"starry":
+			return _starry(u, v, gx, gy)
+		"rhone":
+			return _rhone(u, v, gx, gy)
 		"sunflowers":
 			c = Color("#e8c450") if v < 0.68 else Color("#c8963a")
 			if absf(u - 0.5) < 0.15 - (0.0 if v > 0.62 else 0.06) and v > 0.55 and v < 0.9:
@@ -427,6 +464,114 @@ static func paint_px(id: String, u: float, v: float, gx: int, gy: int) -> Color:
 	return c.lightened(stroke) if stroke > 0 else c.darkened(-stroke)
 
 
+## The Starry Night: swirling sky, eleven haloed stars, a crescent moon, the cypress, the village.
+static func _starry(u: float, v: float, gx: int, gy: int) -> Color:
+	var x = u * 1.5  # the canvas is wider than tall
+	# the cypress: a dark flame rising from the bottom left to the top
+	var cyw = 0.035 + (v - 0.05) * 0.09 + sin(v * 47.0 + x * 9.0) * 0.012
+	var cyx = 0.2 + sin(v * 13.0) * 0.015
+	if v > 0.05 and absf(x - cyx) < cyw * (1.0 if v > 0.25 else v / 0.25):
+		var a = PI * 0.5 + sin(v * 30.0 + x * 20.0) * 0.6
+		var s = _stroke(gx, gy, a, 2.5)
+		return [Color("#0e1a12"), Color("#1e3420"), Color("#3a4a26"), Color("#5a4a1e")][int(s * 3.99)]
+	# the village under the hills, with its pointed church spire and lit windows
+	var hill = 0.62 + sin(x * 5.0) * 0.03 + sin(x * 11.0 + 1.0) * 0.015
+	if v > hill:
+		if v > 0.72 and x > 0.35:
+			var hx = int(x * 40.0)
+			var roof = 0.74 + _n(hx, 7) * 0.05
+			if absf(x - 0.78) < 0.012 and v > 0.6:
+				return Color("#1a2238")
+			if v > roof:
+				if _n(gx, gy) > 0.94 and v > roof + 0.025:
+					return Color("#f0c838")
+				return [Color("#2a3a5a"), Color("#4a5a7a"), Color("#3a4a6a"), Color("#6a6a5a")][int(_n(hx, 3) * 3.99)]
+			if absf(v - roof) < 0.012:
+				return Color("#1a2238")
+		var sh = _stroke(gx, gy, 0.15 + sin(x * 8.0) * 0.3, 3.0)
+		return [Color("#1a2a5a"), Color("#2a3e7a"), Color("#3a5a8a"), Color("#203860")][int(sh * 3.99)]
+	# the moon, top right: an orange crescent in a yellow halo
+	var dm = Vector2(x - 1.32, v - 0.14).length()
+	if dm < 0.06:
+		if Vector2(x - 1.345, v - 0.125).length() < 0.045:
+			return Color("#f8e080")
+		return Color("#f0a020")
+	# stars with rings of light
+	for st in [[0.12, 0.1], [0.42, 0.12], [0.6, 0.06], [0.75, 0.22], [0.92, 0.1], [1.05, 0.3], [1.18, 0.4], [0.88, 0.42], [0.45, 0.4], [0.3, 0.3], [1.38, 0.38]]:
+		var d = Vector2(x - st[0], v - st[1]).length()
+		if d < 0.022:
+			return Color("#fdf6c0")
+		if d < 0.04:
+			return Color("#f0d040")
+		if d < 0.06 and _n(gx, gy) > 0.35:
+			return Color("#c8d888") if _n(gx + 9, gy) > 0.5 else Color("#7ab0c8")
+	if dm < 0.1 and _n(gx, gy) > 0.3:
+		return Color("#e8d870")
+	# the great swirl in the middle of the sky and the rolling bands around it
+	var sw = Vector2(x - 0.72, (v - 0.3) * 1.3)
+	var dsw = sw.length()
+	var a2 = 0.2 + sin(x * 6.0 + v * 4.0) * 0.5
+	var band = sin(v * 26.0 + sin(x * 5.0) * 2.0)
+	if dsw < 0.2:
+		a2 = atan2(sw.y, sw.x) + PI * 0.5
+		band = sin(dsw * 70.0)
+	var sv = _stroke(gx, gy, a2, 3.0)
+	if band > 0.55 and dsw < 0.24:
+		return Color("#c8d8a0") if sv > 0.5 else Color("#e8e0a0")
+	if band > 0.4:
+		return Color("#6a98d0") if sv > 0.4 else Color("#8ab8e0")
+	return [Color("#14245a"), Color("#1e3a80"), Color("#2a4c98"), Color("#3a64b0")][int(sv * 3.99)]
+
+
+const LAMPS := [0.22, 0.3, 0.36, 0.45, 0.52, 0.58, 0.7, 0.77, 0.83, 0.97, 1.08, 1.22]
+
+
+## Starry Night Over the Rhone: the Big Dipper, gaslights on the far bank, gold reflections, a couple.
+static func _rhone(u: float, v: float, gx: int, gy: int) -> Color:
+	var x = u * 1.5
+	var shore = 0.5 + sin(x * 3.0) * 0.01
+	if v < shore - 0.04:
+		# the sky: deep blue-green brushwork, the seven stars of the Big Dipper with halos
+		for st in [[0.55, 0.12], [0.68, 0.08], [0.8, 0.1], [0.9, 0.15], [0.94, 0.27], [1.08, 0.3], [1.1, 0.18]]:
+			var d = Vector2(x - st[0], v - st[1]).length()
+			if d < 0.016:
+				return Color("#fff8d8")
+			if d < 0.034:
+				return Color("#f8e070") if _n(gx, gy) > 0.3 else Color("#e8f0c0")
+		for st in [[0.15, 0.08], [0.3, 0.2], [1.3, 0.1], [1.4, 0.28], [0.4, 0.33]]:
+			if Vector2(x - st[0], v - st[1]).length() < 0.012:
+				return Color("#e8f0d0")
+		var s = _stroke(gx, gy, 0.1 + sin(x * 4.0 + v * 9.0) * 0.4, 3.0)
+		return [Color("#1a3a6a"), Color("#24508a"), Color("#2e6a90"), Color("#3a7a98")][int(s * 3.99)]
+	if v < shore:
+		# the far bank: dark town, and the gas lamps in a row
+		var lamp = LAMPS.any(func(l): return absf(x - l) < 0.014)
+		if lamp and v > shore - 0.025:
+			return Color("#ffd040")
+		return Color("#1a2238") if _n(int(x * 30.0), 2) > 0.5 else Color("#2a3048")
+	if v < 0.84:
+		# the river: dark blue with vertical streaks of gold under each lamp
+		var wob = sin(v * 70.0 + x * 5.0) * 0.012
+		var ref = LAMPS.any(func(l): return absf(x + wob - l) < 0.022 - (v - shore) * 0.03)
+		var s = _stroke(gx, gy, 0.05, 3.0)
+		if ref and _stroke(gx, gy, PI * 0.5, 2.0) > 0.25:
+			return Color("#f8c830") if s > 0.4 else Color("#e89a20")
+		# the boats moored at the bottom left
+		if x < 0.35 and v > 0.74 and v < 0.8 and absf(x - 0.18) < 0.14 - (v - 0.74):
+			return Color("#3a6aa0") if x < 0.18 else Color("#c8d0e0")
+		return [Color("#0e2048"), Color("#163070"), Color("#1e4088"), Color("#2a5aa0")][int(s * 3.99)]
+	# the near bank: green-blue strokes, and the couple strolling arm in arm
+	# the couple: heads, then bodies widening into a coat and a long skirt
+	for p in [[1.1, "#2a2a4a", "#e8c8a0", "#3a2a1a"], [1.17, "#c89a50", "#f0d0b0", "#e8c060"]]:
+		var dy = v - 0.86
+		if Vector2(x - p[0], dy * 0.9).length() < 0.016:
+			return Color(p[3]) if dy < -0.003 else Color(p[2])
+		if dy > 0.012 and absf(x - p[0]) < 0.014 + (dy - 0.012) * 0.25:
+			return Color(p[1])
+	var s2 = _stroke(gx, gy, -0.3, 3.0)
+	return [Color("#4a7a6a"), Color("#6a9a7a"), Color("#3a6a7a"), Color("#8aa880")][int(s2 * 3.99)]
+
+
 # ---------- drawing: the Neuro Tune lobby ----------
 func _lobby() -> void:
 	R(0, 0, 256, 144, C("#0e1a2e"))
@@ -481,8 +626,8 @@ class Close extends Control:
 		queue_redraw()
 	func _draw() -> void:
 		var tall = id in ["selfportrait", "sunflowers"]
-		var gw = 40 if tall else 64
-		var gh = 52 if tall else 48
+		var gw = 60 if tall else 108
+		var gh = 78 if tall else 72
 		var cell = minf((size.x - 40) / gw, (size.y - 40) / gh)
 		var w = gw * cell
 		var h = gh * cell
@@ -491,10 +636,7 @@ class Close extends Control:
 		draw_rect(Rect2(o - Vector2(12, 12), Vector2(w + 24, h + 24)), Color("#c8a040"))
 		draw_rect(Rect2(o - Vector2(4, 4), Vector2(w + 8, h + 8)), Color("#8a6a30"))
 		var host = load("res://scripts/rooms.gd")
-		for gy in gh:
-			for gx in gw:
-				var c: Color = host.paint_px(id, (gx + 0.5) / gw, (gy + 0.5) / gh, gx, gy)
-				draw_rect(Rect2(o.x + gx * cell, o.y + gy * cell, cell + 0.5, cell + 0.5), c)
+		draw_texture_rect(host.paint_tex(id, gw, gh), Rect2(o, Vector2(w, h)), false)
 		# a slow glint of gallery light across the varnish
 		var gx2 = fmod(t * 0.25, 1.6) - 0.3
 		for i in 12:
