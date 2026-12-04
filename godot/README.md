@@ -34,7 +34,7 @@ Everything from the web version:
 
 - **The shop:** genres whose popularity changes from 2070 to 2089, crates and stock, pricing, customers who browse, queue, pay, dance and sit in the lounge, rent and wages, reputation and vibe, monthly reports.
 - **Upgrades and staff:** lounge, aquarium, listening pod, decor picker, pistol, fishing rod, bike, motorcycle and houseboat; clerk bots, buyer AI, security mech and DJ Fox.
-- **Systems:** pets (with the auto-feeder), parties, research, yearly goals and perks, career ranks, branches across the solar system, random events, King's Day and ADE, the one-time robbery, Don Vinnie's loans and rescue, and the 2090 ending.
+- **Systems:** pets (with the auto-feeder), parties, research, yearly goals and perks, career ranks, branches across the solar system, random events, King's Day and ADE, a yearly armed robbery (shoot it out with the pistol: click to fire; miss and he may shoot back, landing you in hospital; the mayor and a news crew visit the next day), Don Vinnie's loans and rescue, and the 2090 ending.
 - **The canal street:** the robot park with playable chess, the coffeeshop and smoking (with the wavy screen effect), vending machines you can buy for income, De Wallen, bike lane crashes, fishing, riding, steering the houseboat and its cabin.
 - **The Lucky 7:** blackjack, Texas Hold'em, slots and Don Vinnie.
 - **Radio Walkman:** 7 stations of generated electronic music (a small software synth in `scripts/music.gd`). Turn music on with the Music button; with the Walkman, change stations with the radio bar.

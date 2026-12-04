@@ -1143,7 +1143,10 @@ func month_start() -> void:
 	if s.m % 12 == 9:
 		s.fx.append({"k": "visits", "v": 1.15, "until": s.m + 1})
 		say("Amsterdam Dance Event week! More shoppers this month.")
-	if not s.flags.has("robbed") and s.m >= 10 and (randf() < 0.22 or s.m >= 30):
+	# a robbery once a year: any month, but always by December (none in the first ten months)
+	var yi = int(s.m / 12)
+	if s.m >= 10 and int(s.flags.get("rob_year", -1)) != yi and randf() < 1.0 / float(12 - posmod(int(s.m), 12)):
+		s.flags.rob_year = yi
 		s.flags.robbed = 1
 		robbery.emit()
 

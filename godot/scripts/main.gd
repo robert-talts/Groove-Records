@@ -356,6 +356,12 @@ func _process(dt: float) -> void:
 	if cine != null:
 		_cine_tick(dt)
 	var running = not paused and overlay == null and not Game.s.over and not title_mode and story == null and cine == null and convo == null
+	if aiming():
+		var stick = Vector2(Input.get_axis("move_left", "move_right"), Input.get_axis("move_up", "move_down"))
+		shop.reticle = (shop.reticle + stick * 110.0 * dt).clamp(Vector2(0, 0), Vector2(256, 144))
+	if Game.s.flags.has("mayor_due") and convo == null and overlay == null and story == null and cine == null and not title_mode \
+			and int(Game.s.m) * Game.DAYS + Game.day_i() >= int(Game.s.flags.mayor_due):
+		_mayor_visit()
 	# DJ Fox now and then works the decks live: a filter sweep, a scratch, or a mix into a new track
 	if running and pl.scene == "in" and Game.staff("dj") > 0 and Music.on:
 		fox_mix_t -= dt
@@ -378,7 +384,7 @@ func _process(dt: float) -> void:
 			and Vector2(Input.get_axis("move_left", "move_right"), Input.get_axis("move_up", "move_down")) != Vector2.ZERO:
 		_toggle_walk()  # a movement key steps you out from behind the counter, like a click does
 	wrap_t = maxf(0.0, wrap_t - dt)
-	if pl.walk_on and overlay == null and not menu_on:
+	if pl.walk_on and overlay == null and not menu_on and not aiming():
 		if pl.get("stun", 0.0) > 0:
 			pl.stun -= dt
 		else:
@@ -1231,6 +1237,17 @@ func _unhandled_input(e: InputEvent) -> void:
 			_cine_end()
 			get_viewport().set_input_as_handled()
 		return
+	if aiming() and overlay == null:
+		if e is InputEventMouseMotion:
+			shop.reticle = _room_pos(e.position)
+		if (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT):
+			_shoot(_room_pos(e.position))
+			get_viewport().set_input_as_handled()
+			return
+		if e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_A:
+			_shoot(shop.reticle)
+			get_viewport().set_input_as_handled()
+			return
 	if overlay != null:
 		# Esc, controller B or right-click backs out of any pop-up that has a way out
 		var back = (e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_ESCAPE) or (e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_B) \
@@ -1557,12 +1574,9 @@ func rob_event() -> void:
 	var take = roundf(minf(maxf(0, Game.s.cash) * 0.3, 2500 * k))
 	var o = []
 	if Game.up("gun") > 0:
-		o.append(["Grab the pistol from under the counter and shoot", func():
-			shop.robber.st = "down"; shop.robber.t = 0.0; shop.robber.flash = 0.25
-			var bounty = roundf(500 * k)
-			Game.s.cash += bounty
-			Game.s.rep = minf(100, Game.s.rep + 6)
-			return Settings.T("BANG! The robber drops. A police drone hauls him off, and there's a %s reward. +6 rep.") % Game.money(bounty)])
+		o.append(["Grab the pistol from under the counter", func():
+			_start_aim(take)
+			return "You duck behind the counter and grab the pistol. He's moving. Click on him to shoot! (3 shots)"])
 	if Game.staff("guard") > 0:
 		o.append(["Signal your security mech", func():
 			shop.robber.st = "down"; shop.robber.t = 0.0
@@ -1579,6 +1593,122 @@ func rob_event() -> void:
 				return "He loses his nerve and bolts. (Maybe buy a pistol in the Shop tab.)"
 			return "He shoves you, grabs an armful of records and runs."])
 	Game.event("Robbery!", "A man in a ski mask walks up to the counter and pulls a gun. \"The cash. Now. Nobody gets hurt.\"", o)
+
+
+# ---------- the shootout: click (or aim with the stick and press A) to shoot the robber ----------
+var rob_take := 0.0
+
+
+func _start_aim(take: float) -> void:
+	rob_take = take
+	shop.start_aim()
+
+
+func aiming() -> bool:
+	return pl.scene == "in" and shop.robber != null and shop.robber.st == "aim"
+
+
+## Screen position -> room position (the same maths a click uses).
+func _room_pos(screen: Vector2) -> Vector2:
+	var p: Vector2 = (screen - world_base - _zoom_offset()) / (SCALE * zoom)
+	if pl.scene != "out":
+		p.x -= Pix.ROOM_OX
+	return p
+
+
+func _shoot(p: Vector2) -> void:
+	var r = shop.robber
+	if r == null or r.st != "aim" or int(r.shots) <= 0:
+		return
+	r.shots = int(r.shots) - 1
+	shop.shot_at(p)
+	Sfx.play("thump", 2.0, 1.6)
+	shake_screen(0.15)
+	if absf(p.x - r.x) <= 5.0 and p.y >= r.y - 16.0 and p.y <= r.y + 1.0:
+		r.st = "down"; r.t = 0.0
+		var k = Game.K()
+		var bounty = roundf(500 * k)
+		Game.s.cash += bounty
+		Game.s.rep = minf(100, Game.s.rep + 6)
+		Game.say(Settings.T("BANG! The robber drops. A police drone hauls him off, and there's a %s reward. +6 rep.") % Game.money(bounty))
+		Game.s.flags.mayor_due = int(Game.s.m) * Game.DAYS + Game.day_i() + 1
+		Game.s.flags.mayor_kind = "hero"
+		return
+	if randf() < 0.35 or int(r.shots) <= 0:
+		_rob_fires()
+
+
+## Missed, or ran out of time: he fires back (often), or bolts with the cash.
+func aim_timeout() -> void:
+	_rob_fires(0.6)
+
+
+func _rob_fires(chance := 1.0) -> void:
+	var r = shop.robber
+	if r == null:
+		return
+	Game.s.cash -= rob_take
+	if randf() > chance:
+		r.st = "flee"
+		Game.say(Settings.T("He ducks your shots, grabs %s from the till and runs out into the rain.") % Game.money(rob_take))
+		return
+	r.st = "fire"; r.t = 0.0
+	shop.rob_fire()
+	Sfx.play("thump", 4.0, 0.9)
+	shake_screen(0.5)
+	fade_rect.color = Color(0.7, 0.0, 0.05, 0.85)
+	create_tween().tween_property(fade_rect, "color", Color(0.0, 0.0, 0.0, 1.0), 1.2)
+	await get_tree().create_timer(1.3).timeout
+	if shop.robber != null:
+		shop.robber.st = "flee"
+	var bill = roundf(1200 * Game.K())
+	var boat = Game.up("hboat") > 0
+	talk([["", "He fires back. Something hot slams into your shoulder, and the shop spins away into the dark."],
+		["Nurse bot", "Patient stable. Bullet removed. A graze, really. You were very lucky."],
+		["Nurse bot", Settings.T("Your bill comes to %s. Please rate your stay five stars.") % Game.money(bill)],
+		["", "You wake up in your bunk on the houseboat, arm in a sling. The canal rocks you gently." if boat else "You wake up on the old couch in the back of the shop, arm in a sling."]], func():
+			Game.s.cash -= bill
+			Game.s.flags.hospital_bill = bill
+			Game.s.mt = minf(Game.s.mt + Game.DAY * 0.5, Game.DAY * Game.DAYS - 1.0)
+			pl.dog = false
+			if boat:
+				_dismount()
+				pl.scene = "hboat"; pl.pos = Vector2(54, 118); pl.walk_on = true
+			else:
+				pl.scene = "in"; pl.pos = Vector2(26, 96)
+			pl.path = []
+			Game.s.flags.mayor_due = int(Game.s.m) * Game.DAYS + Game.day_i() + 1
+			Game.s.flags.mayor_kind = "wounded"
+			Game.say(Settings.T("Hospital bill: %s. The robber got away with %s.") % [Game.money(bill), Game.money(rob_take)]))
+	create_tween().tween_property(fade_rect, "color:a", 0.0, 1.0)
+
+
+## The day after a shootout: the mayor comes by with a news crew.
+func _mayor_visit() -> void:
+	var kind = str(Game.s.flags.get("mayor_kind", "hero"))
+	Game.s.flags.erase("mayor_due")
+	var lines = [["", "Next morning, a knock at the door. Mayor van Dijk is outside, with a news crew from Canal News 24 right behind."]]
+	if kind == "wounded":
+		var bill = float(Game.s.flags.get("hospital_bill", 0.0))
+		lines += [["Mayor van Dijk", "I heard what happened. How's the shoulder? You took a bullet for your shop, and the whole city is talking about it."],
+			["Reporter", "Canal News 24, we're live! You faced down an armed robber. Would you do it again?"],
+			["You", "...Maybe I'd aim better."],
+			["Reporter", "Brave words from a brave shopkeeper. Back to the studio!"],
+			["Mayor van Dijk", "The city will pay your hospital bill. And every police drone in Amsterdam is looking for that man."],
+			["", Settings.T("The city pays back your %s hospital bill. +4 rep, and the interview brings in extra shoppers this month.") % Game.money(bill)]]
+		Game.s.cash += bill
+		Game.s.rep = minf(100, Game.s.rep + 4)
+	else:
+		lines += [["Mayor van Dijk", "So this is the shopkeeper who stood up to an armed robber. Amsterdam owes you one."],
+			["Reporter", "Canal News 24, we're live! What went through your head when he pulled that gun?"],
+			["You", "Honestly? That nobody robs Mom's shop."],
+			["Reporter", "There you have it, folks. The hero of the canal!"],
+			["Mayor van Dijk", "On behalf of the city: the key to the canal. Mostly ceremonial. Mostly."],
+			["", "+5 rep for the whole canal, and the interview brings in extra shoppers this month."]]
+		Game.s.rep = minf(100, Game.s.rep + 5)
+	Game.s.fx.append({"k": "visits", "v": 1.15, "until": Game.s.m + 1})
+	Game.s.flags.erase("hospital_bill")
+	talk(lines)
 
 
 ## The franchise globe: spin it, click a city, open or grow a branch from the side panel.

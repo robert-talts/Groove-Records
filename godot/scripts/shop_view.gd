@@ -503,6 +503,7 @@ func sim(dt: float) -> void:
 			pet_blocks.append(Rect2(DJ_POS.x - 2, DJ_POS.y - 10, 42, 30))
 		_pets(dt)
 	_robber(dt)
+	_shot_tick(dt)
 	if Game.staff("buyer") > 0 or Game.rd("drones"):
 		restock_t += dt
 		if restock_t > 1.0:
@@ -1229,12 +1230,49 @@ func start_robbery() -> void:
 	robber = {"x": DOOR.x, "y": 96.0, "st": "in", "t": 0.0, "cop": null, "lift": false, "flash": 0.0}
 
 
+## The shootout: he starts dodging between the crates and the counter; you have a few seconds.
+var reticle := Vector2(84, 100)
+var shot_fx := []  # muzzle flashes: [from, to, time left]
+const AIM_TIME := 4.5
+
+
+func start_aim() -> void:
+	if robber == null:
+		return
+	robber.st = "aim"
+	robber.aim_t = AIM_TIME
+	robber.shots = 3
+	robber.goal = Vector2(robber.x, robber.y)
+	reticle = Vector2(robber.x, robber.y - 8)
+
+
+func shot_at(p: Vector2) -> void:
+	shot_fx.append([Vector2(34, 87), p, 0.18])
+
+
+func rob_fire() -> void:
+	if robber != null:
+		shot_fx.append([Vector2(robber.x - 6, robber.y - 9), Vector2(30, 88), 0.3])
+
+
 func _robber(dt: float) -> void:
 	if robber == null:
 		return
 	var r = robber
 	r.t += dt
-	if r.st == "in":
+	if r.st == "aim":
+		# dodging: dart to a new spot every moment, never standing still for long
+		var gl: Vector2 = r.goal
+		if Vector2(r.x, r.y).distance_to(gl) < 1.5:
+			r.goal = Vector2(randf_range(62, 112), randf_range(100, 116))
+		else:
+			var dn = (gl - Vector2(r.x, r.y)).normalized()
+			r.x += dn.x * 34 * dt; r.y += dn.y * 34 * dt
+		r.aim_t = float(r.aim_t) - dt
+		if float(r.aim_t) <= 0.0:
+			r.st = "wait"
+			get_parent().get_parent().aim_timeout()
+	elif r.st == "in":
 		var d = Vector2(72 - r.x, 104 - r.y)
 		if d.length() <= 26 * dt:
 			r.st = "wait"
@@ -1267,6 +1305,12 @@ func _robber(dt: float) -> void:
 		r.flash -= dt
 
 
+func _shot_tick(dt: float) -> void:
+	for f in shot_fx:
+		f[2] -= dt
+	shot_fx = shot_fx.filter(func(f): return f[2] > 0)
+
+
 func _draw_robber() -> void:
 	var r = robber
 	var x = roundf(r.x)
@@ -1274,7 +1318,7 @@ func _draw_robber() -> void:
 	if r.st == "down" and not r.lift:
 		R(x - 8, y - 3, 12, 3, C("#1c1c24")); R(x + 4, y - 4, 4, 4, C("#141418"))
 	else:
-		person({"kind": "cyborg", "shirt": "#1c1c24", "skin": "#141418", "hair": "#141418", "moving": r.st == "in" or r.st == "flee", "walk": r.t, "face": 2}, x, y)
+		person({"kind": "cyborg", "shirt": "#1c1c24", "skin": "#141418", "hair": "#141418", "moving": r.st == "in" or r.st == "flee" or r.st == "aim", "walk": r.t, "face": 2}, x, y)
 		Rf(x - 1, y - 12, 1, 1, Color.WHITE)
 		if r.st != "flee":
 			R(x - 6, y - 9, 3, 1, C("#555"))
@@ -1286,6 +1330,20 @@ func _draw_robber() -> void:
 	if r.flash > 0:
 		draw_line(Vector2(34, 87), Vector2(x, y - 8), Color(1, 0.95, 0.7, 0.9), T)
 		R(33, 85, 3, 3, C("#ffe24f"))
+	for f in shot_fx:
+		draw_line(f[0], f[1], Color(1, 0.95, 0.6, 0.95), 1.0)
+		R(f[0].x - 1, f[0].y - 1, 3, 3, C("#ffe24f"))
+	if r.st == "aim":
+		# the countdown and the shots left above his head, and your crosshair
+		var k = clampf(float(r.aim_t) / AIM_TIME, 0.0, 1.0)
+		R(x - 8, y - 22, 16, 2, C("#1a1a24")); R(x - 8, y - 22, 16 * k, 2, C("#ff4a5a") if k < 0.35 else C("#ffd27a"))
+		for i in int(r.shots):
+			R(x - 5 + i * 4, y - 26, 2, 3, C("#ffe24f"))
+		var c = reticle
+		var cc = Color(1, 0.3, 0.35, 0.95)
+		draw_arc(c, 4.0, 0, TAU, 16, cc, 0.7)
+		draw_line(c + Vector2(-7, 0), c + Vector2(-2, 0), cc, 0.7); draw_line(c + Vector2(2, 0), c + Vector2(7, 0), cc, 0.7)
+		draw_line(c + Vector2(0, -7), c + Vector2(0, -2), cc, 0.7); draw_line(c + Vector2(0, 2), c + Vector2(0, 7), cc, 0.7)
 
 
 # ---------- real lights (see lighting.gd) ----------
