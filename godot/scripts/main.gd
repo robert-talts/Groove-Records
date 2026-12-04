@@ -583,7 +583,8 @@ func _update_player(dt: float) -> void:
 	var base = 45.0 if pl.drive else 140.0 if pl.ride == "moto" else 75.0 if pl.ride == "bike" else 58.0 if pl.ride == "skate" else 34.0
 	if pl.ride == "car":
 		var mc = street.my_car()
-		base = 150.0 * (mc[6] if mc != null else 1.0)
+		# a damaged car loses top speed
+		base = 150.0 * (mc[6] if mc != null else 1.0) * (1.0 - float(Game.s.get("car_dmg", 0.0)) / 250.0)
 	var sp = base * (1.6 if Game.volt > 0 and pl.ride == "" and not pl.drive else 1.0) * dt
 	var k = Vector2(Input.get_axis("move_left", "move_right"), Input.get_axis("move_up", "move_down"))
 	# the city is a ring of districts: walk off either end of a street and you come out in the next
@@ -607,6 +608,7 @@ func _update_player(dt: float) -> void:
 				pl.pos = cp
 				pl.moving = true; pl.walk += dt
 				return
+			_car_crash(cp)
 			pl.spd = 0.0
 	if k != Vector2.ZERO:
 		pl.coast = k.normalized() if veh != "" else Vector2.ZERO
@@ -617,6 +619,8 @@ func _update_player(dt: float) -> void:
 			pl.pos = np
 		elif _ok(Vector2(np.x, pl.pos.y)):
 			pl.pos.x = np.x
+		else:
+			_car_crash(Vector2(np.x, pl.pos.y))
 		pl.moving = true; pl.walk += dt
 		if pl.scene == "in" and k.y < 0 and pl.pos.x >= 228 and pl.pos.y <= 99.5:
 			_go_out()
@@ -925,7 +929,7 @@ func _spot(id: String) -> void:
 		talk([lines.pick_random()])
 	elif id == "races":
 		act.open_races()
-	elif id in ["tram", "museum", "market", "warehouse", "tower", "scrap"]:
+	elif id in ["tram", "museum", "market", "warehouse", "tower", "scrap", "garage"]:
 		Districts.spot(self, id)
 	elif id.begins_with("vend"):
 		act.open_vend(int(id.substr(4)))
@@ -1189,6 +1193,9 @@ func _stop_drive() -> void:
 
 
 func _mount(k: String) -> void:
+	if k == "car" and float(Game.s.get("car_dmg", 0.0)) >= 100.0:
+		Districts.tow_offer(self)
+		return
 	pl.ride = k; pl.pos = Vector2(street.park[k], 129); pl.path = []; pl.face = 3; pl.dance = false; pl.spd = 0.0; pl.coast = Vector2.ZERO
 	if k == "moto":
 		pl.pos.y = street.LANE_E  # motorbikes ride on the road, not in the bike lane
@@ -1422,6 +1429,22 @@ func _ride_key() -> void:
 			if (street.my_car() != null if k == "car" else Game.up(k) > 0) and street.park_d[k] == street.district and absf(street.park[k] - pl.pos.x) < 16:
 				_mount(k)
 				return
+
+
+## Ran into the car in front at speed: a dent, a crunch, and maybe a breakdown.
+func _car_crash(at: Vector2) -> void:
+	if pl.ride != "car" or pl.scene != "out" or float(pl.get("spd", 0.0)) < 0.35 or not street.car_blocked(at):
+		return
+	var hit = 6.0 + float(pl.spd) * 22.0
+	Game.s.car_dmg = minf(100.0, float(Game.s.get("car_dmg", 0.0)) + hit)
+	pl.spd = 0.0
+	Sfx.play("thump", 4.0, 0.7)
+	shake_screen(0.35)
+	if float(Game.s.car_dmg) >= 100.0:
+		_dismount()
+		Game.say("CRUNCH. Steam pours out of the bonnet and the dashboard goes dark. The car won't start. Call a tow to the Pistons garage at the edge of town.", false)
+	else:
+		Game.say(Settings.T("CRUNCH! You rear-end the car in front. Damage: %d%%. The Pistons garage at the edge of town can fix it.") % int(Game.s.car_dmg), false)
 
 
 ## Beep beep. Pedestrians in the road jump aside, and the car in front honks back now and then.

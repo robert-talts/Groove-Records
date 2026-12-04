@@ -14,6 +14,7 @@ static func spot(m, id: String) -> void:
 		"warehouse": open_warehouse(m)
 		"tower": open_tower(m)
 		"scrap": open_scrap(m)
+		"garage": open_garage(m)
 
 
 static func fare() -> float:
@@ -248,3 +249,52 @@ class MapDraw extends Control:
 			var tw = f.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
 			var off = Vector2(-tw / 2.0, -22) if p.y < c.y else Vector2(-tw / 2.0, 36) if p.y > c.y + 5 else (Vector2(22, 7) if p.x > c.x else Vector2(-tw - 22, 7))
 			draw_string(f, p + off, nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color.WHITE if d == here else Color("#93a8cc"))
+
+
+# ---------- the mechanic: Garage Pistons at the edge of town ----------
+static func repair_cost() -> float:
+	return roundf(float(Game.s.get("car_dmg", 0.0)) * 9.0 * Game.K())
+
+
+static func tow_cost() -> float:
+	return roundf(180.0 * Game.K())
+
+
+static func open_garage(m) -> void:
+	var dmg = float(Game.s.get("car_dmg", 0.0))
+	var has_car = m.street.my_car() != null
+	m.popup("Garage Pistons", func(v):
+		v.add_child(m.label("A robot mechanic slides out from under a car on a creeper. \"Rattles? Smoke? Mystery noises? I fix all three. Mostly.\"", 16))
+		if not has_car:
+			v.add_child(m.label("You don't have a car. The robot looks disappointed.", 15, Color("#93a8cc")))
+		elif dmg < 1.0:
+			v.add_child(m.label("Your car is in perfect shape. \"Come back when you've hit something.\"", 15, Color("#5dff9a")))
+		else:
+			var c = repair_cost()
+			v.add_child(m.label(Settings.T("Damage: %d%%. The robot sucks air through its teeth. Repair: %s.") % [int(dmg), Game.money(c)], 15, Color("#ffd27a")))
+			v.add_child(m.btn(Settings.T("Fix it (%s)") % Game.money(c), func():
+				if Game.s.cash < c:
+					return
+				Game.s.cash -= c
+				Game.s.car_dmg = 0.0
+				Sfx.play("buy")
+				m.close_popup()
+				Game.say("Panels hammered out, bonnet closed, a new bumper. Good as new. The robot polishes the bonnet with its elbow.", false), Game.s.cash < c))
+		v.add_child(m.btn("Leave", m.close_popup)))
+
+
+## The car is wrecked: tow it to the garage and get it fixed in one go (or leave it for now).
+static func tow_offer(m) -> void:
+	var t = tow_cost()
+	var c = repair_cost()
+	m.popup("The car won't start", func(v):
+		v.add_child(m.label(Settings.T("Dead. Not even the radio comes on. A tow truck to Garage Pistons and a full repair: %s.") % Game.money(t + c), 16))
+		v.add_child(m.btn(Settings.T("Call the tow truck (%s)") % Game.money(t + c), func():
+			if Game.s.cash < t + c:
+				return
+			Game.s.cash -= t + c
+			Game.s.car_dmg = 0.0
+			Sfx.play("honk", -2, 0.8)
+			m.close_popup()
+			Game.say("A tow truck rattles up, hooks the car and drags it off. By evening it's back, fixed, and parked where you left it.", false), Game.s.cash < t + c))
+		v.add_child(m.btn("Leave it for now", m.close_popup)))

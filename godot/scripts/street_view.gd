@@ -29,7 +29,7 @@ var houses_by := {}
 var park_d := {"bike": "canal", "moto": "canal", "skate": "canal", "car": "canal"}
 ## which district each fixed spot belongs to; anything not listed is on the canal
 const SPOT_D := {"coffee": "wallen", "casino": "wallen", "club": "wallen", "bouncer": "wallen", "uva": "museum", "museum": "museum",
-	"market": "museum", "races": "edge", "warehouse": "edge", "tower": "edge", "scrap": "edge"}
+	"market": "museum", "races": "edge", "warehouse": "edge", "tower": "edge", "scrap": "edge", "garage": "edge"}
 const ROM_D := {"mira": "wallen", "zara": "wallen", "nova": "canal"}
 const NPC_D := {}
 const DOORX := 325.0
@@ -45,6 +45,7 @@ var avond_x := 1217.0      # the corner night shop that sells vending stock
 const VGM_POST := 762.0   # the fingerpost to the Van Gogh Museum
 const KIOSK_X := 700.0    # the New York style newsstand
 const CLUB_BAY := 1372.0  # a marked parking bay outside the club (De Wallen)
+const GARAGE_X := 1508.0  # the mechanic at the edge of town
 const VGM_BANNER := 940.0  # the museum's banner hung on a facade
 # the canal road, between the pavement and the bike lane: westbound lane on top, eastbound below
 const ROAD_TOP := 117.0
@@ -640,7 +641,8 @@ func spots() -> Array:
 		{"id": "board", "x": 505.0, "y0": 80, "y1": 112}, {"id": "coffee", "x": coffee_x, "y0": 70, "y1": 106}, {"id": "casino", "x": CASDOOR, "y0": 60, "y1": 106}, {"id": "races", "x": RACEDOOR, "y0": 40, "y1": 106}, {"id": "club", "x": CLUBDOOR, "y0": 30, "y1": 106}, {"id": "bouncer", "x": CLUBDOOR + 20.0, "y0": 86, "y1": 108},
 		{"id": "automat", "x": automat_x, "y0": 70, "y1": 106}, {"id": "vgm", "x": VGM_POST, "y0": 84, "y1": 114}, {"id": "avond", "x": avond_x, "y0": 68, "y1": 106}, {"id": "parkgate", "x": -21.0, "y0": 60, "y1": 104}, {"id": "uva", "x": UVA_DOOR, "y0": 20, "y1": 106}]
 	a += [{"id": "museum", "x": 935.0, "y0": 40, "y1": 106}, {"id": "market", "x": 735.0, "y0": 80, "y1": 114}, {"id": "market", "x": 1180.0, "y0": 80, "y1": 114},
-		{"id": "warehouse", "x": 1850.0, "y0": 50, "y1": 106}, {"id": "tower", "x": 2085.0, "y0": 10, "y1": 106}, {"id": "scrap", "x": 1440.0, "y0": 80, "y1": 114}]
+		{"id": "warehouse", "x": 1850.0, "y0": 50, "y1": 106}, {"id": "tower", "x": 2085.0, "y0": 10, "y1": 106}, {"id": "scrap", "x": 1440.0, "y0": 80, "y1": 114},
+		{"id": "garage", "x": GARAGE_X, "y0": 60, "y1": 112}]
 	a = a.filter(func(sp): return SPOT_D.get(sp.id, "canal") == district)
 	a.append({"id": "tram", "x": float(DIST[district].tram), "y0": 76, "y1": 114})
 	if district == "canal":
@@ -906,6 +908,7 @@ func _draw() -> void:
 			items.append([111, _stall.bind(mx, night)])
 	elif district == "edge":
 		items.append([112, _scrap_stall.bind(1440.0, night)])
+		items.append([103, _garage.bind(night)])
 	items.append([104, _tram_stop.bind(float(DIST[district].tram), night)])
 	for bx in range(200, int(SW), 130):
 		items.append([122, func():
@@ -922,7 +925,9 @@ func _draw() -> void:
 			items.append([115, _vehicle.bind(k, park[k], 115.0, 1, false)])
 	var mc = my_car()
 	if mc != null and pl.ride != "car" and park_d.car == district:
-		items.append([115.5, draw_car.bind(park.car, 115.5, 1.0, C(mc[2]), C(mc[3]), C(mc[4]), mc[5], false)])
+		items.append([115.5, func():
+			draw_car(park.car, 115.5, 1.0, C(mc[2]), C(mc[3]), C(mc[4]), mc[5], false)
+			car_smoke(park.car, 115.5)])
 	for c in cars:
 		items.append([c.y, _traffic_car.bind(c)])
 	if tagger != null:
@@ -1436,6 +1441,7 @@ func _player() -> void:
 		var mc = my_car()
 		if mc != null:
 			draw_car(pl.pos.x, pl.pos.y, -1.0 if pl.face == 2 else 1.0, C(mc[2]), C(mc[3]), C(mc[4]), mc[5], pl.moving, true)
+			car_smoke(pl.pos.x, pl.pos.y)
 		return
 	if pl.ride != "":
 		var fdir = -1 if pl.face == 2 else 1
@@ -2191,6 +2197,18 @@ func _races_front(night: bool) -> void:
 	signs.append([x + w / 2, 46, C("#c6ff4f")]); signs.append([D, 62, C("#c6ff4f")])
 
 
+## A damaged car smokes from under the bonnet: a wisp at 40%, a plume when it's nearly dead.
+func car_smoke(x: float, y: float) -> void:
+	var dmg = float(Game.s.get("car_dmg", 0.0))
+	if dmg < 40.0:
+		return
+	var n = 2 if dmg < 75.0 else 4
+	for k in n:
+		var q = fmod(tp * 0.7 + k / float(n), 1.0)
+		var c = Color(0.25, 0.25, 0.28, 0.6 * (1.0 - q)) if dmg >= 75.0 else Color(0.8, 0.8, 0.85, 0.45 * (1.0 - q))
+		draw_circle(Vector2(x + 9 + sin(q * 5.0 + k) * 2.0, y - 7 - q * 14.0), 1.0 + q * 2.0, c)
+
+
 ## You honked: a car right ahead may honk back, and people nearby flinch.
 func honked(p: Vector2) -> void:
 	for c in cars:
@@ -2657,6 +2675,30 @@ func _stall(x: float, night: bool) -> void:
 
 
 ## A scrap trader's table at the edge of town: old decks, speaker cones, crates of records.
+## Garage Pistons: a roll-up door half open on a car on the lift, a robot mechanic, stacked tyres
+## and an oil-stained apron.
+func _garage(night: bool) -> void:
+	var x = GARAGE_X - 18.0
+	R(x, 64, 36, 44, C("#3a3a44")); R(x, 64, 36, 1, C("#5a5a68"))
+	R(x + 2, 66, 32, 7, C("#14141c")); text(x + 18, 71.5, "PISTONS", 3, C("#ff8a3d"), true, 30, C("#ff5a1a") if night else null)
+	# the roll-up door, half open, with the lift and a car inside
+	R(x + 3, 76, 30, 32, C("#0e0e14"))
+	for k in 5:
+		R(x + 3, 76 + k * 2, 30, 1, C("#5a5a68") if k % 2 == 0 else C("#4a4a56"))
+	R(x + 6, 98, 24, 2, C("#c8a040")); R(x + 10, 92, 16, 6, C("#2a6ad8")); R(x + 12, 89, 10, 3, C("#2a6ad8"))
+	draw_circle(Vector2(x + 13, 98), 1.6, C("#141418")); draw_circle(Vector2(x + 23, 98), 1.6, C("#141418"))
+	# the robot mechanic with a wrench
+	var bob = 1.0 if int(tp * 2.0) % 2 else 0.0
+	R(x + 30, 96 - bob, 5, 5, C("#c8d0dc")); R(x + 31, 97 - bob, 3, 1, C("#4ff3ff")); R(x + 30, 101, 5, 6, C("#ff8a3d"))
+	R(x + 35, 99 + bob, 3, 1, C("#9aa6b8"))
+	# tyres stacked by the door and an oil stain on the apron
+	for k in 3:
+		R(x - 5, 100 - k * 3, 6, 3, C("#1a1a1e")); R(x - 3, 101 - k * 3, 2, 1, C("#3a3a42"))
+	Rf(x + 6, 108, 18, 2, Color(0.05, 0.05, 0.08, 0.5))
+	if night:
+		glow(x + 18, 70, 14, C("#ff8a3d"), 0.2)
+
+
 func _scrap_stall(x: float, night: bool) -> void:
 	R(x - 16, 102, 32, 3, C("#4a4a52")); R(x - 15, 105, 1, 6, C("#2a2a32")); R(x + 14, 105, 1, 6, C("#2a2a32"))
 	R(x - 14, 96, 10, 6, C("#2a2a32")); _pcirc(x - 9, 99, 2, C("#1a1a1a"))
