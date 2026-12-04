@@ -830,6 +830,7 @@ func _arrive_with(a: Dictionary) -> void:
 	match a.get("act", ""):
 		"exit": _go_out()
 		"rexit": leave_room(true)
+		"joke": room.advance()
 		"painting": _painting(int(a.i))
 		"npc": Quests.talk(self, a.id)
 		"findcat":
@@ -1222,7 +1223,7 @@ func enter_room(k: String) -> void:
 		"comedy":
 			pl.seat_pos = Vector2(208, 138)
 			room_beat = -1
-			Game.say("You take the last table at the back. The room smells of popcorn and warm circuits. Leave any time: click the exit or press a movement key.", false)
+			Game.say("You take the last table at the back. The room smells of popcorn and warm circuits. Click (or press E, Space or A) for the next line; leave any time through the exit or with a movement key.", false)
 
 
 func leave_room(early := false) -> void:
@@ -1243,9 +1244,9 @@ func leave_room(early := false) -> void:
 		else:
 			Game.say("You slip out before it really starts.", false)
 	if k == "comedy":
-		if room.beat_i() < 0:
-			Game.s.rep = minf(100.0, Game.s.rep + 1.0)
-			Game.say("You walk out still laughing (+1 rep). Somewhere a toaster is taking a bow.", false)
+		if room.heard >= 8:
+			Game.s.rep = minf(100.0, Game.s.rep + (2.0 if room.beat_i() < 0 else 1.0))
+			Game.say(Settings.T("You walk out still laughing after %d jokes (+%d rep). Somewhere a toaster is taking a bow.") % [room.heard, 2 if room.beat_i() < 0 else 1], false)
 		else:
 			Game.say("You slip out mid-set. A robot in the front row turns its head 180 degrees to watch you go.", false)
 	pl.erase("seat_pos")
@@ -1294,7 +1295,7 @@ func _room_tick(dt: float) -> void:
 		"comedy":
 			var bi = room.beat_i()
 			if bi < 0:
-				if room.t > room.show_len() + 2.0:
+				if room.t > 0.0 and room.bt > 2.5:
 					leave_room()
 				elif room_sub != null:
 					room_sub.visible = false
@@ -1332,7 +1333,7 @@ func _room_tick(dt: float) -> void:
 			room_sub.visible = true
 			if i != room_slide:
 				room_slide = i
-				room_sub.text = Settings.T("Professor de Vries: ") + Settings.T(Rooms.SLIDES[i][1])
+				room_sub.text = Settings.T("Professor de Vries") + ": " + Settings.T(Rooms.SLIDES[i][1])
 				room_sub.size = Vector2(1000, 0)
 			if room.t >= Rooms.LECTURE_LEN + 2.5:
 				leave_room()
@@ -1602,7 +1603,9 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e is InputEventKey and e.pressed and not e.echo:
 		match e.keycode:
 			KEY_SPACE:
-				if pl.scene == "out" and pl.ride in ["car", "moto"] and not paused:
+				if pl.scene == "room" and room.kind == "comedy":
+					room.advance()
+				elif pl.scene == "out" and pl.ride in ["car", "moto"] and not paused:
 					honk()
 				else:
 					_set_speed(0.0 if not paused else speed)
@@ -1711,6 +1714,9 @@ func honk() -> void:
 ## Use whatever is in front of you (E / Enter / controller A).
 func _interact() -> void:
 	if overlay != null or title_mode:
+		return
+	if pl.scene == "room" and room.kind == "comedy":
+		room.advance()
 		return
 	if not pl.walk_on:
 		_toggle_walk()

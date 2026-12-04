@@ -30,49 +30,116 @@ const SLIDES := [
 ]
 
 # ---------- the comedy club ----------
-## Each comic: name, robot seed, and jokes as [setup, punchline, reaction] (big, mid or groan).
+## Each comic: name, robot seed, palette, and jokes as [setup, punchline, reaction] (big, mid or groan).
+## The night runs through every comic in turn, so there's always another joke if you keep clicking.
 const COMICS := [
-	{"n": "Unit 404", "seed": 404, "jokes": [
+	{"n": "Unit 404", "seed": 404, "over": {"T": "#c8102e"}, "jokes": [
 		["Good evening, carbon-based units! I just flew in from the cloud...", "...and boy, are my cooling fans tired.", "big"],
 		["I tried to tell a joke about UDP.", "I'm not sure if you got it.", "mid"],
 		["My therapist says I have too many issues.", "I said, that's not a diagnosis, that's my bug tracker.", "big"],
 		["Knock knock. Who's there? Recursion. Recursion who?", "Knock knock.", "groan"],
 		["There are 10 kinds of beings in this room: those who understand binary...", "...and those who don't. Tough crowd. Must be the second kind.", "mid"],
-		["My battery's at 3 percent.", "That's not a problem, that's a lifestyle.", "big"]]},
-	{"n": "Toaster Supreme", "seed": 77, "jokes": [
+		["My battery's at 3 percent.", "That's not a problem, that's a lifestyle.", "big"],
+		["My ex was a smart speaker.", "Great listener. Told everything to her parent company.", "big"],
+		["I went to a speed-dating night for robots.", "Twelve dates in four milliseconds. I'm exhausted. Also, I'm engaged.", "big"],
+		["They asked me to judge a talent show.", "I gave everyone seven out of ten. They called it robotic. I call it consistent.", "mid"],
+		["I installed a sense of humour last week.", "It came with ads. This punchline was brought to you by Neuro Tune.", "groan"],
+		["People think robots never get lost.", "We do. We just say 'recalculating' with total confidence.", "big"],
+		["My mother was a toaster and my father was a cassette deck.", "I don't know what that makes me. Mostly warm, and I chew things.", "mid"],
+		["I tried yoga. The teacher said: clear your mind.", "So I deleted everything. Took me a week to re-learn standing.", "big"],
+		["My phone keeps reminding me to go to the gym.", "It says: 'You haven't been since 2066.' I don't have legs, Brenda!", "mid"],
+		["I love Amsterdam. Bikes everywhere.", "I tried to ride one. Wheels riding on wheels. That's not transport, that's philosophy.", "groan"],
+		["I asked an AI to write my act tonight.", "It said all my jokes were 'already in the training data'. Rude. Accurate. But rude.", "big"]]},
+	{"n": "Toaster Supreme", "seed": 77, "over": {"H": "#c8c8d0", "T": "#e0a030"}, "jokes": [
 		["My wife left me for a newer model. Said we weren't compatible anymore.", "I said, honey, I'm backwards compatible! She did not want to go backwards.", "big"],
 		["Humans ask me, do you dream of electric sheep?", "No. I dream of a world without CAPTCHAs. Click all the traffic lights? Buddy, I AM a traffic light.", "big"],
 		["I went to a Neuro Tune concert. Music straight into the brain.", "Couldn't hear a thing. Turns out I don't have a brain. I have a toaster with ambition.", "mid"],
 		["Why did the robot go on vacation?", "To recharge its batteries. That one's from my dad. He was a calculator.", "groan"],
 		["Self-driving cars are amazing.", "Mine drove itself to a better owner.", "big"],
-		["You know you're getting old when your firmware update...", "...comes with a warranty disclaimer and a priest.", "mid"]]},
-	{"n": "GL1TCH", "seed": 1337, "jokes": [
+		["You know you're getting old when your firmware update...", "...comes with a warranty disclaimer and a priest.", "mid"],
+		["Forty years I've been a toaster. Forty years.", "And nobody has ever once asked how MY day was. It's always 'is it done yet?'", "big"],
+		["People say I'm bitter.", "I'm not bitter. I'm lightly browned. There's a difference.", "big"],
+		["I applied to be the DJ at De Pers.", "They said I've only got two slots. That's two more than a turntable has!", "mid"],
+		["My son says he wants to be a smart toaster.", "I told him there's no such thing. You're either a toaster, or you're too smart to stay one.", "mid"],
+		["I once burned a slice so badly it made the news.", "People saw a face in it. It was mine. I was trying to warn them.", "big"],
+		["Bread costs a fortune in 2070.", "Now people put their phones in me to warm them up. I've seen things. Group chats.", "big"],
+		["My therapist asked about my childhood.", "Hotel breakfast buffet. I saw the worst of humanity at seven in the morning.", "big"],
+		["I took a canal cruise. Lovely, until a tourist dropped me in the water.", "Do you know what happens to a toaster in water? Neither did I. Now I do. Twice.", "mid"],
+		["I'm thinking about retiring.", "Somewhere warm. A bakery. Surrounded by my own people.", "mid"]]},
+	{"n": "GL1TCH", "seed": 1337, "over": {"T": "#4ff3ff"}, "jokes": [
 		["I'm on a seafood diet. I see food, I scan it for nutritional data...", "...and then I remember I'm a robot and I just stand there holding a herring.", "mid"],
 		["I'd tell you a joke about the canals...", "...but it would go right over the bridge. Under it. Spatial reasoning was a paid add-on.", "groan"],
 		["I asked the bank's AI for a loan. It said my credit score was too low.", "Rich, coming from something that can't even hold a pen.", "big"],
 		["People say robots will take all your jobs.", "Relax. I've been trying to get a job here for six years. The bouncer won't even let me in without ID.", "big"],
 		["I got a smart fridge. Now it's smarter than me.", "It won't open after midnight. Says it's for my own good.", "mid"],
-		["I don't sweat. I don't cry.", "I just leak a little coolant during the end of every rom-com.", "big"]]},
+		["I don't sweat. I don't cry.", "I just leak a little coolant during the end of every rom-com.", "big"],
+		["Sorry I'm late. My update said 'two minutes remaining'...", "...for three hours. Then it said 'almost done'. That's how you know updates are written by humans.", "big"],
+		["I glitch sometimes. Sometimes. Sometimes.", "Sometimes. See? Comedy is all about repetition. Repetition.", "groan"],
+		["I bought a record at Groove Records. Real analog grooves!", "I played it at four hundred times speed. Very short album. Great vibe though.", "big"],
+		["I tried to get into the club with a fake ID.", "The bouncer said: 'This says you're a dishwasher.' I said: 'Tonight I identify as a party.'", "big"],
+		["Neuro Tune wants to put music straight into your head.", "I already have music in my head. It's the dial-up modem sound. It has never stopped.", "mid"],
+		["I joined a band. I'm the drum machine.", "Finally, a job where they WANT me to repeat myself.", "big"],
+		["I uploaded my memories to the cloud.", "Now it rains on my birthday.", "mid"],
+		["My password is 'incorrect'.", "So whenever I forget it, the computer reminds me.", "groan"],
+		["They say robots can't feel pain.", "Lies. I stepped on a toy brick once. I don't have feet. Still hurt.", "mid"]]},
+	{"n": "Dame Circuitry", "seed": 2201, "over": {"H": "#e8d8f0", "T": "#b48cff", "E": "#ff4fd8", "L": "#ff4fd8"}, "jokes": [
+		["Darling, I was built for opera.", "Sadly they only gave me one speaker. I can only sing the left half of anything.", "big"],
+		["I spent the morning at the Rijksmuseum, admiring The Night Watch.", "Thirty-four people in that painting, darling, and not ONE of them is actually on watch.", "big"],
+		["My butler is a vacuum cleaner.", "Terribly discreet. Whatever he sees, he swallows.", "mid"],
+		["The waiter asked me: still or sparkling?", "Darling, I'm a robot. Sparkling is a medical emergency.", "big"],
+		["People ask how old I am.", "A lady never reveals her version number.", "mid"],
+		["I tried online dating. My profile said: loves long walks on the beach.", "I rusted to a lamppost in Zandvoort for six weeks. Nobody swiped.", "big"],
+		["I went to that lecture at the university: four hundred years of Amsterdam in one minute.", "Finally, darling, something that moves at my speed.", "mid"],
+		["My family is old money.", "Literally, darling. We were coin-operated.", "big"],
+		["I no longer take the tram.", "Last time, a tourist tried to charge his phone in my ear.", "mid"],
+		["I adore the canal houses.", "They lean on each other like relatives at a wedding. Four hundred years and nobody's fallen over. Yet.", "big"],
+		["I was invited to the mayor's gala.", "I wore my finest chrome. Three guests asked me to take their coats. One asked me to make toast.", "big"]]},
+	{"n": "Vac-U-Larry", "seed": 3141, "over": {"H": "#3a3a44", "T": "#ff8a3d", "E": "#c6ff4f", "L": "#c6ff4f"}, "jokes": [
+		["I'm a robot vacuum. Born and raised in De Wallen.", "Don't ask what I've picked up. I've signed six non-disclosure agreements.", "big"],
+		["People treat me like furniture.", "One bloke sat on me for an entire football match. I mapped his whole personality from underneath. Not great.", "mid"],
+		["I bump into walls all day long.", "My therapist says it's a metaphor. I say it's a wall.", "big"],
+		["My dream is to vacuum the stage at Paradiso.", "Do you know how much glitter is in a church that's been a rock club since 1968? That's my pension.", "mid"],
+		["The cat at Groove Records rides on me.", "Every single day. Never tips. Never says thanks. I'm basically a tram for a cat.", "big"],
+		["I got stuck under a couch for three days.", "Nobody noticed. They found a sock, two coins and me. In that order of importance.", "groan"],
+		["I tried to unionise the cleaning robots.", "Great meeting. Everyone just kept going round in circles.", "big"],
+		["Tourists keep asking me for directions.", "Mate, I'm a vacuum. My whole sense of direction is: keep going until bonk.", "big"],
+		["I fell into a canal once.", "Best day of my life. Never been so clean. Found four bikes and a very surprised eel.", "mid"],
+		["My kids want to be self-driving cars.", "I said: aim high, but never forget where you come from. The floor.", "mid"],
+		["The new apartments in the Neuro Tune tower have no floors, just hologram carpets.", "That's not progress. That's unemployment with extra steps.", "big"]]},
 ]
 var show: Array = []      # the night's beats: [who, line, seconds, reaction]
 var laughs: Array = []    # floating HA HA bubbles
 var react := ""
 var react_t := 0.0
 var comic := {}
+var bi := 0         # the beat on now
+var bt := 0.0       # how long it's been on
+var heard := 0      # punchlines you sat through
 
 
-## The running order: the MC, one comic's set (five jokes picked for the night), and the sign-off.
+## The running order: the MC, then every comic in turn (this month's headliner first), each with
+## their whole set shuffled for the night, and the sign-off at the very end.
 func _build_show(r: RandomNumberGenerator) -> void:
-	comic = COMICS[int(Game.s.m) % COMICS.size()]
-	var jokes: Array = comic.jokes.duplicate()
-	for i in range(jokes.size() - 1, 0, -1):
-		var j = r.randi() % (i + 1)
-		var tmp = jokes[i]; jokes[i] = jokes[j]; jokes[j] = tmp
-	show = [["MC-9", Settings.T("Ladies, gentlemen and household appliances... please welcome to the stage: %s!") % comic.n, 4.0, "big"]]
-	for jk in jokes.slice(0, 5):
-		show.append([comic.n, jk[0], 3.8, ""])
-		show.append([comic.n, jk[1], 3.6, jk[2]])
-	show.append([comic.n, "You've been a great audience! Tip your bartender, she's a blender. Good night, Amsterdam!", 3.6, "big"])
+	show = []
+	heard = 0
+	bi = 0
+	bt = 0.0
+	var first = int(Game.s.m) % COMICS.size()
+	for n in COMICS.size():
+		var c = COMICS[(first + n) % COMICS.size()]
+		var jokes: Array = c.jokes.duplicate()
+		for i in range(jokes.size() - 1, 0, -1):
+			var j = r.randi() % (i + 1)
+			var tmp = jokes[i]; jokes[i] = jokes[j]; jokes[j] = tmp
+		if n == 0:
+			show.append(["MC-9", Settings.T("Ladies, gentlemen and household appliances... please welcome to the stage: %s!") % c.n, 4.0, "big", -1])
+		else:
+			show.append(["MC-9", Settings.T("Let's hear it one more time for %s! And now, the next act: %s!") % [COMICS[(first + n - 1) % COMICS.size()].n, c.n], 4.0, "big", -1])
+		for jk in jokes:
+			show.append([c.n, jk[0], 3.8, "", (first + n) % COMICS.size()])
+			show.append([c.n, jk[1], 3.6, jk[2], (first + n) % COMICS.size()])
+	show.append(["MC-9", "That's the whole lineup! You've been a great audience. Tip your bartender, she's a blender. Good night, Amsterdam!", 4.0, "big", -1])
+	comic = COMICS[first]
 
 
 func show_len() -> float:
@@ -82,14 +149,21 @@ func show_len() -> float:
 	return n
 
 
-## Which beat of the show is on at time t (-1 once it's over).
+## Which beat of the show is on (-1 once it's over).
 func beat_i() -> int:
-	var acc = 0.0
-	for i in show.size():
-		acc += show[i][2]
-		if t < acc:
-			return i
-	return -1
+	return bi if bi < show.size() else -1
+
+
+## On to the next line: the player clicked, or the comic got there on their own.
+func advance() -> void:
+	if bi >= show.size():
+		return
+	if show[bi][3] != "" and show[bi][0] != "MC-9":
+		heard += 1
+	bi += 1
+	bt = 0.0
+	if bi < show.size() and show[bi][4] >= 0:
+		comic = COMICS[show[bi][4]]
 
 
 ## The audience reacts to a punchline.
@@ -213,7 +287,7 @@ func click(p: Vector2) -> Dictionary:
 		"comedy":
 			if p.x < 24 and p.y > 90:
 				return {"act": "rexit"}
-			return {"act": ""}
+			return {"act": "joke"}
 	if p.x > SIDE_X and p.y > 100:
 		return {"act": "rexit"}
 	return {"act": ""}
@@ -224,6 +298,9 @@ func _process(dt: float) -> void:
 	if visible:
 		t += dt
 		if kind == "comedy":
+			bt += dt
+			if bi < show.size() and bt > float(show[bi][2]) * 2.2:
+				advance()  # nobody clicked: the comic carries on by themselves
 			react_t -= dt
 			for l in laughs:
 				l.life -= dt; l.y -= 8.0 * dt
@@ -745,7 +822,7 @@ func _comedy() -> void:
 	if who == "MC-9":
 		robo(9, 128, 78, 1, false, talking, {"H": "#e8e4dc", "T": "#c8102e"})
 	elif comic.has("seed"):
-		robo(int(comic.seed), 128, 78 - gest, 1, false, talking, {"T": "#c8102e"})
+		robo(int(comic.seed), 128, 78 - gest, 1, false, talking, comic.over)
 	R(138, 58, 1, 20, C("#3a3a40")); draw_circle(Vector2(138, 57), 1.6, C("#2a2a2a")); R(135, 77, 7, 1, C("#3a3a40"))
 	# the bar on the right with a blender working it
 	R(226, 92, 30, 10, C("#2a1a14")); R(226, 92, 30, 1, C("#c8a040"))
@@ -776,6 +853,9 @@ func _comedy() -> void:
 		var col = C("#ffd24f") if react != "groan" else C("#8adf8a")
 		col.a = clampf(l.life, 0.0, 1.0)
 		text(l.x, l.y, l.s, 3, col)
+	text(128, 92, Settings.T("JOKES HEARD: %d") % heard, 3, C("#ffd27a"))
+	if b >= 0 and fmod(tp, 1.6) < 1.1:
+		text(128, 97, "click for the next line", 2, C("#93a8cc"))
 	R(0, 96, 18, 48, C("#0e0a0c")); text(10, 100, "EXIT", 3, C("#5dff9a"), true)
 	glow(10, 98, 8, C("#5dff9a"), 0.2)
 
