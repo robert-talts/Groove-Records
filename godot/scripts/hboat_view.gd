@@ -242,24 +242,36 @@ func _draw() -> void:
 
 
 ## A string of prayer flags hung across the top of a window, in the Buddhist flag's colours
-## (blue, yellow, red, white, orange) you see at temples in Thailand. They sway in the draught.
+## (blue, yellow, red, white, orange) you see at temples in Thailand, each with a Thai blessing:
+## สุข happiness, รัก love, บุญ merit, ชัย victory, ใจ heart. They sway in the draught.
+const THAI_FONT := preload("res://art/fonts/noto_sans_thai_700.woff2")
+const FLAG_WORDS := ["สุข", "รัก", "บุญ", "ชัย", "ใจ"]
+const FLAG_COLS := [["#2a5ad8", "#f4f1e8"], ["#ffc21a", "#8a1a1a"], ["#e0283a", "#fff4e0"], ["#f4f1e8", "#2a4ab8"], ["#ff8a1a", "#3a1408"]]
+
+
 func _prayer_flags(wx: float) -> void:
-	var cols = [C("#2a5ad8"), C("#ffc21a"), C("#e0283a"), C("#f4f1e8"), C("#ff8a1a")]
+	var base: Vector2 = get_meta("tx", Vector2.ZERO)
 	var x0 = wx - 1.0
 	var x1 = wx + 45.0
-	var n = 9
-	for k in n + 1:
-		var u = float(k) / n
-		var x = lerpf(x0, x1, u)
-		var y = 18.0 + sin(u * PI) * 3.0  # the string sags in the middle
-		if k < n:
-			var u2 = float(k + 1) / n
-			draw_line(Vector2(x, y), Vector2(lerpf(x0, x1, u2), 18.0 + sin(u2 * PI) * 3.0), C("#d8c8a8"), 0.5)
-		if k == 0 or k == n:
-			continue
-		var sway = sin(tp * 1.7 + k * 0.9 + wx * 0.1) * 0.6
-		Rf(x - 1.5 + sway, y + 0.5, 3.0, 4.0, cols[k % cols.size()])
-		Rf(x - 1.5 + sway, y + 0.5, 3.0, 0.5, Color(1, 1, 1, 0.25))
+	var sag = func(xx: float) -> float: return 17.5 + sin((xx - x0) / (x1 - x0) * PI) * 2.5
+	for k in 12:
+		var xa = lerpf(x0, x1, k / 12.0)
+		var xb = lerpf(x0, x1, (k + 1) / 12.0)
+		draw_line(Vector2(xa, sag.call(xa)), Vector2(xb, sag.call(xb)), C("#d8c8a8"), 0.5)
+	var fs = int(4.2 * TS)
+	for k in 5:
+		var fx = wx + 2.0 + k * 9.0
+		var fy = sag.call(fx + 3.5)
+		var sway = sin(tp * 1.7 + k * 0.9 + wx * 0.1) * 0.5
+		var col = FLAG_COLS[(k + int(wx)) % FLAG_COLS.size()]
+		Rf(fx + sway, fy + 0.5, 7.0, 8.0, C(col[0]))
+		Rf(fx + sway, fy + 0.5, 7.0, 0.6, Color(1, 1, 1, 0.3))
+		Rf(fx + sway, fy + 7.9, 7.0, 0.6, Color(0, 0, 0, 0.25))
+		var word: String = FLAG_WORDS[(k + int(wx / 10.0)) % FLAG_WORDS.size()]
+		var tw = THAI_FONT.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x / TS
+		draw_set_transform(base + Vector2(fx + sway + 3.5 - tw / 2.0, fy + 6.2), 0, Vector2(1.0 / TS, 1.0 / TS))
+		draw_string(THAI_FONT, Vector2.ZERO, word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, C(col[1]))
+		draw_set_transform(base)
 
 
 func _tv(x: float, y: float) -> void:
