@@ -11,8 +11,8 @@ const DIST := {
 		"trees": [20, 168, 378, 545, 650, 790, 935, 1076, 1180], "lamps": [-250, -150, -40, 95, 236, 452, 580, 680, 860, 1128, 1236], "racks": [600, 835, 1050], "tram": 1004.0},
 	"wallen": {"n": "De Wallen", "x0": 440.0, "x1": 1440.0, "blocks": [[960, 1068], [1110, 1200], [1260, 1360]],
 		"trees": [545, 790, 1400], "lamps": [470, 580, 680, 860, 1100, 1236, 1395], "racks": [835], "tram": 1225.0},
-	"edge": {"n": "Edge of town", "x0": 1240.0, "x1": 2260.0, "blocks": [[1580, 1696], [1730, 1970], [2010, 2160]],
-		"trees": [1290, 1440, 1545, 2210], "lamps": [1270, 1395, 1500, 1712, 1990, 2180], "racks": [1480], "tram": 1350.0},
+	"edge": {"n": "Edge of town", "x0": 1240.0, "x1": 2260.0, "blocks": [[1454, 1570], [1580, 1696], [1730, 1970], [2010, 2160]],
+		"trees": [1290, 2210], "lamps": [1270, 1395, 1712, 1990, 2180], "racks": [1300], "tram": 1350.0},
 	"museum": {"n": "Museumplein", "x0": 600.0, "x1": 1640.0, "blocks": [[860, 1010], [1390, 1540]],
 		"trees": [1560, 1610], "lamps": [620, 850, 1028, 1360, 1550, 1620], "racks": [1050], "tram": 1046.0},
 }
@@ -53,7 +53,7 @@ var avond_x := 1217.0      # the corner night shop that sells vending stock
 const VGM_POST := 762.0   # the fingerpost to the Van Gogh Museum
 const KIOSK_X := 700.0    # the New York style newsstand
 const CLUB_BAY := 1372.0  # a marked parking bay outside the club (De Wallen)
-const GARAGE_X := 1508.0  # the mechanic at the edge of town
+const GARAGE_X := 1480.0  # Garage Pistons at the edge of town: the open bay
 const VGM_BANNER := 940.0  # the museum's banner hung on a facade
 # the canal road, between the pavement and the bike lane: westbound lane on top, eastbound below
 const ROAD_TOP := 117.0
@@ -652,8 +652,8 @@ func spots() -> Array:
 		for st in STALLS:
 			a.append({"id": "market", "x": float(st[0]), "y0": 80, "y1": 114})
 	a += [{"id": "museum", "x": 935.0, "y0": 40, "y1": 106}, 
-		{"id": "warehouse", "x": 1850.0, "y0": 50, "y1": 106}, {"id": "tower", "x": 2085.0, "y0": 10, "y1": 106}, {"id": "scrap", "x": 1440.0, "y0": 80, "y1": 114},
-		{"id": "garage", "x": GARAGE_X, "y0": 60, "y1": 112}]
+		{"id": "warehouse", "x": 1850.0, "y0": 50, "y1": 106}, {"id": "tower", "x": 2085.0, "y0": 10, "y1": 106}, {"id": "scrap", "x": 1426.0, "y0": 80, "y1": 114},
+		{"id": "garage", "x": GARAGE_X, "y0": 20, "y1": 112}, {"id": "garage", "x": 1512.0, "y0": 20, "y1": 112}, {"id": "garage", "x": 1552.0, "y0": 20, "y1": 112}]
 	a = a.filter(func(sp): return SPOT_D.get(sp.id, "canal") == district)
 	a.append({"id": "tram", "x": float(DIST[district].tram), "y0": 76, "y1": 114})
 	if district == "canal":
@@ -854,6 +854,7 @@ func _draw() -> void:
 			_museum_front(night)
 			_uva_front(night)
 		"edge":
+			_garage(night)
 			_races_front(night)
 			_warehouse_front(night)
 			_tower_front(night)
@@ -923,8 +924,8 @@ func _draw() -> void:
 		for sh in SHOPPERS:
 			items.append([sh[1], _shopper.bind(sh)])
 	elif district == "edge":
-		items.append([112, _scrap_stall.bind(1440.0, night)])
-		items.append([103, _garage.bind(night)])
+		items.append([112, _scrap_stall.bind(1426.0, night)])
+		items.append([103, _garage_apron.bind(night)])
 	items.append([104, _tram_stop.bind(float(DIST[district].tram), night)])
 	for bx in range(200, int(SW), 130):
 		items.append([122, func():
@@ -2806,28 +2807,127 @@ func _shopper(sh: Array) -> void:
 
 
 ## A scrap trader's table at the edge of town: old decks, speaker cones, crates of records.
-## Garage Pistons: a roll-up door half open on a car on the lift, a robot mechanic, stacked tyres
-## and an oil-stained apron.
+## Garage Pistons: a two-storey Dutch repair garage. A clad upper floor and painted block below,
+## a roof sign, the open service bay with a car up on a two-post lift (the robot mechanic welding
+## underneath), a second bay with its roller shutter down, the office with an OPEN sign, and
+## tyres, oil drums and an air pump outside.
 func _garage(night: bool) -> void:
-	var x = GARAGE_X - 18.0
-	R(x, 64, 36, 44, C("#3a3a44")); R(x, 64, 36, 1, C("#5a5a68"))
-	R(x + 2, 66, 32, 7, C("#14141c")); text(x + 18, 71.5, "PISTONS", 3, C("#ff8a3d"), true, 30, C("#ff5a1a") if night else null)
-	# the roll-up door, half open, with the lift and a car inside
-	R(x + 3, 76, 30, 32, C("#0e0e14"))
-	for k in 5:
-		R(x + 3, 76 + k * 2, 30, 1, C("#5a5a68") if k % 2 == 0 else C("#4a4a56"))
-	R(x + 6, 98, 24, 2, C("#c8a040")); R(x + 10, 92, 16, 6, C("#2a6ad8")); R(x + 12, 89, 10, 3, C("#2a6ad8"))
-	draw_circle(Vector2(x + 13, 98), 1.6, C("#141418")); draw_circle(Vector2(x + 23, 98), 1.6, C("#141418"))
-	# the robot mechanic with a wrench
-	var bob = 1.0 if int(tp * 2.0) % 2 else 0.0
-	R(x + 30, 96 - bob, 5, 5, C("#c8d0dc")); R(x + 31, 97 - bob, 3, 1, C("#4ff3ff")); R(x + 30, 101, 5, 6, C("#ff8a3d"))
-	R(x + 35, 99 + bob, 3, 1, C("#9aa6b8"))
-	# tyres stacked by the door and an oil stain on the apron
+	var x = 1454.0
+	var w = 116.0
+	# the building: corrugated cladding up top, painted concrete block below, a parapet on the flat roof
+	R(x, 30, w, 70, C("#86868a"))
+	R(x, 30, w, 22, C("#3a4a5c"))
+	for cx in range(int(x), int(x + w), 3):
+		R(cx, 30, 1, 22, C("#2e3c4c"))
+	for by in range(54, 100, 4):
+		R(x, by, w, T, C("#74747a"))
+		var off = 0 if (by / 4) % 2 == 0 else 4
+		for bx in range(int(x) + off, int(x + w), 8):
+			Rf(bx, by, T, 4, C("#74747a"))
+	R(x - 1, 27, w + 2, 3, C("#4a4a52")); R(x - 1, 27, w + 2, T, C("#6a6a72"))
+	# upstairs windows (the parts store), one lit at night
 	for k in 3:
-		R(x - 5, 100 - k * 3, 6, 3, C("#1a1a1e")); R(x - 3, 101 - k * 3, 2, 1, C("#3a3a42"))
-	Rf(x + 6, 108, 18, 2, Color(0.05, 0.05, 0.08, 0.5))
+		var wx = x + 54 + k * 18
+		R(wx, 34, 12, 9, C("#1a1e26")); R(wx + 1, 35, 10, 7, (C("#ffd27a") if k == 1 else C("#2a3446")) if night else C("#8aa8c8"))
+		R(wx + 6, 35, T, 7, C("#1a1e26"))
+	# the roof sign: a piston in a gear, and the name
+	var sx = x + 8
+	R(sx, 10, 44, 17, C("#14141c")); R(sx, 10, 44, 1, C("#ff8a3d")); R(sx, 26, 44, 1, C("#ff8a3d"))
+	R(sx + 10, 27, 1, 3, C("#3a3a42")); R(sx + 34, 27, 1, 3, C("#3a3a42"))
+	draw_arc(Vector2(sx + 7, 18), 4.5, 0, TAU, 14, C("#c8d0dc"), 1.0)
+	for g in 6:
+		var ga = g * TAU / 6.0 + tp * 0.4
+		Rf(sx + 7 + cos(ga) * 5.5 - 0.5, 18 + sin(ga) * 5.5 - 0.5, 1, 1, C("#c8d0dc"))
+	R(sx + 6, 15, 2, 4, C("#ff8a3d")); R(sx + 5, 14, 4, 1, C("#ff8a3d"))
+	text(sx + 28, 17.5, "GARAGE", 4, C("#e8e4dc"), true, 28)
+	text(sx + 28, 23.5, "PISTONS", 4, C("#ff8a3d"), true, 28, C("#ff5a1a") if night else null)
+	# the fascia over the bays
+	R(x + 2, 46, 86, 6, C("#1a2a5a")); text(x + 45, 50.5, "APK · BANDEN · REPARATIE · ROBO-SERVICE 24/7", 2, C("#ffd24f"), true, 82)
+	# bay 1: open, with the lift, a car up on it, tools and the mechanic
+	var b1 = x + 4
+	R(b1, 54, 42, 46, C("#26262c"))
+	R(b1, 54, 42, 4, C("#5a5a62")); R(b1, 57, 42, T, C("#3a3a42"))  # the rolled-up shutter's housing
+	var lit = 1.0 if night else 0.75
+	for tk in 2:
+		Rf(b1 + 6 + tk * 18, 59, 12, 1, Color(0.95, 1.0, 1.0, lit))
+	draw_colored_polygon(PackedVector2Array([Vector2(b1 + 2, 60), Vector2(b1 + 40, 60), Vector2(b1 + 42, 100), Vector2(b1, 100)]), Color(0.85, 0.95, 1.0, 0.07 if night else 0.04))
+	R(b1 + 3, 62, 15, 10, C("#5a4a3a"))  # the pegboard, with tools hung on it
+	for tl in [[5, 63, 1, 6], [8, 63, 1, 5], [11, 64, 2, 1], [11, 66, 2, 1], [14, 63, 1, 7], [16, 64, 1, 4]]:
+		R(b1 + tl[0], tl[1], tl[2], tl[3], C("#c8d0dc"))
+	R(b1 + 32, 84, 8, 16, C("#c8102e")); R(b1 + 32, 84, 8, 1, C("#e84a5a"))  # the tool chest
+	for dr in 4:
+		R(b1 + 33, 87 + dr * 3, 6, T, C("#7a0a1a"))
+	R(b1 + 22, 92, 6, 8, C("#4a5a3a")); draw_arc(Vector2(b1 + 25, 91), 3, PI, TAU, 6, C("#1a1a1e"), 1.0)  # a compressor and its hose
+	# the two-post lift and a hatchback up on it, seen from the side
+	for px in [b1 + 4, b1 + 38]:
+		R(px, 64, 2, 36, C("#ffd24f")); R(px, 64, 2, 1, C("#c8a020"))
+	R(b1 + 6, 74, 32, 1, C("#9aa0b0"))
+	var car_y = 61.0
+	R(b1 + 7, car_y + 4, 30, 6, C("#2a6ad8")); R(b1 + 12, car_y, 18, 5, C("#2a6ad8")); R(b1 + 13, car_y + 1, 7, 3, C("#9ac8e8")); R(b1 + 21, car_y + 1, 7, 3, C("#9ac8e8"))
+	R(b1 + 7, car_y + 10, 30, 1, C("#14141a"))
+	draw_circle(Vector2(b1 + 12, car_y + 11), 2.6, C("#141418")); draw_circle(Vector2(b1 + 12, car_y + 11), 1.0, C("#9aa0b0"))
+	draw_circle(Vector2(b1 + 31, car_y + 11), 2.6, C("#141418")); draw_circle(Vector2(b1 + 31, car_y + 11), 1.0, C("#9aa0b0"))
+	# the robot mechanic underneath, welding: sparks every few seconds
+	var weld = fmod(tp, 3.0) < 1.2
+	robo(808, b1 + 21, 99, 1, false, false, {"H": "#ff8a3d", "B": "#2a3a5a", "T": "#2a3a5a"})
+	R(b1 + 26, 73, 1, 5, C("#9aa0b0"))  # the torch, reaching up to the exhaust
+	if weld:
+		Rf(b1 + 26, 72, 2, 1, C("#e8f4ff"))
+		glow(b1 + 26, 72, 6, C("#9ad8ff"), 0.5)
+		for k in 6:
+			var q = fmod(tp * 3.0 + k * 0.37, 1.0)
+			Rf(b1 + 26 + (k - 3) * q * 3.0, 72 + q * q * 16.0, 1, 1, C("#ffd24f") if k % 2 else C("#ff8a3d"))
+	# hazard stripes on the door frame
+	for side in [b1 - 2, b1 + 42]:
+		for k in 12:
+			R(side, 54 + k * 4, 2, 4, C("#ffd24f") if k % 2 == 0 else C("#1a1a1e"))
+	# bay 2: roller shutter down, a little row of windows
+	var b2 = x + 50
+	R(b2, 54, 36, 46, C("#a0a0a6"))
+	for ry in range(56, 100, 2):
+		R(b2, ry, 36, T, C("#7a7a80"))
+	for k in 4:
+		R(b2 + 3 + k * 8, 72, 6, 3, C("#2a3446"))
+	text(b2 + 18, 90, "BAY 2", 2, C("#4a4a52"))
+	for side in [b2 - 2, b2 + 36]:
+		for k in 12:
+			R(side, 54 + k * 4, 2, 4, C("#ffd24f") if k % 2 == 0 else C("#1a1a1e"))
+	# the office: glass door, a window with blinds and an OPEN sign, a little nameplate
+	var of = x + 90
+	R(of, 60, 24, 40, C("#5a5a62"))
+	R(of + 2, 70, 10, 30, C("#1a1e26")); R(of + 3, 71, 8, 29, C("#4a6a8a") if not night else C("#ffe9a8").darkened(0.35)); R(of + 10, 84, 1, 3, C("#c8d0dc"))
+	R(of + 13, 62, 10, 22, C("#1a1e26")); R(of + 14, 63, 8, 20, C("#8aa8c8") if not night else C("#ffe9a8").darkened(0.2))
+	for bl in range(64, 82, 2):
+		Rf(of + 14, bl, 8, T, Color(0.9, 0.9, 0.85, 0.45))
+	var on = int(tp * 1.2) % 5 != 0
+	R(of + 14, 74, 8, 4, C("#14141c")); text(of + 18, 77.3, "OPEN", 1, C("#ff3a5a") if on else C("#5a1a2a"), true, 7.0)
+	R(of + 3, 64, 8, 4, C("#e8e4dc")); text(of + 7, 67, "KANTOOR", 1, C("#2a2a32"), true, 7.0)
+	# outside: stacked tyres, a tyre rack, oil drums and the air pump
+	for k in 5:
+		R(x - 6, 96 - k * 4, 8, 4, C("#1a1a1e")); R(x - 4, 97 - k * 4, 4, 1, C("#3a3a42")); R(x - 6, 96 - k * 4, 8, T, C("#2a2a30"))
+	for k in 2:
+		R(x + 114 + k * 5, 90, 4, 10, C("#2a5aa8")); R(x + 114 + k * 5, 92, 4, 1, C("#1a3a78")); R(x + 114 + k * 5, 97, 4, 1, C("#1a3a78")); R(x + 114 + k * 5, 90, 4, T, C("#4a7ac8"))
+	R(x + 88, 82, 3, 18, C("#c8102e")); R(x + 87, 82, 5, 4, C("#e8e4dc")); R(x + 88, 83, 3, 1, C("#2a2a32"))
+	draw_arc(Vector2(x + 91, 92), 3, -PI * 0.5, PI * 0.5, 6, C("#1a1a1e"), 1.0)
 	if night:
-		glow(x + 18, 70, 14, C("#ff8a3d"), 0.2)
+		glow(sx + 22, 18, 26, C("#ff8a3d"), 0.25)
+		glow(b1 + 21, 70, 24, C("#d8f4ff"), 0.25)
+		signs.append([sx + 22, 18, C("#ff8a3d")]); signs.append([of + 18, 76, C("#ff3a5a")])
+
+
+## In front of the garage on the pavement: an oil stain, a hose, and an APK board.
+func _garage_apron(night: bool) -> void:
+	var x = 1454.0
+	var base: Vector2 = get_meta("tx", Vector2.ZERO)
+	for blob in [[18, 104, 4.0], [24, 105, 3.0], [14, 105, 2.5], [29, 104, 2.0]]:
+		draw_set_transform(base + Vector2(x + blob[0], blob[1]), 0, Vector2(blob[2], blob[2] * 0.4))
+		draw_circle(Vector2.ZERO, 1, Color(0.05, 0.05, 0.1, 0.28))
+	draw_set_transform(base)
+	Rf(x + 22, 104, 3, T, Color(0.6, 0.3, 0.8, 0.25))  # a rainbow sheen on the oil
+	R(x + 98, 101, 9, 9, C("#e8e4dc")); R(x + 98, 101, 9, 1, C("#c8102e"))
+	text(x + 102.5, 104.5, "APK", 2, C("#c8102e"), true, 8.0)
+	text(x + 102.5, 108, "€49,-", 1, C("#2a2a32"), true, 8.0)
+	R(x + 99, 110, 1, 2, C("#3a3a42")); R(x + 105, 110, 1, 2, C("#3a3a42"))
 
 
 func _scrap_stall(x: float, night: bool) -> void:
