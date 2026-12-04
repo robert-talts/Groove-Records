@@ -11,6 +11,7 @@ const ParkView := preload("res://scripts/park_view.gd")
 const Districts := preload("res://scripts/districts.gd")
 const Dj := preload("res://scripts/dj.gd")
 const LabelBiz := preload("res://scripts/label.gd")
+const Newsstand := preload("res://scripts/newsstand.gd")
 const ClubView := preload("res://scripts/club_view.gd")
 const HboatView := preload("res://scripts/hboat_view.gd")
 const Activities := preload("res://scripts/activities.gd")
@@ -957,6 +958,8 @@ func _spot(id: String) -> void:
 			"Van Gogh lived in Paris, Arles and Saint-Remy, but Amsterdam got the paintings. Lucky canal."].pick_random(), false)
 	elif id == "bench":
 		Game.say("You sit and watch the boats drift by.", false)
+	elif id == "kiosk":
+		Newsstand.open(self)
 	elif id == "board":
 		if Game.s.done.has("fly" + str(Game.s.m)):
 			Game.say("Your flyers are already up this month.", false)

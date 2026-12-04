@@ -107,6 +107,7 @@ The street is a **ring of four districts**, Stardew-style. Walk off either end o
 | Fishing | The canal | Line tension; rare catches |
 | Robot chess | Canal park | Playable chess against bots |
 | Vending machines | Six spots on the canal | Buy, stock (from the avondwinkel) and collect income |
+| Newsstand | The canal, by the Van Gogh fingerpost | A New York style kiosk with three monthly mini magazines (Vinyl Weekly, Gracht Gazette, free Neuro News). They're generated from your game: charts, your shop, label artists, DJ rank, the club, Neuro Tune, the weather. Read full screen, flipping through a cover, three illustrated articles and an ad. Vinyl Weekly's insider column names next year's fastest-rising genre. |
 | Houseboat | The canal | Live aboard, steer it, upgrade the cabin |
 | Coffeeshop | De Wallen | Smoking gives a wavy screen effect |
 | Club ownership | De Wallen | Buy the club: entry price, bar stock, staff, theme nights, balcony |

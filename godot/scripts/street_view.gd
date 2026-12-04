@@ -43,6 +43,7 @@ const VEND_SPR := ["#e0c060", "#ff4fd8", "#4ff3ff", "#5dff9a", "#ff4fd8", "#e0c0
 ## Canal elms along the pavement (they change with the seasons).
 var avond_x := 1217.0      # the corner night shop that sells vending stock
 const VGM_POST := 762.0   # the fingerpost to the Van Gogh Museum
+const KIOSK_X := 700.0    # the New York style newsstand
 const VGM_BANNER := 940.0  # the museum's banner hung on a facade
 # the canal road, between the pavement and the bike lane: westbound lane on top, eastbound below
 const ROAD_TOP := 117.0
@@ -642,6 +643,7 @@ func spots() -> Array:
 	a = a.filter(func(sp): return SPOT_D.get(sp.id, "canal") == district)
 	a.append({"id": "tram", "x": float(DIST[district].tram), "y0": 76, "y1": 114})
 	if district == "canal":
+		a.append({"id": "kiosk", "x": KIOSK_X, "y0": 80, "y1": 112})
 		for i in Game.VENDS.size():
 			a.append({"id": "vend" + str(i), "x": Game.VENDS[i][0] + 7.0, "y0": 78, "y1": 106})
 		for i in CHESS_X.size():
@@ -928,6 +930,8 @@ func _draw() -> void:
 		items.append([113, _clog])
 	if district == "canal" and absf(VGM_POST - cam_x - VW / 2.0) < VW:
 		items.append([112, _vgm_post])
+	if district == "canal" and absf(KIOSK_X - cam_x - VW / 2.0) < VW:
+		items.append([111, _kiosk.bind(night)])
 	for rx in [PX0 + 10.0, SW - 10.0]:
 		if absf(rx - cam_x - VW / 2.0) < VW:
 			items.append([110, _ring_sign.bind(rx, 1.0 if rx > PX0 + 20.0 else -1.0)])
@@ -1823,6 +1827,37 @@ func _ring_sign(x: float, d: float) -> void:
 	var nb = RING[posmod(RING.find(district) + (1 if d > 0 else -1), RING.size())]
 	text(x + 1, 96.2, String(Settings.T(DIST[nb].n)).to_upper(), 2, C("#e8f4ff"), true, 22)
 	R(x - 1, 99, 4, 2, C("#e8f4ff"))
+
+
+## A New York style newsstand: a green box kiosk with a striped awning, magazines pinned up all
+## over the front, newspaper bundles at its feet and a robot vendor in the window.
+func _kiosk(night: bool) -> void:
+	var x = KIOSK_X - 13.0
+	Rf(x - 1, 111, 28, 1, Color(0, 0, 0, 0.35))
+	R(x, 86, 26, 25, C("#1e4a32")); R(x, 86, 26, 1, C("#2e6a48")); R(x + 25, 86, 1, 25, C("#14321f"))
+	# the awning: green and white stripes, overhanging the front
+	for k in 7:
+		R(x - 2 + k * 4, 82, 4, 4, C("#2a7a4a") if k % 2 == 0 else C("#e8e4dc"))
+	R(x - 2, 86, 30, 1, C("#14321f"))
+	# NEWS on top
+	R(x + 5, 76, 16, 6, C("#14321f")); text(x + 13, 81, "NEWS", 3, C("#ffd24f"), true, 14, C("#ffb24f") if night else null)
+	# the window with the robot vendor doing a crossword
+	R(x + 3, 88, 20, 8, C("#0c1810"))
+	R(x + 10, 90, 6, 5, C("#9aa6b8")); R(x + 11, 91, 4, 1, C("#0a0a14")); R(x + 11 + int(tp) % 3, 91, 1, 1, C("#4ff3ff"))
+	R(x + 12, 89, 1, 1, C("#9aa6b8"))
+	# magazines pinned all over the front, in their neon colours
+	var cols = ["#ff4fd8", "#4ff3ff", "#ffd27a", "#c6ff4f", "#ff8a3d", "#f4f1e8"]
+	for row in 2:
+		for k in 6:
+			var mx = x + 1 + k * 4
+			var my = 98 + row * 6
+			R(mx, my, 3, 5, C(cols[(k + row * 2) % cols.size()]))
+			R(mx, my + 1, 3, 1, Color(0, 0, 0, 0.35))
+	# bundles of newspapers on the pavement, tied with string
+	for k in 2:
+		R(x - 4 + k * 30, 106, 5, 5, C("#e8e4dc")); R(x - 4 + k * 30, 108, 5, 1, C("#8a7a5a"))
+	if night:
+		glow(x + 13, 79, 12, C("#ffd24f"), 0.25)
 
 
 ## An Amsterdam fingerpost: black post, white arms with red lettering, pointing the way to the
