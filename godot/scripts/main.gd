@@ -15,6 +15,7 @@ const Newsstand := preload("res://scripts/newsstand.gd")
 const ClubView := preload("res://scripts/club_view.gd")
 const HboatView := preload("res://scripts/hboat_view.gd")
 const Rooms := preload("res://scripts/rooms.gd")
+const GigCut := preload("res://scripts/gig_cut.gd")
 const Activities := preload("res://scripts/activities.gd")
 const Lighting := preload("res://scripts/lighting.gd")
 const Cutscene := preload("res://scripts/cutscene.gd")
@@ -103,6 +104,8 @@ var thump_t := 0.0
 var hboat
 var room          # the walk-in rooms: lecture hall, Van Gogh gallery, Neuro Tune lobby
 var room_sub: Label
+var gig  # the comic-book intro before a live band night
+var club_gain_on := false
 var room_from := 0.0
 var room_slide := -1
 var act
@@ -225,6 +228,7 @@ func _ready() -> void:
 	hboat = HboatView.new(); hboat.pl = pl; world.add_child(hboat)
 	room = Rooms.new(); room.pl = pl; room.visible = false; world.add_child(room)
 	cutscene = Cutscene.new(); cutscene.visible = false; world.add_child(cutscene)
+	gig = GigCut.new(); gig.visible = false; world.add_child(gig)
 	lighting = Lighting.new()
 	world.add_child(lighting)
 	fx_layer = Node2D.new()
@@ -406,7 +410,10 @@ func _process(dt: float) -> void:
 	hboat.visible = pl.scene == "hboat"
 	room.visible = pl.scene == "room"
 	_room_tick(dt)
+	_club_volume()
 	cutscene.visible = story != null and cutscene.art != "open"
+	if gig.visible:
+		club.visible = false
 	if cutscene.visible:
 		shop.visible = false; street.visible = false; casino.visible = false; hboat.visible = false; club.visible = false; park.visible = false; room.visible = false
 	if pl.scene == "out" and not title_mode and cine == null:
@@ -448,9 +455,9 @@ func _process(dt: float) -> void:
 	var win = get_window().size
 	post_rect.material.set_shader_parameter("cell", SCALE * minf(win.x / 1280.0, win.y / 720.0))
 	water_rect.visible = S.reflections and pl.scene == "out"
-	var view = cutscene if cutscene.visible else {"in": shop, "out": street, "casino": casino, "hboat": hboat, "club": club, "park": park, "room": room}[pl.scene]
+	var view = gig if gig.visible else cutscene if cutscene.visible else {"in": shop, "out": street, "casino": casino, "hboat": hboat, "club": club, "park": park, "room": room}[pl.scene]
 	var room_off = Vector2(0 if pl.scene == "out" and not cutscene.visible else Pix.ROOM_OX, 0)
-	for v in [shop, casino, club, hboat, park, room, cutscene]:
+	for v in [shop, casino, club, hboat, park, room, cutscene, gig]:
 		v.position.x = Pix.ROOM_OX
 	fx_layer.position = room_off
 	side.visible = room_off.x > 0
@@ -640,6 +647,8 @@ func _update_player(dt: float) -> void:
 			_leave_park()
 		elif pl.scene == "club" and k.x < 0 and pl.pos.x <= 9:
 			_leave_club()
+		elif pl.scene == "club" and Game.s.club.get("balcony", false) and _balcony_key(k):
+			_arrive_with({"act": "stairs"})
 		elif pl.scene == "hboat" and k.x > 0 and pl.pos.x >= 245:
 			_leave_hb()
 		elif pl.scene == "room" and _room_key_exit(k):
@@ -879,10 +888,10 @@ func _arrive_with(a: Dictionary) -> void:
 		"dealer": _dealer_offer()
 		"stairs":
 			pl.balcony = not pl.get("balcony", false)
-			pl.pos = Vector2(34, 57) if pl.balcony else Vector2(34, 100)
+			pl.pos = Vector2(64, 57) if pl.balcony else Vector2(34, 100)
 			pl.path = []
 			if pl.balcony:
-				Game.say("You climb up to the balcony. The whole floor is moving below you.", false)
+				Game.say("You climb up to the balcony. The whole floor is moving below you. (Arrow keys walk the rail; down at the stairs takes you back.)", false)
 		"bar": _club_bar()
 		"dj": Dj.open(self)
 		"forsale": _club_offer()
@@ -1028,7 +1037,12 @@ func _go_club() -> void:
 	if Music.on and Music.station != 3:
 		club_prev_station = Music.station
 		Music.tune(3 - Music.station, Music.n_stations())
-	if C.owned:
+	if String(Game.s.get("club_event", "")) == "band":
+		if not Game.s.get("club_band_seen", false):
+			Game.s.club_band_seen = true
+			gig.play(String(Game.s.get("club_band", "The Drifters")), String(C.name))
+		Game.say(Settings.T("%s are live on stage tonight. No DJ, all volume.") % String(Game.s.get("club_band", "")), false)
+	elif C.owned:
 		Game.say(Settings.T("Welcome back to %s. The floor's packed.") % C.name, false)
 	elif int(C.seen) == 1:
 		Game.say(Settings.T("The bass hits you before the door even closes. %s is packed wall to wall.") % C.name, false)
@@ -1227,6 +1241,28 @@ func leave_room(early := false) -> void:
 	Sfx.play("door", -6)
 
 
+## The club balcony with the keys: up at the foot of the stairs climbs, down at the top comes back down.
+func _balcony_key(k: Vector2) -> bool:
+	if pl.get("balcony", false):
+		return k.y > 0 and pl.pos.x >= 58
+	return k.y < 0 and pl.pos.x >= 24 and pl.pos.x <= 50 and pl.pos.y <= 101
+
+
+## The club gets louder the closer you are to the speaker stacks either side of the stage.
+func _club_volume() -> void:
+	var base = linear_to_db(maxf(0.001, float(Settings.d.music_vol))) - 4.0
+	if pl.scene != "club" or gig.visible:
+		if club_gain_on:
+			club_gain_on = false
+			Music.set_gain(base)
+		return
+	club_gain_on = true
+	var p: Vector2 = pl.pos
+	var d = minf(p.distance_to(Vector2(85, 70)), p.distance_to(Vector2(171, 70)))
+	var near = 1.0 - clampf((d - 14.0) / 150.0, 0.0, 1.0)
+	Music.set_gain(base - 12.0 + near * 15.0)
+
+
 ## Leaving with the keys: walk out of the exit, or any key out of your lecture seat.
 func _room_key_exit(k: Vector2) -> bool:
 	match room.kind:
@@ -1367,6 +1403,11 @@ func _dismount() -> void:
 
 func _unhandled_input(e: InputEvent) -> void:
 	var press = (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT) or (e is InputEventKey and e.pressed and not e.echo) or (e is InputEventJoypadButton and e.pressed)
+	if gig.visible:
+		if press and gig.t > 0.4:
+			gig.visible = false
+		get_viewport().set_input_as_handled()
+		return
 	if story != null and overlay == null:
 		if press:
 			if (e is InputEventKey and e.keycode == KEY_ESCAPE) or (e is InputEventJoypadButton and e.button_index == JOY_BUTTON_B):

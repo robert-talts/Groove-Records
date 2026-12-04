@@ -81,13 +81,16 @@ func _draw() -> void:
 			var cy = 54 + k * 13
 			var cr = 6.0 + pulse * 1.0
 			draw_circle(Vector2(sx + 11, cy), cr, C("#1a1a24")); draw_circle(Vector2(sx + 11, cy), 2.5, C("#2e2e3c"))
-	R(108, 64, 40, 14, C("#141824")); R(108, 64, 40, 1, C("#9aa6b8"))
-	for d in [116, 140]:
-		draw_set_transform(Vector2(d, 64), 0, Vector2(1, 0.33))
-		draw_circle(Vector2.ZERO, 4.2, C("#0c0c10")); draw_circle(Vector2.ZERO, 1.2, C("#ff4fd8"))
-		draw_set_transform(Vector2.ZERO)
-	_robot_dj(128, 64, b)
-	if Game.s.club.owned and int(Game.s.club.staff.dj) == 0:
+	if String(Game.s.get("club_event", "")) == "band":
+		_band(b)
+	else:
+		R(108, 64, 40, 14, C("#141824")); R(108, 64, 40, 1, C("#9aa6b8"))
+		for d in [116, 140]:
+			draw_set_transform(Vector2(d, 64), 0, Vector2(1, 0.33))
+			draw_circle(Vector2.ZERO, 4.2, C("#0c0c10")); draw_circle(Vector2.ZERO, 1.2, C("#ff4fd8"))
+			draw_set_transform(Vector2.ZERO)
+		_robot_dj(128, 64, b)
+	if Game.s.club.owned and int(Game.s.club.staff.dj) == 0 and String(Game.s.get("club_event", "")) != "band":
 		text(128, 44, "GUEST DJ", 3, C("#93a8cc"))
 	# the bar on the right: shelves of bottles, taps and a glowing fridge
 	R(198, 40, 58, 36, C("#16121a"))
@@ -194,6 +197,34 @@ func _balcony() -> void:
 	R(22, 50, 54, 1, rail)
 	for x in range(22, 77, 4):
 		R(x, 50, 1, 8, rail)
+
+
+## Band night: drummer behind the kit, guitar and bass either side, the singer up front at the mic,
+## all of them moving on the beat, with the band's name on a banner.
+func _band(b: float) -> void:
+	var name = String(Game.s.get("club_band", "The Drifters"))
+	var h = absi(hash(name))
+	var pp = [h % PP_N, (h / 7) % PP_N, (h / 49) % PP_N, (h / 343) % PP_N]
+	var hit = fmod(b, 1.0) < 0.2
+	var bob = -1.0 if hit else 0.0
+	R(100, 36, 56, 8, C("#05040a")); R(100, 36, 56, 1, C("#ffd24f")); text(128, 42, name.to_upper(), 4, C("#ffd24f"), true, 52.0)
+	# drum kit: bass drum, toms, a cymbal that wobbles on the hit
+	people_char(pp[3], 0, 0, 128, 74 + bob)
+	draw_circle(Vector2(128, 74), 6, C("#e8e4dc")); draw_circle(Vector2(128, 74), 5, C("#c8102e")); draw_circle(Vector2(128, 74), 2, C("#e8e4dc"))
+	draw_circle(Vector2(120, 68), 2.5, C("#c8c8d0")); draw_circle(Vector2(136, 68), 2.5, C("#c8c8d0"))
+	R(140, 60 + (1 if hit else 0), 8, 1, C("#e0c060")); R(143, 61, 1, 13, C("#6a6a72"))
+	# guitarist and bassist, swinging their instruments
+	for side in [[108.0, pp[1], "#4ff3ff"], [148.0, pp[2], "#ff4fd8"]]:
+		var sw = sin(b * PI) * 1.0
+		people_char(side[1], 0, 0, side[0], 90 + bob)
+		draw_line(Vector2(side[0] - 4, 84 + sw), Vector2(side[0] + 6, 78 - sw), C("#6a4a2a"), 1.0)
+		draw_circle(Vector2(side[0] - 3, 84 + sw), 2.2, C(side[2]))
+	# the singer at the mic stand, front and centre
+	people_char(pp[0], 0, 0, 128, 92 + (bob if int(b) % 2 == 0 else 0.0))
+	R(131, 78, 1, 14, C("#3a3a40")); draw_circle(Vector2(131, 78), 1.2, C("#2a2a2a"))
+	# little amps on the floor
+	for ax in [100, 152]:
+		R(ax - 4, 84, 8, 8, C("#1a1a20")); R(ax - 3, 85, 6, 5, C("#2a2a30")); R(ax - 4, 84, 8, 1, C("#c8a040"))
 
 
 ## The resident robot DJ: chrome head, shades, gold chain, headphones, nodding on the beat.

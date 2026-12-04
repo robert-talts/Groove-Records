@@ -574,6 +574,7 @@ const CLUB_EVENTS := [
 	["hard", "Canal Hardstyle rave", 400.0, 1.25, 2.6, 3.0, "200 BPM till sunrise: thirsty crowd, lots of beer"],
 	["disco", "Bot-Pop disco", 250.0, 1.15, 1.8, 2.0, "glitter and robots: a fun, easy crowd"],
 	["day", "Sunday day party", 300.0, 1.1, 1.6, 4.0, "daylight dancing: a friendly crowd that loves the place"],
+	["band", "Live band night", 350.0, 1.2, 2.0, 5.0, "a band plays live instead of the DJ (one of your label's artists if you have any): a loyal crowd, extra rep, and new fans for the band"],
 ]
 
 
@@ -641,11 +642,22 @@ func book_club_event(id: String) -> bool:
 				return false
 			s.cash -= c
 			s.club_event = id
+			if id == "band":
+				s.club_band = gig_band()
+				s.club_band_seen = false
 			Sfx.play("buy")
 			say(Settings.T("Booked: %s at %s tonight.") % [x[1], s.club.name], false)
 			changed.emit()
 			return true
 	return false
+
+
+## Who plays a band night: one of your label's artists if you have any, otherwise a local band.
+func gig_band() -> String:
+	var arts: Array = s.get("label", {}).get("artists", [])
+	if not arts.is_empty():
+		return String(arts.pick_random().name)
+	return "%s %s" % [["The", "Neon", "Lunar", "Chrome", "Velvet", "Static", "Canal", "Holo"].pick_random(), ["Drifters", "Pilots", "Machines", "Sisters", "Ghosts", "Cassettes", "Riot", "Echoes"].pick_random()]
 
 
 func club_restock(crates: int) -> bool:
@@ -695,6 +707,11 @@ func club_night() -> float:
 		if x[0] == String(s.get("club_event", "")):
 			ev = x
 	s.club_event = ""
+	if ev and ev[0] == "band":
+		# a good night on your stage wins the band new fans
+		for a in s.get("label", {}).get("artists", []):
+			if String(a.name) == String(s.get("club_band", "")):
+				a.fans = int(a.fans) + 30 + int(C.rep)
 	var demand = (80.0 + float(C.rep) * 4.0 + int(st.dj) * 120.0) * e[2] * randf_range(0.85, 1.15) * (ev[3] if ev else 1.0)
 	var door_cap = 60 + int(st.bouncer) * 150
 	var cap = CLUB_CAP + (150 if C.balcony else 0)
