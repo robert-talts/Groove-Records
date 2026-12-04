@@ -523,53 +523,98 @@ static func _starry(u: float, v: float, gx: int, gy: int) -> Color:
 	return [Color("#14245a"), Color("#1e3a80"), Color("#2a4c98"), Color("#3a64b0")][int(sv * 3.99)]
 
 
-const LAMPS := [0.22, 0.3, 0.36, 0.45, 0.52, 0.58, 0.7, 0.77, 0.83, 0.97, 1.08, 1.22]
+const LAMPS := [0.3, 0.38, 0.47, 0.53, 0.6, 0.66, 0.74, 0.8, 0.9, 1.0, 1.12, 1.28]
 
 
-## Starry Night Over the Rhone: the Big Dipper, gaslights on the far bank, gold reflections, a couple.
+## Starry Night Over the Rhone: the Big Dipper over Arles, the town's gas lamps along the far bank,
+## their reflections breaking up in the river, two boats moored at the left and a couple on the shore.
 static func _rhone(u: float, v: float, gx: int, gy: int) -> Color:
 	var x = u * 1.5
-	var shore = 0.5 + sin(x * 3.0) * 0.01
-	if v < shore - 0.04:
-		# the sky: deep blue-green brushwork, the seven stars of the Big Dipper with halos
-		for st in [[0.55, 0.12], [0.68, 0.08], [0.8, 0.1], [0.9, 0.15], [0.94, 0.27], [1.08, 0.3], [1.1, 0.18]]:
-			var d = Vector2(x - st[0], v - st[1]).length()
-			if d < 0.016:
-				return Color("#fff8d8")
-			if d < 0.034:
-				return Color("#f8e070") if _n(gx, gy) > 0.3 else Color("#e8f0c0")
-		for st in [[0.15, 0.08], [0.3, 0.2], [1.3, 0.1], [1.4, 0.28], [0.4, 0.33]]:
-			if Vector2(x - st[0], v - st[1]).length() < 0.012:
-				return Color("#e8f0d0")
-		var s = _stroke(gx, gy, 0.1 + sin(x * 4.0 + v * 9.0) * 0.4, 3.0)
-		return [Color("#1a3a6a"), Color("#24508a"), Color("#2e6a90"), Color("#3a7a98")][int(s * 3.99)]
-	if v < shore:
-		# the far bank: dark town, and the gas lamps in a row
-		var lamp = LAMPS.any(func(l): return absf(x - l) < 0.014)
-		if lamp and v > shore - 0.025:
-			return Color("#ffd040")
-		return Color("#1a2238") if _n(int(x * 30.0), 2) > 0.5 else Color("#2a3048")
-	if v < 0.84:
-		# the river: dark blue with vertical streaks of gold under each lamp
-		var wob = sin(v * 70.0 + x * 5.0) * 0.012
-		var ref = LAMPS.any(func(l): return absf(x + wob - l) < 0.022 - (v - shore) * 0.03)
-		var s = _stroke(gx, gy, 0.05, 3.0)
-		if ref and _stroke(gx, gy, PI * 0.5, 2.0) > 0.25:
-			return Color("#f8c830") if s > 0.4 else Color("#e89a20")
-		# the boats moored at the bottom left
-		if x < 0.35 and v > 0.74 and v < 0.8 and absf(x - 0.18) < 0.14 - (v - 0.74):
-			return Color("#3a6aa0") if x < 0.18 else Color("#c8d0e0")
-		return [Color("#0e2048"), Color("#163070"), Color("#1e4088"), Color("#2a5aa0")][int(s * 3.99)]
-	# the near bank: green-blue strokes, and the couple strolling arm in arm
-	# the couple: heads, then bodies widening into a coat and a long skirt
-	for p in [[1.1, "#2a2a4a", "#e8c8a0", "#3a2a1a"], [1.17, "#c89a50", "#f0d0b0", "#e8c060"]]:
-		var dy = v - 0.86
-		if Vector2(x - p[0], dy * 0.9).length() < 0.016:
-			return Color(p[3]) if dy < -0.003 else Color(p[2])
-		if dy > 0.012 and absf(x - p[0]) < 0.014 + (dy - 0.012) * 0.25:
-			return Color(p[1])
-	var s2 = _stroke(gx, gy, -0.3, 3.0)
-	return [Color("#4a7a6a"), Color("#6a9a7a"), Color("#3a6a7a"), Color("#8aa880")][int(s2 * 3.99)]
+	var bank = 0.47 + u * 0.05 + sin(u * 9.0) * 0.008   # the far shore, a little lower on the right
+	var near = 0.84 - (1.0 - u) * 0.07                    # the near bank, rising towards the left
+	if v < bank - 0.06:
+		# the stars of the Big Dipper, haloed in white, yellow and green rings
+		for st in [[0.52, 0.2], [0.63, 0.13], [0.74, 0.15], [0.84, 0.21], [0.88, 0.33], [1.02, 0.36], [1.05, 0.24]]:
+			var d = Vector2(x - st[0], (v - st[1]) * 1.1).length()
+			if d < 0.013:
+				return Color("#ffffff")
+			if d < 0.026:
+				return Color("#fff0a0")
+			if d < 0.04:
+				return Color("#e8c848") if _n(gx, gy) > 0.4 else Color("#c8e0a0")
+			if d < 0.05 and _n(gx + 3, gy) > 0.55:
+				return Color("#9ac8b8")
+		for st in [[0.12, 0.08], [0.24, 0.22], [0.36, 0.1], [1.25, 0.08], [1.38, 0.22], [1.2, 0.3], [0.34, 0.33]]:
+			var d2 = Vector2(x - st[0], v - st[1]).length()
+			if d2 < 0.01:
+				return Color("#f4f8e0")
+			if d2 < 0.02 and _n(gx, gy) > 0.5:
+				return Color("#c8e0a0")
+		# the sky: curving bands of strokes, deep blue up top, glowing teal near the town
+		var a = 0.15 + sin(x * 3.0 + v * 6.0) * 0.35
+		var sv = _stroke(gx, gy, a, 3.5)
+		var h = clampf(v / (bank - 0.06), 0.0, 1.0)
+		var cols = [Color("#0c1c4a"), Color("#16306a"), Color("#1e4a88"), Color("#2a6a98")]
+		var low = [Color("#1e4a7a"), Color("#2a6a8a"), Color("#3a8a98"), Color("#5aa0a0")]
+		var ci = int(sv * 3.99)
+		return cols[ci].lerp(low[ci], h * h)
+	if v < bank:
+		# the town on the far bank: roofs, a church tower, lit windows, and the row of gas lamps
+		var hx = int(x * 34.0)
+		var roof = bank - 0.025 - _n(hx, 11) * 0.025
+		if absf(x - 0.42) < 0.012:
+			roof = bank - 0.07
+		var lamp = -1.0
+		for l in LAMPS:
+			if absf(x - l) < 0.015:
+				lamp = l
+		if lamp >= 0 and v > bank - 0.03:
+			return Color("#fff2a0") if absf(x - lamp) < 0.006 else Color("#f8a830")
+		if v < roof:
+			return Color("#2a6a8a") if _n(gx, gy) > 0.5 else Color("#1e4a7a")
+		if _n(gx * 3, gy * 5) > 0.9:
+			return Color("#f0b040")
+		return Color("#141c34") if _n(hx, 5) > 0.5 else Color("#22284a")
+	if v < near:
+		# two boats moored at the lower left: tapered hulls with a painted stripe, and their masts
+		for bt in [[0.15, "#3a6ac0", "#e8e4d0"], [0.38, "#e8dca0", "#3a6ac0"]]:
+			var bx = x - bt[0]
+			var by = v - (near - 0.045)
+			if by > -0.03 and by < 0.025 and absf(bx) < 0.11 - (by + 0.03) * 1.1:
+				return Color(bt[2]) if absf(by + 0.012) < 0.006 else Color(bt[1])
+			if absf(bx + 0.02) < 0.005 and by < -0.03 and by > -0.17:
+				return Color("#4a3a2a")
+		# the reflections: broken, wobbling columns of gold under every lamp, fading with depth
+		var depth = (v - bank) / (near - bank)
+		for l in LAMPS:
+			var wob = sin(v * 90.0 + l * 20.0) * 0.008 + sin(v * 37.0) * 0.006
+			var wdt = 0.02 - depth * 0.012
+			if absf(x + wob - l) < wdt and _n(int(v * 80.0), int(l * 100.0)) > 0.22 + depth * 0.35:
+				var tone = _n(gx, gy)
+				if tone > 0.75 and depth < 0.5:
+					return Color("#fff0a0")
+				return Color("#f8b830") if tone > 0.35 else Color("#e07a20")
+		# the river: dark blue water in short horizontal dabs, lighter around the reflections
+		var sw = _stroke(gx, gy, 0.0 + sin(x * 8.0 + v * 20.0) * 0.08, 3.0)
+		var water = [Color("#0a1a44"), Color("#12286a"), Color("#1a3a86"), Color("#26509e")][int(sw * 3.99)]
+		for l in LAMPS:
+			if absf(x - l) < 0.05:
+				water = water.lightened(0.12 * (1.0 - absf(x - l) / 0.05))
+		return water
+	# the near bank, and the couple walking arm in arm on the right
+	var cx = 1.16
+	for pr in [[cx - 0.035, "#1e2440", "#2a2a3a"], [cx + 0.03, "#e8d8a0", "#c87a3a"]]:
+		var px = x - pr[0]
+		var py = v - 0.86
+		if Vector2(px, py * 0.8).length() < 0.022:
+			return Color("#e8c8a0") if py > -0.006 else Color(pr[2])
+		if py > 0.02 and py < 0.14 and absf(px) < 0.02 + (py - 0.02) * 0.18:
+			return Color(pr[1]) if _n(gx, gy) > 0.2 else Color(pr[1]).darkened(0.25)
+	if absf(x - cx) < 0.02 and v > 0.9 and v < 0.93:
+		return Color("#1e2440")
+	var sb = _stroke(gx, gy, -0.5, 3.0)
+	var shade = [Color("#4a7a7a"), Color("#6a9a8a"), Color("#8ab098"), Color("#c8b878")][int(sb * 3.99)]
+	return shade.darkened(0.15) if v < near + 0.02 else shade
 
 
 # ---------- drawing: the Neuro Tune lobby ----------
