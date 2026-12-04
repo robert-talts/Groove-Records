@@ -1,7 +1,7 @@
 extends RefCounted
 ## "Keep the Music Playing": the main story, 2070-2089.
 ## Neuro Tune, the megacorp that beams music into implants, wants the canal. You fight back by
-## uniting the canal's shopkeepers into a traders' union (like your grandfather did in New York),
+## uniting the canal's shopkeepers into a traders' union (like your grandfather, who led the Lithographers Union in New York City),
 ## piece together Mom's lost album from four tapes, and decide whether to take Don Vinnie's help.
 ## Three endings in December 2089, or a fourth if you sell out to Neuro Tune.
 ##

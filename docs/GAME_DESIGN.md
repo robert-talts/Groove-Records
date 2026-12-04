@@ -183,7 +183,7 @@ The street is a **ring of four districts**, Stardew-style. Walk off either end o
 
 - **Antagonist:** Neuro Tune and Ms Vane, beaming music into four billion heads from an 80-floor glass tower at the edge of town.
 - **Threads:**
-  - **The union:** win over six canal shopkeepers to form a traders' union, as your grandfather did with the lithographers in New York.
+  - **The union:** win over six canal shopkeepers to form a traders' union, as your grandfather did as leader of the Lithographers Union in New York City.
   - **Mom's lost album:** find four tapes, then press the album.
   - **Don Vinnie:** take his help, at a price.
 - **Mechanics:** at most one story beat per month, played as a dialogue scene that sometimes ends in a choice. Its effects feed the economy (rent multiplier, rival pressure, album hype, the Don's cut).

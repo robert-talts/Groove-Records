@@ -37,7 +37,7 @@ Nachts stellst du dich im Club hinter die Decks. Gleiche die Tempos an, lass den
 [/list]
 
 [h2]Eine Geschichte mit vier Enden[/h2]
-Vereine die Ladenbesitzer an der Gracht zu einer Händlergewerkschaft, setz das verschollene Album deiner Mutter aus vier alten Tapes zusammen und entscheide, ob du Don Vinnies Hilfe annimmst. Oder verkauf an Neuro Tune.
+Vereine die Ladenbesitzer an der Gracht zu einer Händlergewerkschaft, so wie es dein Großvater tat, als er in New York City die Lithografengewerkschaft anführte, setz das verschollene Album deiner Mutter aus vier alten Tapes zusammen und entscheide, ob du Don Vinnies Hilfe annimmst. Oder verkauf an Neuro Tune.
 
 [h2]Features[/h2]
 [list]

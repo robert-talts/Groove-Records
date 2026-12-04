@@ -37,7 +37,7 @@ Ande a pé, de bike, de skate, de moto ou num carro synthwave por quatro bairros
 [/list]
 
 [h2]Uma história com quatro finais[/h2]
-Una os lojistas do canal num sindicato de comerciantes, reconstrua o álbum perdido da sua mãe a partir de quatro fitas antigas e decida se aceita a ajuda de Don Vinnie. Ou se vende para a Neuro Tune.
+Una os lojistas do canal num sindicato de comerciantes, como seu avô fez quando liderava o Sindicato dos Litógrafos em Nova York, reconstrua o álbum perdido da sua mãe a partir de quatro fitas antigas e decida se aceita a ajuda de Don Vinnie. Ou se vende para a Neuro Tune.
 
 [h2]Recursos[/h2]
 [list]

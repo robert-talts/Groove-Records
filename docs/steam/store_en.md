@@ -37,7 +37,7 @@ At night, step behind the decks at the club. Match the tempos, bring the next so
 [/list]
 
 [h2]A story with four endings[/h2]
-Unite the canal's shopkeepers into a traders' union, piece together your mother's lost album from four old tapes, and decide whether to take Don Vinnie's help. Or sell out to Neuro Tune.
+Unite the canal's shopkeepers into a traders' union, just as your grandfather did when he led the Lithographers Union in New York City, piece together your mother's lost album from four old tapes, and decide whether to take Don Vinnie's help. Or sell out to Neuro Tune.
 
 [h2]Features[/h2]
 [list]

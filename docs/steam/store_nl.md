@@ -37,7 +37,7 @@ Loop, fiets, skate, rijd motor of scheur in een synthwave-auto door vier wijken 
 [/list]
 
 [h2]Een verhaal met vier eindes[/h2]
-Verenig de winkeliers aan de gracht in een winkeliersbond, puzzel het verloren album van je moeder in elkaar uit vier oude cassettebandjes en beslis of je de hulp van Don Vinnie aanneemt. Of verkoop je ziel aan Neuro Tune.
+Verenig de winkeliers aan de gracht in een winkeliersbond, net als je opa deed toen hij in New York City de Lithografenbond leidde, puzzel het verloren album van je moeder in elkaar uit vier oude cassettebandjes en beslis of je de hulp van Don Vinnie aanneemt. Of verkoop je ziel aan Neuro Tune.
 
 [h2]Kenmerken[/h2]
 [list]

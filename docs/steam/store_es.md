@@ -37,7 +37,7 @@ Por la noche, ponte a los platos del club. Iguala los tempos, mete la siguiente 
 [/list]
 
 [h2]Una historia con cuatro finales[/h2]
-Une a los tenderos del canal en un sindicato de comerciantes, reconstruye el álbum perdido de tu madre a partir de cuatro viejas cintas y decide si aceptas la ayuda de Don Vinnie. O véndete a Neuro Tune.
+Une a los tenderos del canal en un sindicato de comerciantes, como hizo tu abuelo cuando dirigía el Sindicato de Litógrafos de Nueva York, reconstruye el álbum perdido de tu madre a partir de cuatro viejas cintas y decide si aceptas la ayuda de Don Vinnie. O véndete a Neuro Tune.
 
 [h2]Características[/h2]
 [list]

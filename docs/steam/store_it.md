@@ -37,7 +37,7 @@ Di notte, mettiti alla consolle del club. Allinea i tempi, fai entrare il brano 
 [/list]
 
 [h2]Una storia con quattro finali[/h2]
-Unisci i negozianti del canale in un sindacato dei commercianti, ricostruisci l'album perduto di tua madre da quattro vecchie cassette e decidi se accettare l'aiuto di Don Vinnie. Oppure venditi a Neuro Tune.
+Unisci i negozianti del canale in un sindacato dei commercianti, come fece tuo nonno quando guidava il Sindacato dei Litografi di New York, ricostruisci l'album perduto di tua madre da quattro vecchie cassette e decidi se accettare l'aiuto di Don Vinnie. Oppure venditi a Neuro Tune.
 
 [h2]Caratteristiche[/h2]
 [list]
