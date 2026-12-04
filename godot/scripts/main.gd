@@ -14,6 +14,7 @@ const LabelBiz := preload("res://scripts/label.gd")
 const Newsstand := preload("res://scripts/newsstand.gd")
 const ClubView := preload("res://scripts/club_view.gd")
 const HboatView := preload("res://scripts/hboat_view.gd")
+const Rooms := preload("res://scripts/rooms.gd")
 const Activities := preload("res://scripts/activities.gd")
 const Lighting := preload("res://scripts/lighting.gd")
 const Cutscene := preload("res://scripts/cutscene.gd")
@@ -100,6 +101,10 @@ var club_tab: Button
 var club_prev_station := -1
 var thump_t := 0.0
 var hboat
+var room          # the walk-in rooms: lecture hall, Van Gogh gallery, Neuro Tune lobby
+var room_sub: Label
+var room_from := 0.0
+var room_slide := -1
 var act
 var speed := 1.0
 var paused := true
@@ -218,6 +223,7 @@ func _ready() -> void:
 	park = ParkView.new(); park.pl = pl; world.add_child(park)
 	club = ClubView.new(); club.pl = pl; world.add_child(club)
 	hboat = HboatView.new(); hboat.pl = pl; world.add_child(hboat)
+	room = Rooms.new(); room.pl = pl; room.visible = false; world.add_child(room)
 	cutscene = Cutscene.new(); cutscene.visible = false; world.add_child(cutscene)
 	lighting = Lighting.new()
 	world.add_child(lighting)
@@ -398,9 +404,11 @@ func _process(dt: float) -> void:
 	park.visible = pl.scene == "park"
 	club.visible = pl.scene == "club"
 	hboat.visible = pl.scene == "hboat"
+	room.visible = pl.scene == "room"
+	_room_tick(dt)
 	cutscene.visible = story != null and cutscene.art != "open"
 	if cutscene.visible:
-		shop.visible = false; street.visible = false; casino.visible = false; hboat.visible = false; club.visible = false; park.visible = false
+		shop.visible = false; street.visible = false; casino.visible = false; hboat.visible = false; club.visible = false; park.visible = false; room.visible = false
 	if pl.scene == "out" and not title_mode and cine == null:
 		var dd = absf(pl.pos.x - street.CLUBDOOR)
 		if dd < 150:
@@ -440,9 +448,9 @@ func _process(dt: float) -> void:
 	var win = get_window().size
 	post_rect.material.set_shader_parameter("cell", SCALE * minf(win.x / 1280.0, win.y / 720.0))
 	water_rect.visible = S.reflections and pl.scene == "out"
-	var view = cutscene if cutscene.visible else {"in": shop, "out": street, "casino": casino, "hboat": hboat, "club": club, "park": park}[pl.scene]
+	var view = cutscene if cutscene.visible else {"in": shop, "out": street, "casino": casino, "hboat": hboat, "club": club, "park": park, "room": room}[pl.scene]
 	var room_off = Vector2(0 if pl.scene == "out" and not cutscene.visible else Pix.ROOM_OX, 0)
-	for v in [shop, casino, club, hboat, park, cutscene]:
+	for v in [shop, casino, club, hboat, park, room, cutscene]:
 		v.position.x = Pix.ROOM_OX
 	fx_layer.position = room_off
 	side.visible = room_off.x > 0
@@ -634,6 +642,8 @@ func _update_player(dt: float) -> void:
 			_leave_club()
 		elif pl.scene == "hboat" and k.x > 0 and pl.pos.x >= 245:
 			_leave_hb()
+		elif pl.scene == "room" and _room_key_exit(k):
+			leave_room(true)
 		return
 	if pl.path.size() > 0:
 		pl.coast = Vector2.ZERO  # clicked journeys stop where you clicked
@@ -772,6 +782,8 @@ func _ok(p: Vector2) -> bool:
 			return p.x >= 8 and p.x <= 192 and p.y >= 96 and p.y <= 142
 		"hboat":
 			return p.x >= 10 and p.x <= 246 and p.y >= 104 and p.y <= 140
+		"room":
+			return room.walkable(p)
 	return (p.y >= 99 and p.y <= 142 and p.x >= 6 and p.x <= 244) or (p.y >= 95 and p.y < 99 and p.x >= 8 and p.x <= 66)
 
 
@@ -807,6 +819,8 @@ func _arrive() -> void:
 func _arrive_with(a: Dictionary) -> void:
 	match a.get("act", ""):
 		"exit": _go_out()
+		"rexit": leave_room(true)
+		"painting": _painting(int(a.i))
 		"npc": Quests.talk(self, a.id)
 		"findcat":
 			if Quests.st("cat") == 1:
@@ -1128,18 +1142,15 @@ const LECTURES := [
 func _uva() -> void:
 	var c = roundf(40.0 * Game.K())
 	var taken = int(Game.s.get("lecture_m", -1)) == int(Game.s.m)
-	var lec = LECTURES[int(Game.s.m) % LECTURES.size()]
 	popup("Universiteit van Amsterdam", func(v):
-		v.add_child(label(Settings.T("Students spill down the steps between classes. A board by the door lists today's guest lecture: \"%s\".") % lec[0], 16))
+		v.add_child(label("Students spill down the steps between classes. Today's guest lecture in the big hall: \"Amsterdam, City of Sound: four hundred years of art and music\". It lasts about a minute, and the hall is filling up.", 16))
 		var row = HBoxContainer.new()
 		row.add_theme_constant_override("separation", 12)
 		row.add_child(btn(Settings.T("Attend the lecture (%s)") % Game.money(c) if not taken else "Already went this month", func():
 			close_popup()
 			Game.s.cash -= c
 			Game.s.lecture_m = Game.s.m
-			Game.s.rep = minf(100.0, Game.s.rep + 2.0)
-			Sfx.play("chime", -6)
-			talk([["", lec[1]], ["", "You leave with new ideas and a few students who promise to come by the shop (+2 rep)."]]), taken or Game.s.cash < c))
+			enter_room("lecture"), taken or Game.s.cash < c))
 		row.add_child(btn("Not today", close_popup))
 		v.add_child(row))
 
@@ -1172,6 +1183,131 @@ func enter_hboat() -> void:
 	Sfx.play("door", -4, 1.2)
 	pl.scene = "hboat"; pl.pos = Vector2(228, 122); pl.path = []; street.fishing = null
 	Game.say("You step aboard. Home sweet home.", false)
+
+
+## Step into one of the walk-in rooms: "lecture", "vgm" or "neuro".
+func enter_room(k: String) -> void:
+	_dismount()
+	Sfx.play("door", -4)
+	room_from = pl.pos.x
+	room.enter(k)
+	pl.scene = "room"; pl.pos = room.entry(); pl.path = []; pl.walk_on = true; pl.moving = false
+	pl.erase("seat_pos")
+	room_slide = -1
+	match k:
+		"lecture":
+			pl.seat_pos = room.free_seat()
+			Game.say("You squeeze into a seat near the back. The hall is packed. Leave any time: click the exit or press a movement key.", false)
+		"vgm":
+			Game.say("The galleries are hushed. Walk up to a painting and press E, or click it, for a closer look.", false)
+		"neuro":
+			Game.say("Cold air, white floors, a hum you can feel in your teeth.", false)
+
+
+func leave_room(early := false) -> void:
+	if pl.scene != "room":
+		return
+	var k = room.kind
+	if room_sub != null:
+		room_sub.visible = false
+	if k == "lecture":
+		var done = room.t >= Rooms.LECTURE_LEN
+		var gain = 2.0 if done else snappedf(2.0 * clampf(room.t / Rooms.LECTURE_LEN, 0.0, 1.0) * 0.5, 0.1)
+		Game.s.rep = minf(100.0, Game.s.rep + gain)
+		if done:
+			Sfx.play("chime", -6)
+			Game.say("Applause rattles the hall. You leave with new ideas and a few students who promise to come by the shop (+2 rep).", false)
+		elif gain > 0:
+			Game.say(Settings.T("You slip out early. You caught some of it (+%s rep).") % str(gain), false)
+		else:
+			Game.say("You slip out before it really starts.", false)
+	pl.erase("seat_pos")
+	_district_now({"lecture": "museum", "vgm": "museum", "neuro": "edge"}[k])
+	pl.scene = "out"; pl.pos = Vector2(room_from, 104); pl.path = []
+	Sfx.play("door", -6)
+
+
+## Leaving with the keys: walk out of the exit, or any key out of your lecture seat.
+func _room_key_exit(k: Vector2) -> bool:
+	match room.kind:
+		"lecture": return k != Vector2.ZERO
+		"vgm": return k.x < 0 and pl.pos.x <= 12
+		"neuro": return k.x < 0 and pl.pos.x <= 44
+	return false
+
+
+func _room_tick(dt: float) -> void:
+	if pl.scene != "room" or overlay != null:
+		if room_sub != null and pl.scene != "room":
+			room_sub.visible = false
+		return
+	match room.kind:
+		"lecture":
+			if room_sub == null:
+				var lay = CanvasLayer.new()
+				lay.layer = 2
+				add_child(lay)
+				room_sub = Label.new()
+				room_sub.add_theme_font_size_override("font_size", 20)
+				room_sub.add_theme_color_override("font_color", Color("#f4f1e8"))
+				room_sub.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+				room_sub.add_theme_constant_override("outline_size", 6)
+				room_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				room_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				room_sub.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+				room_sub.custom_minimum_size = Vector2(1000, 0)
+				room_sub.position = Vector2(-500, -150)
+				room_sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				lay.add_child(room_sub)
+			var i = room.slide_i()
+			room_sub.visible = true
+			if i != room_slide:
+				room_slide = i
+				room_sub.text = Settings.T("Professor de Vries: ") + Settings.T(Rooms.SLIDES[i][1])
+				room_sub.size = Vector2(1000, 0)
+			if room.t >= Rooms.LECTURE_LEN + 2.5:
+				leave_room()
+		"neuro":
+			# security closes in a few seconds after you walk in, then marches you out
+			if room.t > 2.5 and not room.get_meta("escort", false):
+				room.set_meta("escort", true)
+				talk([["Reception bot", "WELCOME TO NEURO TUNE. DO YOU HAVE AN APPOINTMENT?"], ["You", "Just looking around."],
+					["Security bot", "SCANNING... GROOVE RECORDS. COMPETITOR. THIS WAY, PLEASE."],
+					["Security bot", ["THE EXIT IS VERY NICE. YOU WILL LIKE THE EXIT.", "MS VANE SENDS HER REGARDS. FROM VERY FAR AWAY.", "PLEASE DO NOT TOUCH THE HOLOGRAPHIC FICUS ON YOUR WAY OUT."].pick_random()]])
+			if room.get_meta("escort", false) and convo == null:
+				for g in room.guards:
+					g.x = move_toward(g.x, pl.pos.x + (10.0 if g == room.guards[0] else 14.0), 70.0 * dt)
+					g.y = move_toward(g.y, pl.pos.y + (-6.0 if g == room.guards[0] else 6.0), 70.0 * dt)
+				if room.guards[0].x - pl.pos.x < 16:
+					pl.path = []
+					pl.face = 2; pl.moving = true
+					pl.pos.x -= 34.0 * dt
+					if pl.pos.x <= 24:
+						room.set_meta("escort", false)
+						leave_room()
+						Game.say("The doors hiss shut behind you. Two red eyes watch until you're off the steps.", false)
+
+
+## Walk up to a painting: the close-up, with its plaque.
+func _painting(i: int) -> void:
+	var pt = Rooms.PAINTINGS[i]
+	popup(Settings.T(pt.n) + " · Vincent van Gogh, " + pt.y, func(v):
+		var c = Rooms.Close.new()
+		c.id = pt.id
+		c.custom_minimum_size = Vector2(900, 470)
+		v.add_child(c)
+		v.add_child(label(pt.d, 16, Color("#ffd27a")))
+		var row = HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		row.add_child(btn("< Previous", func(): close_popup(); _painting((i + Rooms.PAINTINGS.size() - 1) % Rooms.PAINTINGS.size())))
+		row.add_child(btn("Next >", func(): close_popup(); _painting((i + 1) % Rooms.PAINTINGS.size())))
+		row.add_child(btn("Step back", close_popup))
+		v.add_child(row))
+	if not Game.s.flags.has("vgm_p" + pt.id):
+		Game.s.flags["vgm_p" + pt.id] = 1
+		if Rooms.PAINTINGS.all(func(q): return Game.s.flags.has("vgm_p" + q.id)):
+			Game.s.rep = minf(100.0, Game.s.rep + 1.0)
+			Game.say("You've studied every painting in the gallery. Hologram Vincent tips his hat (+1 rep).", false)
 
 
 func _leave_hb() -> void:
@@ -1338,6 +1474,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			"park": _walk_to(park.click(p))
 			"club": _walk_to(club.click(p))
 			"hboat": _walk_to(hboat.click(p))
+			"room": _walk_to(room.click(p))
 	elif e is InputEventJoypadButton and e.pressed:
 		match e.button_index:
 			JOY_BUTTON_A: _interact()
@@ -1473,7 +1610,7 @@ func _interact() -> void:
 			return _dismount()
 		if street.fishing != null and (street.fishing.st == "bite" or street.fishing.st == "reel"):
 			return street.catch_fish()
-	var view = {"in": shop, "out": street, "casino": casino, "hboat": hboat, "club": club, "park": park}[pl.scene]
+	var view = {"in": shop, "out": street, "casino": casino, "hboat": hboat, "club": club, "park": park, "room": room}[pl.scene]
 	var off = Vector2(street.cam_x, 0) if pl.scene == "out" else Vector2.ZERO
 	for probe in [Vector2(0, -8), Vector2(0, -16), Vector2(-10, -8), Vector2(10, -8), Vector2(0, -24), Vector2(0, 6)]:
 		var r = view.click(pl.pos + probe - off)

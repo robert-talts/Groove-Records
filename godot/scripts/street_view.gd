@@ -2234,13 +2234,9 @@ func _parking_bay() -> void:
 
 ## The Don's crew hanging around outside the Huis van Geluk: the boss, a goon and the slick one
 ## with the cigar, from the townsfolk sheet (9, 11, 12).
+## The casino's door muscle: one big bouncer, pistol held across his chest where everyone can see it.
 func _mob(x: float, y: float) -> void:
-	person({"kind": "human", "spr": 1, "pp": 12, "face": 3}, x - 11, y + 1)
-	person({"kind": "human", "spr": 1, "pp": 9, "face": 0}, x, y)
-	person({"kind": "human", "spr": 1, "pp": 11, "face": 2}, x + 11, y + 1)
-	for k in 2:
-		var q = fmod(tp * 0.6 + k * 0.5, 1.0)
-		draw_circle(Vector2(x - 6 + sin(q * 6.0 + k) * 1.5, y - 8 - q * 10.0), 0.8 + q * 1.5, Color(0.85, 0.85, 0.9, 0.45 * (1.0 - q)))
+	mafioso("bouncer", x, y, 1)
 
 
 func _cart() -> void:

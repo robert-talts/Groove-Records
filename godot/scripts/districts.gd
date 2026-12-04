@@ -64,6 +64,7 @@ static func open_museum(m) -> void:
 		v.add_child(m.label("A hologram Vincent waves from the lobby. The Sunflowers glow behind three layers of smart glass.", 16))
 		if Game.s.done.has(key):
 			v.add_child(m.label("You've already been this month. The guards are starting to recognise you.", 15, Color("#ffd27a")))
+			v.add_child(m.btn("Walk the galleries again", func(): m.close_popup(); m.enter_room("vgm")))
 		else:
 			v.add_child(m.label(Settings.T("A ticket is %s. Walking the galleries gives you ideas for the shop: +2 rep and a few more shoppers this month.") % Game.money(cost), 15, Color("#93a8cc")))
 			v.add_child(m.btn(Settings.T("Buy a ticket (%s)") % Game.money(cost), func():
@@ -75,6 +76,7 @@ static func open_museum(m) -> void:
 				Game.s.rep = minf(100, Game.s.rep + 2)
 				Game.s.fx.append({"k": "visits", "v": 1.04, "until": Game.s.m + 1})
 				m.close_popup()
+				m.enter_room("vgm")
 				m.talk([["Hologram Vincent", ["Colour is everything. Your shop sign could use more yellow.", "I sold one painting in my whole life. You sell records every day. Be proud.", "Night is more alive and richly coloured than the day. Stay open late."].pick_random()]]), Game.s.cash < cost))
 		v.add_child(m.btn("Leave", m.close_popup)))
 
@@ -183,12 +185,10 @@ static func open_warehouse(m) -> void:
 ## The Neuro Tune tower lobby: a receptionist bot, and a look at what you're up against.
 static func open_tower(m) -> void:
 	var sold = Game.s.get("story", {}).get("ending", "") == "sold"
-	var lines = [["Reception bot", "WELCOME TO NEURO TUNE. MUSIC, DIRECT TO YOUR CORTEX. DO YOU HAVE AN APPOINTMENT?"],
-		["You", "Just looking."],
-		["Reception bot", ["THE 80TH FLOOR STREAMS TO FOUR BILLION HEADS. YOUR SHOP HAS... CRATES. HOW QUAINT.", "MS VANE IS IN A MEETING. SHE IS ALWAYS IN A MEETING.", "PLEASE DO NOT TOUCH THE HOLOGRAPHIC FICUS."].pick_random()]]
 	if sold:
-		lines = [["Reception bot", "WELCOME BACK, FORMER OWNER. YOUR OLD SHOP IS NOW EXPERIENCE HUB 112. ENJOY."]]
-	m.talk(lines)
+		m.talk([["Reception bot", "WELCOME BACK, FORMER OWNER. YOUR OLD SHOP IS NOW EXPERIENCE HUB 112. ENJOY."]])
+		return
+	m.enter_room("neuro")
 
 
 ## The scrap trader: a bulk lot of used records, cheap, but you don't get to choose the genre.

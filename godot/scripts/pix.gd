@@ -1027,3 +1027,77 @@ func _pet(p: Dictionary) -> void:
 		R(x - 3, y - 19, 8, 6, C("#e8f4ff")); R(x - 2, y - 16, 6, 2, C("#ff4fd8"))
 	if p.heart > 0:
 		text(x, y - 14 - (1.5 - p.heart) * 4, "♥", 7, C("#ff4f6a"))
+
+
+# ---------- the casino crew: bespoke sprites like Doug's, built from a head, a body and legs ----------
+const MAF_HEAD := {
+	"fedora": ["....HHHHHH....", "...HHHHHHHH...", "...HbbbbbbH...", ".HHHHHHHHHHHH.", "...KFFFFFFK...", "...FFkFFkFF...", "...FFFffFFF...", "....FFmmFF....", ".....FFFF....."],
+	"bald": ["..............", "....FFFFFF....", "...FFFFFFFF...", "...FFFFFFFF...", "..fFFFFFFFFf..", "...GGGGGGGG...", "...FGGFFGGF...", "....FFmmFF....", "....fFFFFf...."],
+	"slick": ["..............", "....KKKKKK....", "...KKKKKKKK...", "...KKKKKKKKK..", "...KFFFFFFK...", "...FFkFFkFF...", "...FFFffFFF...", "....FFmmFFCCCR", ".....FFFF....."],
+	"neat": ["..............", "....KKKKKK....", "...KKKKKKKK...", "...KKKKKKKK...", "...KFFFFFFK...", "...FFkFFkFF...", "...FFFffFFF...", "....FFmmFF....", ".....FFFF....."]}
+const MAF_BODY := {
+	"suit": ["...SSWTTWSS...", ".SSSSWTTWSSSS.", ".SSSSSTTSSSSS.", ".SsSSSTTSSSsS.", ".SsSSSSSSSSsS.", ".SsSSSSSSSSsS.", ".FSSSSSSSSSSF.", "..SSSSSSSSSS.."],
+	"open": ["...SSFFFFSS...", ".SSSSFYYFSSSS.", ".SSSSSWWSSSSS.", ".SsSSSWWSSSsS.", ".SsSSSSSSSSsS.", ".SsSSSSSSSSsS.", ".FSSSSSSSSSSF.", "..SSSSSSSSSS.."],
+	"vest": ["...WWWTTWWW...", ".WWSSWTTWSSWW.", ".WWSSSWWSSSWW.", ".RWSSSWWSSSWR.", ".WWSSSSSSSSWW.", ".WWSSSSSSSSWW.", ".FWSSSSSSSSWF.", "..SSSSSSSSSS.."],
+	"gun": ["...SSWTTWSS...", ".SSSSWTTWSSSS.", ".SSSSSTTSSSSS.", ".SsFFqggggggg.", ".SsSSgSSSSSsS.", ".SsSSSSSSSSsS.", ".SSSSSSSSSSSS.", "..SSSSSSSSSS.."]}
+const MAF_LEGS := ["..PPPPPPPPPP..", "..PPPP..PPPP..", "..PPPP..PPPP..", "..PPpP..PpPP..", ".BBBBB..BBBBB."]
+## Who's who: head, body, palette.
+const MAF := {
+	"boss": ["fedora", "suit", {"H": "#1a1a22", "b": "#a01a2a", "K": "#2a1a10", "F": "#d8a070", "f": "#b07a50", "k": "#141414", "m": "#8a4a3a",
+		"S": "#2c2c3a", "s": "#4a4a5e", "W": "#e8e4dc", "T": "#a01a2a", "P": "#24242e", "p": "#18181e", "B": "#0e0e10"}],
+	"vinnie": ["fedora", "suit", {"H": "#ece8dc", "b": "#141414", "K": "#9a9a9a", "F": "#e0ac80", "f": "#c08a60", "k": "#141414", "m": "#3a2a20",
+		"S": "#ece8dc", "s": "#c8c4b8", "W": "#2a2a30", "T": "#c8a040", "P": "#e0dcd0", "p": "#c0bcb0", "B": "#8a6a40"}],
+	"goon": ["bald", "suit", {"F": "#c8946a", "f": "#a0704a", "G": "#0a0a10", "m": "#7a4a3a",
+		"S": "#121218", "s": "#26262e", "W": "#e8e4dc", "T": "#121218", "P": "#121218", "p": "#0a0a0e", "B": "#050506"}],
+	"slick": ["slick", "open", {"K": "#0e0e14", "F": "#e8b88a", "f": "#c89468", "k": "#141414", "m": "#a05a4a", "C": "#e8dcc0", "R": "#ff5a2a",
+		"S": "#5a1a2a", "s": "#3e1220", "W": "#f0e0c0", "Y": "#ffd24f", "P": "#3e1220", "p": "#2a0c16", "B": "#141010"}],
+	"dealer": ["neat", "vest", {"K": "#3a2414", "F": "#f0c8a0", "f": "#d0a880", "k": "#141414", "m": "#a05a4a",
+		"S": "#14141a", "W": "#f4f1e8", "T": "#c81a2a", "R": "#c81a2a", "P": "#14141a", "p": "#0a0a0e", "B": "#0a0a0c"}],
+	"bouncer": ["bald", "gun", {"F": "#8a5a3a", "f": "#6a4228", "G": "#0a0a10", "m": "#4a2a1a", "g": "#a8b0c0", "q": "#5a5e6a",
+		"S": "#121218", "s": "#26262e", "W": "#e8e4dc", "T": "#a01a2a", "P": "#121218", "p": "#0a0a0e", "B": "#050506"}]}
+const MAF_PP := {9: "boss", 10: "vinnie", 11: "goon", 12: "slick", 13: "dealer"}
+static var _maf_tex := {}
+
+
+func _maf_texture(who: String) -> ImageTexture:
+	if _maf_tex.has(who):
+		return _maf_tex[who]
+	var d = MAF[who]
+	var rows: Array = MAF_HEAD[d[0]] + MAF_BODY[d[1]] + MAF_LEGS
+	var pal: Dictionary = d[2]
+	var w = 14
+	var h = rows.size()
+	var img = Image.create(w + 2, h + 1, false, Image.FORMAT_RGBA8)
+	for y in h:
+		for x in rows[y].length():
+			var ch = rows[y][x]
+			if ch != ".":
+				img.set_pixel(x + 1, y, Color(pal.get(ch, "#ff00ff")))
+	var src = img.duplicate()
+	for y in h:
+		for x in w + 2:
+			if src.get_pixel(x, y).a > 0:
+				continue
+			for dd in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var q = Vector2i(x, y) + dd
+				if q.x >= 0 and q.y >= 0 and q.x < w + 2 and q.y < h and src.get_pixelv(q).a > 0:
+					img.set_pixel(x, y, Color("#0a0808"))
+					break
+	var t = ImageTexture.create_from_image(img)
+	_maf_tex[who] = t
+	return t
+
+
+## One of the casino crew with feet at (x, y). dir -1 mirrors (faces left). A slow breathing bob.
+func mafioso(who: String, x: float, y: float, dir := 1) -> void:
+	var t = _maf_texture(who)
+	var w = t.get_width()
+	var h = t.get_height()
+	var bob = 1.0 if fmod(tp * 0.5 + x * 0.13, 3.0) < 0.25 else 0.0
+	var ox = roundf(x - w / 2.0)
+	var oy = roundf(y - h + 1 + bob)
+	Rf(x - 6, y, 12, 1, Color(0, 0, 0, 0.35))
+	if dir >= 0:
+		draw_texture_rect(t, Rect2(ox, oy, w, h), false)
+	else:
+		draw_texture_rect(t, Rect2(ox + w, oy, -w, h), false)

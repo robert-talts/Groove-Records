@@ -36,15 +36,14 @@ func _process(dt: float) -> void:
 ## The casino crowd, from the townsfolk sheet: 9 the boss, 10 Don Vinnie, 11 a goon,
 ## 12 the slick one with the cigar, 13 the dealer. Falls back to the old look without the sheet.
 func _mafia(pp: int, x: float, y: float, face := 0) -> void:
-	if people_tex() == null:
-		_mob(x, y, "#e0ac69", pp == 10)
-		return
-	person({"kind": "human", "spr": 1, "pp": pp, "face": face}, x, y)
+	var who = MAF_PP.get(pp, "goon")
+	mafioso(who, x, y, -1 if face == 2 else 1)
 	# the slick one's cigar smoke curls up
 	if pp == 12:
+		var cx = x + (6 if face != 2 else -6)
 		for k in 2:
 			var q = fmod(tp * 0.6 + k * 0.5, 1.0)
-			draw_circle(Vector2(x + 5 + sin(q * 6.0 + k) * 1.5, y - 9 - q * 10.0), 0.8 + q * 1.5, Color(0.85, 0.85, 0.9, 0.45 * (1.0 - q)))
+			draw_circle(Vector2(cx + sin(q * 6.0 + k) * 1.5, y - 16 - q * 10.0), 0.8 + q * 1.5, Color(0.85, 0.85, 0.9, 0.45 * (1.0 - q)))
 
 
 ## A tall arched window onto the canal: gold frame, mullions, and red velvet curtains.
