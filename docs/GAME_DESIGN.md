@@ -280,7 +280,7 @@ The street is a **ring of four districts**, Stardew-style. Walk off either end o
 
 **Later**
 - [ ] DJ: EQ knobs, pack songs in sets, warehouse guest bookings.
-- [ ] Steam release: achievements (already wired), store page, trailer.
+- [ ] Steam release: achievements (already wired), trailer. Store page texts in eight languages, tags, system requirements and content-survey drafts are ready in [docs/steam/](steam/README.md).
 - [x] Controller and Steam Deck support (menu, DJ booth, chess, vending, world map, Neon Snake).
 - [ ] On-screen keyboard for naming the shop on Steam Deck (Steam's text input API, via GodotSteam).
 
