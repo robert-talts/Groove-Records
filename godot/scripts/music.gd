@@ -50,6 +50,11 @@ var pack_order: Array = []
 var pitch := 1.0
 var gain_db := -4.0
 var dj_mode := false     # DJ booth decks: drums-only intro and outro to mix on
+# live DJ moves on the radio (DJ Fox in the shop): a filter sweep, a scratch, or a mix into a new track
+var fx_kind := ""
+var fx_t := 0.0
+var fx_len := 0.0
+var lowpass: AudioEffectLowPassFilter
 
 
 func _ready() -> void:
@@ -62,11 +67,75 @@ func _ready() -> void:
 	add_child(player)
 	file_player = AudioStreamPlayer.new()
 	file_player.volume_db = gain_db
+	if not dj_mode and name == "Music":
+		_make_bus()
 	file_player.finished.connect(func():
 		if on and is_pack():
 			_pack_next())
 	add_child(file_player)
 	pack_files = scan_pack()
+
+
+## The radio plays through its own "Music" bus with a low-pass filter, so DJ moves (filter
+## sweeps) never touch the sound effects. Only the autoload makes it; DJ booth decks don't.
+func _make_bus() -> void:
+	if AudioServer.get_bus_index("Music") == -1:
+		AudioServer.add_bus()
+		var i = AudioServer.bus_count - 1
+		AudioServer.set_bus_name(i, "Music")
+		AudioServer.set_bus_send(i, "Master")
+		lowpass = AudioEffectLowPassFilter.new()
+		lowpass.cutoff_hz = 20000.0
+		AudioServer.add_bus_effect(i, lowpass)
+	else:
+		var bi = AudioServer.get_bus_index("Music")
+		if AudioServer.get_bus_effect_count(bi) > 0:
+			lowpass = AudioServer.get_bus_effect(bi, 0) as AudioEffectLowPassFilter
+	player.bus = "Music"
+	file_player.bus = "Music"
+
+
+## A live DJ move on the radio: "sweep" (filter down and back up), "scratch" (the record is
+## pushed back and forth) or "switch" (filter dip, then a new track drops in). Returns its length.
+func dj_fx(kind: String) -> float:
+	if not on or fx_kind != "":
+		return 0.0
+	fx_kind = kind
+	fx_t = 0.0
+	fx_len = {"sweep": 6.0, "scratch": 1.6, "switch": 4.0}.get(kind, 3.0)
+	return fx_len
+
+
+func _fx_tick(dt: float) -> void:
+	if fx_kind == "":
+		return
+	fx_t += dt
+	var k = fx_t / fx_len
+	var cut = 20000.0
+	var p = pitch
+	match fx_kind:
+		"sweep":
+			# down over 2.5 s, hold, back open: the classic build
+			var d = clampf(k / 0.42, 0.0, 1.0) if k < 0.6 else clampf(1.0 - (k - 0.6) / 0.4, 0.0, 1.0)
+			cut = lerpf(20000.0, 350.0, pow(d, 0.35))
+		"scratch":
+			# baby scratches: the record pushed back and forth
+			p = pitch * (1.0 + 0.55 * sin(fx_t * TAU * 5.0)) if k < 0.85 else pitch
+		"switch":
+			var d2 = clampf(k / 0.4, 0.0, 1.0) if k < 0.5 else clampf(1.0 - (k - 0.5) / 0.5, 0.0, 1.0)
+			cut = lerpf(20000.0, 300.0, pow(d2, 0.4))
+			if k >= 0.5 and fx_t - dt < fx_len * 0.5:
+				new_track()  # the next record drops in at the bottom of the dip
+	if lowpass:
+		lowpass.cutoff_hz = cut
+	player.pitch_scale = maxf(0.2, p)
+	file_player.pitch_scale = maxf(0.2, p)
+	if fx_t >= fx_len:
+		fx_kind = ""
+		if lowpass:
+			lowpass.cutoff_hz = 20000.0
+		player.pitch_scale = pitch
+		file_player.pitch_scale = pitch
 
 
 # ---------- the synthwave pack channel ----------
@@ -167,8 +236,9 @@ func refresh_streamer() -> void:
 ## Slow down / speed up everything (the rave effect).
 func set_pitch(v: float) -> void:
 	pitch = v
-	player.pitch_scale = v
-	file_player.pitch_scale = v
+	if fx_kind == "":
+		player.pitch_scale = v
+		file_player.pitch_scale = v
 
 
 func set_gain(db: float) -> void:
@@ -398,7 +468,8 @@ func render(frames: int) -> PackedVector2Array:
 	return out
 
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
+	_fx_tick(dt)
 	if not on or pb == null:
 		return
 	var n = pb.get_frames_available()

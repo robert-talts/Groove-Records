@@ -231,6 +231,11 @@ func up(id: String) -> int:
 	return int(s.up.get(id, 0))
 
 
+## Where Biscuit and Pixel live: on your houseboat once you own one, otherwise in the shop.
+func pets_home() -> String:
+	return "hboat" if up("hboat") > 0 else "in"
+
+
 func staff(id: String) -> int:
 	return int(s.staff.get(id, 0))
 
@@ -826,6 +831,8 @@ func buy_upgrade(id: String) -> void:
 		s.slots.append(null)
 		s.slots.append(null)
 	say(u.n + " installed.")
+	if id == "hboat":
+		say(Settings.T("%s and %s move aboard the houseboat with you. Their bowls are by the galley.") % [s.pets.dog.n, s.pets.cat.n])
 	check_goals()
 	changed.emit()
 
@@ -1238,7 +1245,7 @@ func random_event() -> void:
 		func(): event("Power cut", "The whole canal block loses power. The street goes dark.", [
 			["Run a candlelit acoustic hour", func(): s.rep += 4; return "Magic. People will talk about this one."],
 			["Close early", func(): s.fx.append({"k": "visits", "v": 0.8, "until": s.m + 1}); return "A quiet, dark month."]]),
-		func(): event("Cat burglar", "Pixel the cat knocked a stack of rare records off the shelf. One is scratched.", [
+		func(): if pets_home() == "in": event("Cat burglar", "Pixel the cat knocked a stack of rare records off the shelf. One is scratched.", [
 			["Sell it as 'pre-loved'", func(): s.cash += 40 * k; return "Someone actually paid extra for the cat story."],
 			["Bin it", func(): return "Pixel shows no remorse."]]),
 	]

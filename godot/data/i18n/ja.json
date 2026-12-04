@@ -48,7 +48,6 @@
  "Hire": "雇う",
  "Feed ": "エサ：",
  "Pet": "なでる",
- "Happy pets add vibe. They get hungry about every month and a half. Tap them in the shop too.": "ペットが幸せだとバイブが上がる。1か月半ごとにお腹がすく。店内でもタップしてあげよう。",
  "Throw one party a day. The shop goes dark, the lights come up and about three times the shoppers pour in.": "パーティーは1日1回。店が暗くなり、照明がつき、客が約3倍押し寄せる。",
  "Throw it ": "開催 ",
  "Open the world map": "世界地図を開く",
@@ -965,7 +964,6 @@
  " · in stock": " · 在庫あり",
  "Play the intro story": "オープニングストーリーを見る",
  "Kiddo! A quick tour before it gets busy. Five little things, I promise.": "坊や！混む前にちょっと案内するわね。5つだけ、約束する。",
- "Biscuit loves a walk: click him in the shop and take him out. And if you buy a rod, the canal's full of fish. Click fast to reel, but mind the line.": "ビスケットは散歩が大好き。店でクリックして外に連れ出してあげて。釣り竿を買えば運河は魚だらけよ。素早くクリックして巻き上げて、でも糸には気をつけて。",
  "One day, when you're ready, the Chain tab has a world map. Groove Records on every continent... and the Moon. Dream big, kiddo.": "いつか準備ができたら、チェーンタブに世界地図があるわ。全大陸に、そして月にもグルーヴ・レコードを。大きな夢を見てね、坊や。",
  "Got it, Mom. Let's do this.": "分かったよ、母さん。やってみる。",
  "Oh, dear! My cat Mochi slipped her collar and bolted toward the robot park.": "あらまあ！うちの猫のモチが首輪を抜けて、ロボット公園のほうへ逃げちゃったの。",
@@ -1432,5 +1430,8 @@
  "ROUGH": "ぎこちない",
  "TRAINWRECK": "大事故",
  "Controller: stick or d-pad moves · A uses · B back / bike · Y walk mode · X smoke · LB dance · Start menu (LB/RB pages) · R3 pauses · Select settings": "コントローラー：スティック/十字キー 移動・A 使う・B 戻る/自転車・Y 歩行モード・X 一服・LB ダンス・Start メニュー（LB/RBでページ）・R3 一時停止・Select 設定",
- "Controller: A play · d-pad left/right nudge, up/down tempo · right stick tempo · left stick or triggers crossfader · X kill the cued bass · Y kill the live bass · B leave": "コントローラー：A 再生・十字キー左右 ナッジ、上下 テンポ・右スティック テンポ・左スティック/トリガー クロスフェーダー・X 待機中の低音カット・Y 再生中の低音カット・B 離れる"
+ "Controller: A play · d-pad left/right nudge, up/down tempo · right stick tempo · left stick or triggers crossfader · X kill the cued bass · Y kill the live bass · B leave": "コントローラー：A 再生・十字キー左右 ナッジ、上下 テンポ・右スティック テンポ・左スティック/トリガー クロスフェーダー・X 待機中の低音カット・Y 再生中の低音カット・B 離れる",
+ "Happy pets add vibe. They get hungry about every month and a half. Tap them at home too: in the shop, or aboard your houseboat once you own one.": "ペットが幸せだと店のノリが上がる。だいたい1か月半ごとにお腹をすかせるよ。家でもタップしてあげて：店の中か、ハウスボートを手に入れたら船の上で。",
+ "Biscuit loves a walk: click him at home and take him out. And if you buy a rod, the canal's full of fish. Click fast to reel, but mind the line.": "ビスケットは散歩が大好き。家で彼をクリックして外に連れ出してあげて。釣り竿を買えば運河は魚だらけ。素早くクリックして巻き上げよう。でも糸には気をつけて。",
+ "%s and %s move aboard the houseboat with you. Their bowls are by the galley.": "%sと%sがあなたと一緒にハウスボートへ引っ越した。エサ皿は調理場のそばにあるよ。"
 }

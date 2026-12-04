@@ -48,7 +48,6 @@
  "Hire": "雇用",
  "Feed ": "喂食：",
  "Pet": "抚摸",
- "Happy pets add vibe. They get hungry about every month and a half. Tap them in the shop too.": "开心的宠物会提升氛围。它们大约每一个半月饿一次。在店里也可以点点它们。",
  "Throw one party a day. The shop goes dark, the lights come up and about three times the shoppers pour in.": "每天只能办一次派对。店里灯光一暗、彩灯亮起，涌进来的顾客大约是平时的三倍。",
  "Throw it ": "举办 ",
  "Open the world map": "打开世界地图",
@@ -965,7 +964,6 @@
  " · in stock": " · 有货",
  "Play the intro story": "播放开场故事",
  "Kiddo! A quick tour before it gets busy. Five little things, I promise.": "孩子！趁人多之前带你快速转一圈。就五件小事，保证。",
- "Biscuit loves a walk: click him in the shop and take him out. And if you buy a rod, the canal's full of fish. Click fast to reel, but mind the line.": "饼干最爱散步：在店里点击他，带他出门。要是买了鱼竿，运河里全是鱼。快速点击收线，但小心鱼线。",
  "One day, when you're ready, the Chain tab has a world map. Groove Records on every continent... and the Moon. Dream big, kiddo.": "等你准备好的那一天，连锁标签页里有一张世界地图。律动唱片开遍每个大陆……还有月球。梦想要远大，孩子。",
  "Got it, Mom. Let's do this.": "知道了，妈妈。我们开始吧。",
  "Oh, dear! My cat Mochi slipped her collar and bolted toward the robot park.": "哎呀！我的猫麻糬挣脱了项圈，往机器人公园跑去了。",
@@ -1432,5 +1430,8 @@
  "ROUGH": "生硬",
  "TRAINWRECK": "车祸现场",
  "Controller: stick or d-pad moves · A uses · B back / bike · Y walk mode · X smoke · LB dance · Start menu (LB/RB pages) · R3 pauses · Select settings": "手柄：摇杆或十字键移动 · A 使用 · B 返回/自行车 · Y 行走模式 · X 抽烟 · LB 跳舞 · Start 菜单（LB/RB 翻页）· R3 暂停 · Select 设置",
- "Controller: A play · d-pad left/right nudge, up/down tempo · right stick tempo · left stick or triggers crossfader · X kill the cued bass · Y kill the live bass · B leave": "手柄：A 播放 · 十字键左右 微调，上下 速度 · 右摇杆 速度 · 左摇杆或扳机 交叉推子 · X 切待播低音 · Y 切在播低音 · B 离开"
+ "Controller: A play · d-pad left/right nudge, up/down tempo · right stick tempo · left stick or triggers crossfader · X kill the cued bass · Y kill the live bass · B leave": "手柄：A 播放 · 十字键左右 微调，上下 速度 · 右摇杆 速度 · 左摇杆或扳机 交叉推子 · X 切待播低音 · Y 切在播低音 · B 离开",
+ "Happy pets add vibe. They get hungry about every month and a half. Tap them at home too: in the shop, or aboard your houseboat once you own one.": "开心的宠物能提升氛围。它们大约每一个半月会饿一次。在家里也可以点它们：在店里，或者买了船屋之后在船上。",
+ "Biscuit loves a walk: click him at home and take him out. And if you buy a rod, the canal's full of fish. Click fast to reel, but mind the line.": "饼干最爱散步：在家里点击他，带他出门。要是买了鱼竿，运河里全是鱼。快速点击收线，但要小心鱼线。",
+ "%s and %s move aboard the houseboat with you. Their bowls are by the galley.": "%s和%s跟你一起搬上了船屋。它们的食盆在厨房旁边。"
 }

@@ -133,6 +133,7 @@ var top_bar: PanelContainer     # the slim strip along the top while you play
 var menu_on := false
 var tlbl := {}
 var tab_btns := {}
+var fox_mix_t := 25.0  # seconds until DJ Fox's next live move on the shop music
 var side: Node2D
 var world_base := Vector2.ZERO
 ## Zoom on the world view (1x, 1.5x, 2x), centred on the shopkeeper; the +/- buttons set it.
@@ -354,6 +355,15 @@ func _process(dt: float) -> void:
 	if cine != null:
 		_cine_tick(dt)
 	var running = not paused and overlay == null and not Game.s.over and not title_mode and story == null and cine == null and convo == null
+	# DJ Fox now and then works the decks live: a filter sweep, a scratch, or a mix into a new track
+	if running and pl.scene == "in" and Game.staff("dj") > 0 and Music.on:
+		fox_mix_t -= dt
+		if fox_mix_t <= 0.0:
+			fox_mix_t = randf_range(35.0, 70.0)
+			var kind = ["sweep", "sweep", "scratch", "scratch", "switch"].pick_random()
+			var mix_len = Music.dj_fx(kind)
+			if mix_len > 0.0:
+				shop.fox_mix(kind, mix_len)
 	if running:
 		var d = dt * speed
 		Game.tick(d)
@@ -1152,6 +1162,8 @@ func enter_hboat() -> void:
 func _leave_hb() -> void:
 	_district_now("canal")
 	pl.scene = "out"; pl.pos = Vector2(Game.s.hbx, 122); pl.path = []
+	if pl.get("dog", false):
+		street.dog = {"x": pl.pos.x, "y": pl.pos.y, "walk": 0.0, "dir": 1, "sniff": 0.0}
 
 
 func start_drive() -> void:
@@ -1273,9 +1285,14 @@ func _unhandled_input(e: InputEvent) -> void:
 			if qa != null:
 				_ask_popup(qa)
 				return
-			var pk = shop.pet_at(p)
+			var pk = shop.pet_at(p) if Game.pets_home() == "in" else null
 			if pk != null:
 				_pet_popup(pk)
+				return
+		if pl.scene == "hboat" and Game.pets_home() == "hboat":
+			var hk = hboat.pet_at(p)
+			if hk != null:
+				_pet_popup(hk)
 				return
 		if not pl.walk_on:
 			# no need to press Walk first: clicking the floor steps out from behind the counter
@@ -1751,6 +1768,11 @@ func _city_postcard(id: String) -> void:
 		overlay.custom_minimum_size = Vector2(1080, 0)
 
 
+## The room the pets live in (the houseboat once you own it, otherwise the shop).
+func pet_room():
+	return hboat if Game.pets_home() == "hboat" else shop
+
+
 ## Walk the dog: he follows you on a leash out on the canal street.
 func _toggle_dog_walk() -> void:
 	pl.dog = not pl.get("dog", false)
@@ -1771,7 +1793,7 @@ func _pet_popup(k: String) -> void:
 		var row = HBoxContainer.new()
 		row.add_child(btn(Settings.T("Feed (%s)") % Game.money(6 * Game.K()), func():
 			if Game.feed(k):
-				shop.go_bowl(k)
+				pet_room().go_bowl(k)
 			close_popup(), h > 90))
 		row.add_child(btn("Pet " + ("him" if k == "dog" else "her"), func(): Game.pat(k); close_popup()))
 		if k == "dog":
@@ -2216,8 +2238,8 @@ func _rebuild_page() -> void:
 				var P0 = Game.s.pets[pid]
 				var h = int(P0.h)
 				_row(Color("#b07a3a") if pid == "dog" else Color("#e0883a"), Settings.T("%s the %s") % [P0.n, pid], Settings.T("Fullness %d%% · %s") % [h, "happy, +3 vibe" if h >= 60 else "starving, -3 vibe" if h < 20 else "getting hungry" if h < 40 else "content"],
-					[btn("Feed " + Game.money(6 * k), func(): if Game.feed(pid): shop.go_bowl(pid), h > 90), btn("Pet", func(): Game.pat(pid))])
-			_note("Happy pets add vibe. They get hungry about every month and a half. Tap them in the shop too." + (" Your auto-feeder keeps them fed." if Game.rd("feeder") else " Research the Pet Auto-Feeder to feed them automatically."))
+					[btn("Feed " + Game.money(6 * k), func(): if Game.feed(pid): pet_room().go_bowl(pid), h > 90), btn("Pet", func(): Game.pat(pid))])
+			_note("Happy pets add vibe. They get hungry about every month and a half. Tap them at home too: in the shop, or aboard your houseboat once you own one." + (" Your auto-feeder keeps them fed." if Game.rd("feeder") else " Research the Pet Auto-Feeder to feed them automatically."))
 		"party":
 			_note("Throw one party a day. The shop goes dark, the lights come up and about three times the shoppers pour in.")
 			if Game.party != null:
@@ -2867,7 +2889,7 @@ func _tut_finish(skipped: bool) -> void:
 	if skipped:
 		return
 	talk([["Mom", "That's the canal. Walk off the end of the street, or take the tram (M shows the map), to reach De Wallen, Museumplein and the racetrack out at the edge of town. Your goals for the year are in the Goals tab."],
-		["Mom", "Biscuit loves a walk: click him in the shop and take him out. And if you buy a rod, the canal's full of fish. Click fast to reel, but mind the line."],
+		["Mom", "Biscuit loves a walk: click him at home and take him out. And if you buy a rod, the canal's full of fish. Click fast to reel, but mind the line."],
 		["Mom", "One day, when you're ready, the Chain tab has a world map. Groove Records on every continent... and the Moon. Dream big, kiddo."],
 		["You", "Got it, Mom. Let's do this."]])
 

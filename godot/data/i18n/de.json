@@ -48,7 +48,6 @@
  "Hire": "Einstellen",
  "Feed ": "Füttern ",
  "Pet": "Streicheln",
- "Happy pets add vibe. They get hungry about every month and a half. Tap them in the shop too.": "Glückliche Haustiere bringen Vibe. Sie werden etwa alle anderthalb Monate hungrig. Tipp sie auch im Laden an.",
  "Throw one party a day. The shop goes dark, the lights come up and about three times the shoppers pour in.": "Eine Party pro Tag. Der Laden wird dunkel, die Lichter gehen an und etwa dreimal so viele Kunden strömen herein.",
  "Throw it ": "Party schmeißen ",
  "Open the world map": "Weltkarte öffnen",
@@ -964,7 +963,6 @@
  " · in stock": " · vorrätig",
  "Play the intro story": "Die Intro-Geschichte spielen",
  "Kiddo! A quick tour before it gets busy. Five little things, I promise.": "Kleines! Eine kurze Tour, bevor es voll wird. Fünf kleine Dinge, versprochen.",
- "Biscuit loves a walk: click him in the shop and take him out. And if you buy a rod, the canal's full of fish. Click fast to reel, but mind the line.": "Biscuit liebt Spaziergänge: Klick ihn im Laden an und geh mit ihm raus. Und wenn du eine Angel kaufst: Der Kanal ist voller Fische. Schnell klicken zum Einholen, aber pass auf die Schnur auf.",
  "One day, when you're ready, the Chain tab has a world map. Groove Records on every continent... and the Moon. Dream big, kiddo.": "Eines Tages, wenn du bereit bist, gibt's im Ketten-Tab eine Weltkarte. Groove Records auf jedem Kontinent... und auf dem Mond. Träum groß, Kleines.",
  "Got it, Mom. Let's do this.": "Verstanden, Mom. Legen wir los.",
  "Oh, dear! My cat Mochi slipped her collar and bolted toward the robot park.": "Oh je! Meine Katze Mochi ist aus dem Halsband geschlüpft und Richtung Roboterpark abgehauen.",
@@ -1430,5 +1428,8 @@
  "ROUGH": "HOLPRIG",
  "TRAINWRECK": "ZUGUNGLÜCK",
  "Controller: stick or d-pad moves · A uses · B back / bike · Y walk mode · X smoke · LB dance · Start menu (LB/RB pages) · R3 pauses · Select settings": "Controller: Stick oder Steuerkreuz bewegt · A benutzt · B zurück / Rad · Y Gehmodus · X rauchen · LB tanzen · Start Menü (LB/RB Seiten) · R3 Pause · Select Einstellungen",
- "Controller: A play · d-pad left/right nudge, up/down tempo · right stick tempo · left stick or triggers crossfader · X kill the cued bass · Y kill the live bass · B leave": "Controller: A Start · Steuerkreuz links/rechts Nudge, hoch/runter Tempo · rechter Stick Tempo · linker Stick oder Trigger Crossfader · X Bass des wartenden Decks aus · Y Bass des Live-Decks aus · B gehen"
+ "Controller: A play · d-pad left/right nudge, up/down tempo · right stick tempo · left stick or triggers crossfader · X kill the cued bass · Y kill the live bass · B leave": "Controller: A Start · Steuerkreuz links/rechts Nudge, hoch/runter Tempo · rechter Stick Tempo · linker Stick oder Trigger Crossfader · X Bass des wartenden Decks aus · Y Bass des Live-Decks aus · B gehen",
+ "Happy pets add vibe. They get hungry about every month and a half. Tap them at home too: in the shop, or aboard your houseboat once you own one.": "Glückliche Haustiere bringen Vibe. Sie werden etwa alle anderthalb Monate hungrig. Du kannst sie auch zu Hause antippen: im Laden oder, sobald du eins hast, an Bord deines Hausboots.",
+ "Biscuit loves a walk: click him at home and take him out. And if you buy a rod, the canal's full of fish. Click fast to reel, but mind the line.": "Biscuit liebt Spaziergänge: Klick ihn zu Hause an und nimm ihn mit raus. Und wenn du eine Angel kaufst: Die Gracht ist voller Fische. Schnell klicken zum Einholen, aber pass auf die Schnur auf.",
+ "%s and %s move aboard the houseboat with you. Their bowls are by the galley.": "%s und %s ziehen mit dir aufs Hausboot. Ihre Näpfe stehen bei der Kombüse."
 }

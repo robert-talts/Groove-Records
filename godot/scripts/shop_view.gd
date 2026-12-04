@@ -3,13 +3,13 @@ extends Pix
 
 const REG := Vector2(26, 93)
 const DOOR := Vector2(238, 93)
-const FLOOR := Rect2(72, 133, 60, 10)  # the light-up dance floor
+const FLOOR := Rect2(108, 133, 62, 10)  # the light-up dance floor, under the crates and clear of the DJ corner
 # the gravity lounge: two staggered rows in the open floor at the bottom right, clear of the crates,
 # the dance floor and the walk to the door
-const LOUNGE := [Vector2(198, 112), Vector2(216, 114), Vector2(234, 112), Vector2(206, 133), Vector2(226, 134)]
+const LOUNGE := [Vector2(204, 112), Vector2(222, 114), Vector2(240, 112), Vector2(212, 133), Vector2(232, 134)]
 # walkways round the lounge, so nobody cuts through a chair: an aisle down its left side, a lane
 # above it (to the door), one between the two rows and one along the front of the bottom row
-const AISLE_X := 188.0
+const AISLE_X := 194.0
 const LANE_TOP := 102.0
 const LANE_MID := 124.5
 const LANE_FRONT := 142.0
@@ -21,13 +21,12 @@ var queue: Array = []
 var floats: Array = []
 var serve_t = 0.0
 var restock_t = 0.0
-var pets = [{"k": "dog", "x": 44.0, "y": 132.0, "tx": 44.0, "ty": 132.0, "s": "sit", "t": 2.0, "dir": 1, "walk": 0.0, "heart": 0.0},
-	{"k": "cat", "x": 30.0, "y": 120.0, "tx": 30.0, "ty": 120.0, "s": "sleep", "t": 5.0, "dir": -1, "walk": 0.0, "heart": 0.0}]
 var robber = null
 var puffs = []
-const BOWL = {"dog": Vector2(44, 136), "cat": Vector2(55, 138)}
 # DJ Fox and his decks in the bottom-left corner (the deck top is at DJ_POS.y)
 const DJ_POS := Vector2(4, 124)
+var fox_kind := ""
+var fox_end := 0.0
 
 const SKIN := ["#ffdbac", "#f1c27d", "#e0ac69", "#c68642", "#8d5524"]
 const SHIRT := ["#2a2a5a", "#3a5a7a", "#ff4fd8", "#4ff3ff", "#b48cff", "#c6ff4f", "#ff8a3d"]
@@ -498,7 +497,11 @@ func sim(dt: float) -> void:
 				c.bub = "h"; c.bt = 1.2
 	cust = cust.filter(func(c): return not c.get("dead", false))
 	Game.s.rep = clampf(Game.s.rep, 0.0, 100.0)
-	_pets(dt)
+	if Game.pets_home() == "in":
+		pet_blocks = [Rect2(0, 95, 66, 17)]  # behind the counter
+		if Game.staff("dj") > 0:
+			pet_blocks.append(Rect2(DJ_POS.x - 2, DJ_POS.y - 10, 42, 30))
+		_pets(dt)
 	_robber(dt)
 	if Game.staff("buyer") > 0 or Game.rd("drones"):
 		restock_t += dt
@@ -668,9 +671,10 @@ func _draw() -> void:
 		items.append([DJ_POS.y + 15, _fox_dj.bind(DJ_POS.x + 17, DJ_POS.y)])
 		items.append([DJ_POS.y + 16, _dj_booth])
 	items.append([107, _counter])
-	items.append([139, _bowls])
-	for p in pets:
-		items.append([p.y, _pet.bind(p)])
+	if Game.pets_home() == "in":
+		items.append([139, _bowls])
+		for p in pets:
+			items.append([p.y, _pet.bind(p)])
 	if robber != null:
 		items.append([robber.y, _draw_robber])
 	for c in cust:
@@ -1158,15 +1162,34 @@ func _pod(x: float, yv: float) -> void:
 
 ## DJ Fox behind the decks: nods to the beat, blinks now and then, and smokes. The paws rest
 ## on the deck top (top_y); the booth in front hides everything below.
+## DJ Fox starts a live move on the shop music (main picks it; Music does the sound).
+func fox_mix(kind: String, secs: float) -> void:
+	fox_kind = kind
+	fox_end = tp + secs
+
+
+func fox_mixing() -> bool:
+	return tp < fox_end
+
+
 func _fox_dj(x: float, top_y: float) -> void:
-	var bob = 1.0 if sin(tp * TAU * 2.0) > 0.2 else 0.0
-	var blink = fmod(tp, 3.7) < 0.14
+	var mixing = fox_mixing()
+	var bob = (2.0 if mixing else 1.0) if sin(tp * TAU * 2.0) > 0.2 else 0.0
+	# eyes shut, feeling it, while he mixes
+	var blink = fmod(tp, 3.7) < 0.14 or (mixing and fmod(tp, 1.0) < 0.5)
 	var t = _pet_texture("fox_blink" if blink else "fox_a", "fox")
 	var w = t.get_width()
 	var h = t.get_height() - 1
 	var ox = roundf(x - w / 2.0)
 	var oy = top_y - h + bob
 	draw_texture_rect(t, Rect2(ox, oy, w, h + 1), false)
+	if mixing:
+		# his paw on the right-hand deck (scratching) or riding the mixer knob (sweeps)
+		var px = DJ_POS.x + 26.0 + sin(tp * TAU * 5.0) * 2.0 if fox_kind == "scratch" else DJ_POS.x + 17.0 + sin(tp * 3.0) * 1.0
+		var py = top_y - 2.0
+		var sx = ox + 18.0
+		draw_line(Vector2(sx, top_y - 5.0), Vector2(px + 1.0, py + 0.5), C("#2a2440"), 2.0)
+		R(px - 1, py - 1, 5, 4, C("#140c08")); R(px, py, 3, 2, C("#2a1a14"))
 	# the cigarette: the ember flares on a drag every few seconds, and smoke curls up
 	var ex = ox + 22.0
 	var ey = oy + 10.0
@@ -1195,105 +1218,10 @@ func _dj_booth() -> void:
 		draw_circle(Vector2.ZERO, 4.2, C("#0c0c10")); draw_circle(Vector2.ZERO, 1.2, C(d[1]))
 		# the records spin: a groove highlight sweeps round
 		var a = tp * 5.0 + d[0]
+		if d[0] == x + 26 and fox_mixing() and fox_kind == "scratch":
+			a = d[0] + sin(tp * TAU * 5.0) * 1.6  # the record rocks back and forth under his paw
 		draw_line(Vector2(cos(a), sin(a)) * 1.6, Vector2(cos(a), sin(a)) * 3.8, Color(1, 1, 1, 0.35), 0.5)
 		draw_set_transform(Vector2.ZERO)
-
-
-# ---------- pets ----------
-func _pets(dt: float) -> void:
-	for p in pets:
-		var P0 = Game.s.pets[p.k]
-		if p.heart > 0:
-			p.heart -= dt
-		if p.s == "walk" or p.s == "to_bowl":
-			var d = Vector2(p.tx - p.x, p.ty - p.y)
-			var sp = (13.0 if p.k == "cat" else 16.0) * (0.6 if P0.h < 20 else 1.0) * dt
-			if absf(d.x) > 0.3:
-				p.dir = 1 if d.x > 0 else -1
-			if d.length() <= sp:
-				p.x = p.tx; p.y = p.ty
-				if p.s == "to_bowl":
-					p.s = "eat"; p.t = 3.0; p.dir = 1
-				else:
-					p.s = ["sit", "sit", "idle"].pick_random(); p.t = 1 + randf() * 3
-			else:
-				var n = d.normalized()
-				p.x += n.x * sp; p.y += n.y * sp; p.walk += dt
-			continue
-		p.t -= dt
-		if p.t > 0:
-			continue
-		if p.s == "eat":
-			p.s = "sit"; p.t = 2.0; p.heart = 1.5
-			continue
-		var r = randf()
-		if Game.party != null and r < 0.55:
-			p.s = "dance"; p.t = 2 + randf() * 2
-		elif p.k == "cat" and r < 0.4:
-			p.s = "sleep"; p.t = 4 + randf() * 6
-		elif p.k == "dog" and r < 0.3:
-			p.s = "sleep"; p.t = 3 + randf() * 4
-		else:
-			p.tx = 6 + randf() * (120 if p.k == "cat" else 205)
-			p.ty = 112 + randf() * 30 if p.tx < 64 else 100 + randf() * 42
-			if Game.staff("dj") > 0 and p.tx < DJ_POS.x + 38:
-				p.ty = minf(p.ty, DJ_POS.y - 8)
-			p.s = "walk"
-
-
-func go_bowl(k: String) -> void:
-	for p in pets:
-		if p.k == k:
-			var b = BOWL[k]
-			p.tx = b.x - (4 if k == "dog" else 2); p.ty = b.y + 2; p.s = "to_bowl"
-
-
-func pet_at(p: Vector2):
-	for q in pets:
-		if absf(q.x - p.x) < 7 and p.y > q.y - 12 and p.y < q.y + 3:
-			return q.k
-	return null
-
-
-func _bowls() -> void:
-	for k in ["dog", "cat"]:
-		var b = BOWL[k]
-		R(b.x, b.y, 6, 2, C("#ff4fd8") if k == "dog" else C("#4ff3ff"))
-		Rf(b.x, b.y, 6, T, Color(1, 1, 1, 0.4))
-	if Game.rd("feeder"):
-		var x = 64.0
-		var yy = 139.0
-		R(x - 3, yy - 6, 7, 5, C("#9aa6b8")); R(x - 2, yy - 5, 5, 2, C("#141824")); Rf(x - 1, yy - 4.67, 1, 1, C("#5dff9a")); Rf(x + 1, yy - 4.67, 1, 1, C("#5dff9a"))
-		R(x - 2, yy - 1, 2, 1, C("#333")); R(x + 1, yy - 1, 2, 1, C("#333")); R(x, yy - 8, 1, 2, C("#9aa6b8")); R(x, yy - 9, 1, 1, C("#4ff3ff"))
-
-
-func _pet(p: Dictionary) -> void:
-	var P0 = Game.s.pets[p.k]
-	var f = p.dir
-	var hop = roundf(absf(sin(tp * 8)) * 2) if p.s == "dance" else 0.0
-	var x = roundf(p.x)
-	var y = roundf(p.y) - hop
-	var Q = func(dx, dy, w, h, c): R(x + dx if f > 0 else x - dx - w + 1, y + dy, w, h, c)
-	var mv = p.s == "walk" or p.s == "to_bowl"
-	var st2 = mv and int(p.walk * 8) % 2 == 1
-	var a = 1 if mv and st2 else 2
-	var b2 = 1 if mv and not st2 else 2
-	var wag = int(tp * (10 if p.s == "dance" or P0.h > 60 else 4)) % 2
-	var hd = 3 if p.s == "eat" else 0
-	var pose = "walk" if mv else "sleep" if p.s == "sleep" else "eat" if p.s == "eat" else "sit"
-	if p.s == "dance":
-		pose = "walk"
-	pet_sprite(p.k, pose, x, y, f, p.walk if mv else (tp if p.s == "dance" else 0.0))
-	# a wagging tail when happy: a pixel that flicks above the rump
-	if (pose == "sit" or pose == "walk") and wag == 1 and P0.h > 60:
-		var tx = x - (7 if p.k == "dog" else 6) * f
-		R(tx, y - (9 if p.k == "dog" else 8), 1, 1, C("#c8873e") if p.k == "dog" else C("#b8682a"))
-	if p.s == "sleep":
-		text(x + 5 * f, y - 9 - fmod(tp * 4, 6), "z", 5, Color(0.9, 0.95, 1, 0.8))
-	if P0.h < 25 and p.s != "to_bowl" and p.s != "eat" and int(tp * 2) % 2 == 0:
-		R(x - 3, y - 19, 8, 6, C("#e8f4ff")); R(x - 2, y - 16, 6, 2, C("#ff4fd8"))
-	if p.heart > 0:
-		text(x, y - 14 - (1.5 - p.heart) * 4, "♥", 7, C("#ff4f6a"))
 
 
 # ---------- robbery ----------

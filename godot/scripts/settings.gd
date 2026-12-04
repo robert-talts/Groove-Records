@@ -164,4 +164,4 @@ func apply() -> void:
 func _apply_volume() -> void:
 	var music = get_node_or_null("/root/Music")
 	if music and music.player:
-		music.player.volume_db = linear_to_db(maxf(0.001, float(d.music_vol))) - 4.0
+		music.set_gain(linear_to_db(maxf(0.001, float(d.music_vol))) - 4.0)

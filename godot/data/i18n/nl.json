@@ -48,7 +48,6 @@
  "Hire": "Aannemen",
  "Feed ": "Voeren: ",
  "Pet": "Aaien",
- "Happy pets add vibe. They get hungry about every month and a half. Tap them in the shop too.": "Blije huisdieren geven vibe. Ze krijgen ongeveer elke anderhalve maand honger. Tik ze ook aan in de winkel.",
  "Throw one party a day. The shop goes dark, the lights come up and about three times the shoppers pour in.": "Eén feest per dag. De winkel gaat op zwart, de lichten gaan aan en er komen zo'n drie keer zoveel klanten binnen.",
  "Throw it ": "Feest geven ",
  "Open the world map": "Wereldkaart openen",
@@ -965,7 +964,6 @@
  " · in stock": " · op voorraad",
  "Play the intro story": "Speel het introverhaal",
  "Kiddo! A quick tour before it gets busy. Five little things, I promise.": "Lieverd! Een snelle rondleiding voordat het druk wordt. Vijf dingetjes, beloofd.",
- "Biscuit loves a walk: click him in the shop and take him out. And if you buy a rod, the canal's full of fish. Click fast to reel, but mind the line.": "Biscuit is dol op wandelen: klik op hem in de winkel en neem hem mee naar buiten. En als je een hengel koopt, de gracht zit vol vis. Klik snel om binnen te halen, maar let op de lijn.",
  "One day, when you're ready, the Chain tab has a world map. Groove Records on every continent... and the Moon. Dream big, kiddo.": "Op een dag, als je er klaar voor bent, heeft het tabblad Keten een wereldkaart. Groove Records op elk continent... en op de maan. Droom groot, lieverd.",
  "Got it, Mom. Let's do this.": "Begrepen, mam. Komt-ie.",
  "Oh, dear! My cat Mochi slipped her collar and bolted toward the robot park.": "Och, hemel! Mijn kat Mochi glipte uit haar halsband en rende naar het robotpark.",
@@ -1430,5 +1428,8 @@
  "ROUGH": "HOBBELIG",
  "TRAINWRECK": "DRAMA",
  "Controller: stick or d-pad moves · A uses · B back / bike · Y walk mode · X smoke · LB dance · Start menu (LB/RB pages) · R3 pauses · Select settings": "Controller: stick of d-pad loopt · A gebruikt · B terug / fiets · Y loopmodus · X roken · LB dansen · Start menu (LB/RB pagina's) · R3 pauze · Select instellingen",
- "Controller: A play · d-pad left/right nudge, up/down tempo · right stick tempo · left stick or triggers crossfader · X kill the cued bass · Y kill the live bass · B leave": "Controller: A start · d-pad links/rechts duwen, omhoog/omlaag tempo · rechterstick tempo · linkerstick of triggers crossfader · X bas van het wachtende deck uit · Y bas van het live-deck uit · B weggaan"
+ "Controller: A play · d-pad left/right nudge, up/down tempo · right stick tempo · left stick or triggers crossfader · X kill the cued bass · Y kill the live bass · B leave": "Controller: A start · d-pad links/rechts duwen, omhoog/omlaag tempo · rechterstick tempo · linkerstick of triggers crossfader · X bas van het wachtende deck uit · Y bas van het live-deck uit · B weggaan",
+ "Happy pets add vibe. They get hungry about every month and a half. Tap them at home too: in the shop, or aboard your houseboat once you own one.": "Blije huisdieren geven vibe. Ze krijgen ongeveer elke anderhalve maand honger. Je kunt ze ook thuis aantikken: in de winkel of, zodra je er een hebt, aan boord van je woonboot.",
+ "Biscuit loves a walk: click him at home and take him out. And if you buy a rod, the canal's full of fish. Click fast to reel, but mind the line.": "Biscuit is gek op wandelen: klik thuis op hem en neem hem mee naar buiten. En als je een hengel koopt: de gracht zit vol vis. Klik snel om binnen te halen, maar let op de lijn.",
+ "%s and %s move aboard the houseboat with you. Their bowls are by the galley.": "%s en %s verhuizen met je mee naar de woonboot. Hun bakjes staan bij de kombuis."
 }

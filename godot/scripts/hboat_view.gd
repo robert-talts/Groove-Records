@@ -16,6 +16,15 @@ var channel := 0
 const WINS := [22.0, 98.0, 174.0]
 
 
+## The pets' corner of the cabin: the open floor between the record player and the deck door,
+## with their bowls by the galley.
+func _ready() -> void:
+	pet_area = Rect2(72, 110, 150, 30)
+	pet_bowl = {"dog": Vector2(182, 132), "cat": Vector2(194, 134)}
+	pet_feeder = Vector2(174, 136)
+	place_pets()
+
+
 func click(p: Vector2) -> Dictionary:
 	if p.x > 224 and p.y > 54 and p.y < 106:
 		return {"to": Vector2(240, 118), "act": "hbexit"}
@@ -41,6 +50,9 @@ func click(p: Vector2) -> Dictionary:
 func _process(dt: float) -> void:
 	tp += dt
 	_deck_step(dt)
+	if Game.pets_home() == "hboat" and not Game.s.is_empty():
+		pet_blocks = [Rect2(92, 108, 58, 28)] if Game.up("hb_couch") > 0 else []
+		_pets(dt)
 	queue_redraw()
 
 
@@ -170,6 +182,7 @@ func _draw() -> void:
 		R(wx + 21, 18, 2, 26, C("#2a1a10"))
 		R(wx - 5, 14, 5, 22, C("#7a1a3a")); R(wx + 44, 14, 5, 22, C("#7a1a3a")); R(wx - 4, 14, 1, 22, C("#9a2a4a")); R(wx + 45, 14, 1, 22, C("#9a2a4a"))
 		R(wx - 6, 13, 56, 2, C("#c8a040"))
+		_prayer_flags(wx)
 	draw_set_transform(Vector2(128, 124 + b), 0, Vector2(46, 10)); draw_circle(Vector2.ZERO, 1, C("#7a1a3a")); draw_set_transform(Vector2(0, b))
 	# bunk, record player, galley and the deck door
 	R(8, 104, 56, 14, C("#3a2214")); R(10, 98, 52, 10, C("#e8e4dc")); R(10, 98, 16, 6, C("#ffffff")); R(26, 100, 36, 8, C("#ff4fd8"))
@@ -206,8 +219,18 @@ func _draw() -> void:
 	glow(120, 14, 40, C("#ffd27a"), 0.25)
 	var couch = Game.up("hb_couch") > 0
 	var on_couch = couch and pl.walk_on and pl.get("couch", false)
+	var home = Game.pets_home() == "hboat"
+	if home:
+		_bowls()
+		for p in pets:
+			if p.y <= pl.pos.y or not pl.walk_on:
+				_pet(p)
 	if pl.walk_on and not on_couch and not (couch and pl.pos.y > 128):
 		hero(pl, pl.pos.x, pl.pos.y, pl.face if pl.moving else 0)
+	if home:
+		for p in pets:
+			if p.y > pl.pos.y and pl.walk_on:
+				_pet(p)
 	if couch:
 		_couch(on_couch)
 	if pl.walk_on and couch and not on_couch and pl.pos.y > 128:
@@ -216,6 +239,27 @@ func _draw() -> void:
 	set_meta("tx", Vector2.ZERO)
 	_deck_zoom()
 	screen_fx(0.35)
+
+
+## A string of prayer flags hung across the top of a window, in the Buddhist flag's colours
+## (blue, yellow, red, white, orange) you see at temples in Thailand. They sway in the draught.
+func _prayer_flags(wx: float) -> void:
+	var cols = [C("#2a5ad8"), C("#ffc21a"), C("#e0283a"), C("#f4f1e8"), C("#ff8a1a")]
+	var x0 = wx - 1.0
+	var x1 = wx + 45.0
+	var n = 9
+	for k in n + 1:
+		var u = float(k) / n
+		var x = lerpf(x0, x1, u)
+		var y = 18.0 + sin(u * PI) * 3.0  # the string sags in the middle
+		if k < n:
+			var u2 = float(k + 1) / n
+			draw_line(Vector2(x, y), Vector2(lerpf(x0, x1, u2), 18.0 + sin(u2 * PI) * 3.0), C("#d8c8a8"), 0.5)
+		if k == 0 or k == n:
+			continue
+		var sway = sin(tp * 1.7 + k * 0.9 + wx * 0.1) * 0.6
+		Rf(x - 1.5 + sway, y + 0.5, 3.0, 4.0, cols[k % cols.size()])
+		Rf(x - 1.5 + sway, y + 0.5, 3.0, 0.5, Color(1, 1, 1, 0.25))
 
 
 func _tv(x: float, y: float) -> void:

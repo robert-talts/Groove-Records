@@ -899,3 +899,131 @@ func canal_view(x: float, y: float, w: float, h: float, f: float, walkers := [])
 			L.call(mx - 3, 38, 2, 2, "#1a1a1a"); L.call(mx + 1, 38, 2, 2, "#1a1a1a"); L.call(mx - 2, 37, 4, 1, "#555"); L.call(mx - 1, 33, 2, 4, m.c); L.call(mx - 1, 31, 2, 2, "#f1c27d")
 		else:
 			L.call(mx - 6, 50, 12, 2, "#e8e4dc"); L.call(mx - 5, 52, 10, 1, "#4ff3ff"); L.call(mx - 3, 48, 6, 2, m.c)
+
+
+# ---------- the pets (Biscuit and Pixel), in whichever room they live in ----------
+## Each room that hosts them sets where they can roam (pet_area), any no-go boxes (pet_blocks)
+## and where the bowls and auto-feeder stand. They live on the houseboat once you own it.
+var pets = [{"k": "dog", "x": 44.0, "y": 132.0, "tx": 44.0, "ty": 132.0, "s": "sit", "t": 2.0, "dir": 1, "walk": 0.0, "heart": 0.0},
+	{"k": "cat", "x": 30.0, "y": 120.0, "tx": 30.0, "ty": 120.0, "s": "sleep", "t": 5.0, "dir": -1, "walk": 0.0, "heart": 0.0}]
+var pet_area := Rect2(6, 100, 205, 42)
+var pet_blocks: Array = []
+var pet_bowl := {"dog": Vector2(44, 136), "cat": Vector2(55, 138)}
+var pet_feeder := Vector2(64, 139)
+
+
+## Is the dog out on a walk with you (so he's not at home)?
+func _dog_out() -> bool:
+	var p = get("pl")
+	return p != null and bool(p.get("dog", false))
+
+
+## Put the pets somewhere sensible in this room (when they move in).
+func place_pets() -> void:
+	for p in pets:
+		p.x = pet_area.position.x + randf() * pet_area.size.x
+		p.y = pet_area.position.y + 4 + randf() * (pet_area.size.y - 4)
+		p.tx = p.x; p.ty = p.y; p.s = "sit"; p.t = 1.0
+
+
+func _pets(dt: float) -> void:
+	for p in pets:
+		var P0 = Game.s.pets[p.k]
+		if p.heart > 0:
+			p.heart -= dt
+		if p.s == "walk" or p.s == "to_bowl":
+			var d = Vector2(p.tx - p.x, p.ty - p.y)
+			var sp = (13.0 if p.k == "cat" else 16.0) * (0.6 if P0.h < 20 else 1.0) * dt
+			if absf(d.x) > 0.3:
+				p.dir = 1 if d.x > 0 else -1
+			if d.length() <= sp:
+				p.x = p.tx; p.y = p.ty
+				if p.s == "to_bowl":
+					p.s = "eat"; p.t = 3.0; p.dir = 1
+				else:
+					p.s = ["sit", "sit", "idle"].pick_random(); p.t = 1 + randf() * 3
+			else:
+				var n = d.normalized()
+				p.x += n.x * sp; p.y += n.y * sp; p.walk += dt
+			continue
+		p.t -= dt
+		if p.t > 0:
+			continue
+		if p.s == "eat":
+			p.s = "sit"; p.t = 2.0; p.heart = 1.5
+			continue
+		var r = randf()
+		if Game.party != null and r < 0.55:
+			p.s = "dance"; p.t = 2 + randf() * 2
+		elif p.k == "cat" and r < 0.4:
+			p.s = "sleep"; p.t = 4 + randf() * 6
+		elif p.k == "dog" and r < 0.3:
+			p.s = "sleep"; p.t = 3 + randf() * 4
+		else:
+			# the cat keeps to her end of the room; the dog roams everywhere
+			p.tx = pet_area.position.x + randf() * pet_area.size.x * (0.6 if p.k == "cat" else 1.0)
+			p.ty = pet_area.position.y + randf() * pet_area.size.y
+			for bx in pet_blocks:
+				var b: Rect2 = bx
+				if b.has_point(Vector2(p.tx, p.ty)):
+					p.ty = b.end.y + 2.0 if b.end.y + 2.0 <= pet_area.end.y else b.position.y - 2.0
+			p.s = "walk"
+
+
+func go_bowl(k: String) -> void:
+	for p in pets:
+		if p.k == k:
+			var b = pet_bowl[k]
+			p.tx = b.x - (4 if k == "dog" else 2); p.ty = b.y + 2; p.s = "to_bowl"
+
+
+func pet_at(p: Vector2):
+	for q in pets:
+		if q.k == "dog" and _dog_out():
+			continue
+		if absf(q.x - p.x) < 7 and p.y > q.y - 12 and p.y < q.y + 3:
+			return q.k
+	return null
+
+
+func _bowls() -> void:
+	for k in ["dog", "cat"]:
+		var b = pet_bowl[k]
+		R(b.x, b.y, 6, 2, C("#ff4fd8") if k == "dog" else C("#4ff3ff"))
+		Rf(b.x, b.y, 6, T, Color(1, 1, 1, 0.4))
+	if Game.rd("feeder"):
+		var x = pet_feeder.x
+		var yy = pet_feeder.y
+		R(x - 3, yy - 6, 7, 5, C("#9aa6b8")); R(x - 2, yy - 5, 5, 2, C("#141824")); Rf(x - 1, yy - 4.67, 1, 1, C("#5dff9a")); Rf(x + 1, yy - 4.67, 1, 1, C("#5dff9a"))
+		R(x - 2, yy - 1, 2, 1, C("#333")); R(x + 1, yy - 1, 2, 1, C("#333")); R(x, yy - 8, 1, 2, C("#9aa6b8")); R(x, yy - 9, 1, 1, C("#4ff3ff"))
+
+
+func _pet(p: Dictionary) -> void:
+	if p.k == "dog" and _dog_out():
+		return  # he's out with you on the canal
+	var P0 = Game.s.pets[p.k]
+	var f = p.dir
+	var hop = roundf(absf(sin(tp * 8)) * 2) if p.s == "dance" else 0.0
+	var x = roundf(p.x)
+	var y = roundf(p.y) - hop
+	var Q = func(dx, dy, w, h, c): R(x + dx if f > 0 else x - dx - w + 1, y + dy, w, h, c)
+	var mv = p.s == "walk" or p.s == "to_bowl"
+	var st2 = mv and int(p.walk * 8) % 2 == 1
+	var a = 1 if mv and st2 else 2
+	var b2 = 1 if mv and not st2 else 2
+	var wag = int(tp * (10 if p.s == "dance" or P0.h > 60 else 4)) % 2
+	var hd = 3 if p.s == "eat" else 0
+	var pose = "walk" if mv else "sleep" if p.s == "sleep" else "eat" if p.s == "eat" else "sit"
+	if p.s == "dance":
+		pose = "walk"
+	pet_sprite(p.k, pose, x, y, f, p.walk if mv else (tp if p.s == "dance" else 0.0))
+	# a wagging tail when happy: a pixel that flicks above the rump
+	if (pose == "sit" or pose == "walk") and wag == 1 and P0.h > 60:
+		var tx = x - (7 if p.k == "dog" else 6) * f
+		R(tx, y - (9 if p.k == "dog" else 8), 1, 1, C("#c8873e") if p.k == "dog" else C("#b8682a"))
+	if p.s == "sleep":
+		text(x + 5 * f, y - 9 - fmod(tp * 4, 6), "z", 5, Color(0.9, 0.95, 1, 0.8))
+	if P0.h < 25 and p.s != "to_bowl" and p.s != "eat" and int(tp * 2) % 2 == 0:
+		R(x - 3, y - 19, 8, 6, C("#e8f4ff")); R(x - 2, y - 16, 6, 2, C("#ff4fd8"))
+	if p.heart > 0:
+		text(x, y - 14 - (1.5 - p.heart) * 4, "♥", 7, C("#ff4f6a"))
