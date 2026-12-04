@@ -1,0 +1,6 @@
+
+# the licensed synthwave pack: it ships inside the game builds, never in this public repo
+godot/audio/music/synthwave/*.ogg
+godot/audio/music/synthwave/*.mp3
+godot/audio/music/synthwave/*.wav
+godot/audio/music/synthwave/*.import

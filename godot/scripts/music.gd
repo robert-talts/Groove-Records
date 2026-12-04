@@ -74,6 +74,8 @@ func _ready() -> void:
 			_pack_next())
 	add_child(file_player)
 	pack_files = scan_pack()
+	if name == "Music" and not pack_files.is_empty():
+		print("Neon Nights FM: %d songs" % pack_files.size())
 
 
 ## The radio plays through its own "Music" bus with a low-pass filter, so DJ moves (filter
