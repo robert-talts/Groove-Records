@@ -25,7 +25,9 @@ var pets = [{"k": "dog", "x": 44.0, "y": 132.0, "tx": 44.0, "ty": 132.0, "s": "s
 	{"k": "cat", "x": 30.0, "y": 120.0, "tx": 30.0, "ty": 120.0, "s": "sleep", "t": 5.0, "dir": -1, "walk": 0.0, "heart": 0.0}]
 var robber = null
 var puffs = []
-const BOWL = {"dog": Vector2(6, 136), "cat": Vector2(17, 138)}
+const BOWL = {"dog": Vector2(44, 136), "cat": Vector2(55, 138)}
+# DJ Fox and his decks in the bottom-left corner (the deck top is at DJ_POS.y)
+const DJ_POS := Vector2(4, 124)
 
 const SKIN := ["#ffdbac", "#f1c27d", "#e0ac69", "#c68642", "#8d5524"]
 const SHIRT := ["#2a2a5a", "#3a5a7a", "#ff4fd8", "#4ff3ff", "#b48cff", "#c6ff4f", "#ff8a3d"]
@@ -663,8 +665,8 @@ func _draw() -> void:
 			items.append([LOUNGE[i].y - 0.5, _chair_back.bind(i)])
 			items.append([LOUNGE[i].y + 8, _chair.bind(i)])
 	if Game.staff("dj") > 0:
-		items.append([120, _fox_dj.bind(44, 121)])
-		items.append([128, _dj_booth])
+		items.append([DJ_POS.y + 15, _fox_dj.bind(DJ_POS.x + 17, DJ_POS.y)])
+		items.append([DJ_POS.y + 16, _dj_booth])
 	items.append([107, _counter])
 	items.append([139, _bowls])
 	for p in pets:
@@ -1154,21 +1156,35 @@ func _pod(x: float, yv: float) -> void:
 	Rf(x + 2.3, yv + 3, 9.4, 21, Color(0.47, 0.86, 1, 0.22)); R(x + 1, yv + 22, 12, 1, C("#4ff3ff"))
 
 
-func _fox_dj(x: float, yv: float) -> void:
-	var bt = 1.0 if sin(tp * TAU * 2.0) > 0.2 else 0.0
-	var hy = yv - bt
-	person({"kind": "cyborg", "shirt": "#24242e", "skin": "#f1c27d", "hair": "#1c1c24"}, x, yv)
-	var O = C("#e8701a")
-	R(x - 3, hy - 17, 7, 7, O); R(x - 4, hy - 15, 9, 4, O); R(x - 2, hy - 11, 5, 2, C("#fff4e8")); R(x, hy - 11, 1, 1, C("#111"))
-	R(x - 3, hy - 19, 2, 2, O); R(x + 2, hy - 19, 2, 2, O)
-	var ec = C("#4ff3ff") if int(tp * 2.0) % 4 else C("#ff4fd8")
-	R(x - 2, hy - 14, 1, 1, ec); R(x + 2, hy - 14, 1, 1, ec)
-	Rf(x - 4, hy - 18, 9, T * 2, C("#1a1a1a")); R(x - 5, hy - 15, 2, 3, C("#1a1a1a")); R(x + 4, hy - 15, 2, 3, C("#1a1a1a"))
+## DJ Fox behind the decks: nods to the beat, blinks now and then, and smokes. The paws rest
+## on the deck top (top_y); the booth in front hides everything below.
+func _fox_dj(x: float, top_y: float) -> void:
+	var bob = 1.0 if sin(tp * TAU * 2.0) > 0.2 else 0.0
+	var blink = fmod(tp, 3.7) < 0.14
+	var t = _pet_texture("fox_blink" if blink else "fox_a", "fox")
+	var w = t.get_width()
+	var h = t.get_height() - 1
+	var ox = roundf(x - w / 2.0)
+	var oy = top_y - h + bob
+	draw_texture_rect(t, Rect2(ox, oy, w, h + 1), false)
+	# the cigarette: the ember flares on a drag every few seconds, and smoke curls up
+	var ex = ox + 22.0
+	var ey = oy + 10.0
+	var drag = fmod(tp, 6.0) < 0.9
+	if drag:
+		R(ex, ey, 1, 1, C("#ffd27a"))
+		glow2(ex + 0.5, ey + 0.5, 5, C("#ff7a3a"), 0.35)
+	for k in 5:
+		var ph = fmod(tp * 0.45 + k * 0.2, 1.0)
+		var px = ex + 0.5 + sin(ph * 7.0 + k * 1.3) * 2.0 * ph + ph * 2.0
+		var py = ey - 1.0 - ph * 20.0
+		var sz = 1.0 + ph * 2.2
+		Rf(px - sz / 2.0, py, sz, sz, Color(0.86, 0.86, 0.92, (1.0 - ph * 0.85) * (0.7 if drag else 0.55)))
 
 
 func _dj_booth() -> void:
-	var x = 27.0
-	var yv = 109.0
+	var x = DJ_POS.x
+	var yv = DJ_POS.y
 	if not obj("dj_booth", Rect2(x, yv, 34, 19)):
 		R(x + 1, yv + 3, 32, 16, C("#141824")); R(x, yv, 34, 3, C("#2a3446")); Rf(x, yv, 34, T, C("#9aa6b8"))
 		for k in 15:
@@ -1220,6 +1236,8 @@ func _pets(dt: float) -> void:
 		else:
 			p.tx = 6 + randf() * (120 if p.k == "cat" else 205)
 			p.ty = 112 + randf() * 30 if p.tx < 64 else 100 + randf() * 42
+			if Game.staff("dj") > 0 and p.tx < DJ_POS.x + 38:
+				p.ty = minf(p.ty, DJ_POS.y - 8)
 			p.s = "walk"
 
 
@@ -1243,7 +1261,7 @@ func _bowls() -> void:
 		R(b.x, b.y, 6, 2, C("#ff4fd8") if k == "dog" else C("#4ff3ff"))
 		Rf(b.x, b.y, 6, T, Color(1, 1, 1, 0.4))
 	if Game.rd("feeder"):
-		var x = 26.0
+		var x = 64.0
 		var yy = 139.0
 		R(x - 3, yy - 6, 7, 5, C("#9aa6b8")); R(x - 2, yy - 5, 5, 2, C("#141824")); Rf(x - 1, yy - 4.67, 1, 1, C("#5dff9a")); Rf(x + 1, yy - 4.67, 1, 1, C("#5dff9a"))
 		R(x - 2, yy - 1, 2, 1, C("#333")); R(x + 1, yy - 1, 2, 1, C("#333")); R(x, yy - 8, 1, 2, C("#9aa6b8")); R(x, yy - 9, 1, 1, C("#4ff3ff"))
@@ -1362,7 +1380,7 @@ func lights() -> Array:
 		L.append([238, 49, 22, C("#ff4fd8"), 0.6])
 	L.append([FLOOR.get_center().x, FLOOR.get_center().y, 34, cols_cycle(), 0.5])
 	if Game.staff("dj") > 0:
-		L.append([44, 108, 30, Color.from_hsv(fmod(tp * 0.2, 1.0), 0.8, 1.0), 0.6])
+		L.append([DJ_POS.x + 17, DJ_POS.y - 2, 30, Color.from_hsv(fmod(tp * 0.2, 1.0), 0.8, 1.0), 0.6])
 	if Game.party != null:
 		for i in 4:
 			L.append([128 + sin(tp * (0.9 + i * 0.37) + i * 2) * 100, 116 + cos(tp * (1.1 + i * 0.23) + i) * 22, 40, [C("#ff4fd8"), C("#4ff3ff"), C("#c6ff4f"), C("#ffb24f")][i], 0.9])

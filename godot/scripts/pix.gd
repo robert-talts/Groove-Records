@@ -178,8 +178,11 @@ const PET_COL := {
 	# Doug Hefferman, the bouncer: a big guy in shades with his arms crossed
 	"doug": {"H": "#7a4a26", "h": "#5a341a", "F": "#e8b88a", "f": "#c89468", "s": "#b08a68", "m": "#9a5a4a", "G": "#101018",
 		"g": "#8fd8ff", "E": "#c8d0dc", "T": "#1c1c26", "t": "#0e0e16", "W": "#e8e4dc", "P": "#2a2c3e", "p": "#1c1e2c", "B": "#16110c"},
+	# DJ Fox behind his decks: fox head, headphones, cigarette, indigo hoodie, gold chain
+	"fox": {"O": "#c8561a", "o": "#94400f", "L": "#e07a34", "W": "#d8c6b0", "w": "#b09a84", "k": "#120c10", "E": "#ffb52a",
+		"H": "#3e3656", "h": "#2a2440", "N": "#ff4fd8", "n": "#a02a8a", "S": "#1c1824", "P": "#2a1a14", "C": "#f0ece0", "R": "#ff5a2a", "G": "#ffd24f"},
 }
-const PET_OUT := {"dog": "#3a2414", "cat": "#3a1e10", "doug": "#14100e"}
+const PET_OUT := {"dog": "#3a2414", "cat": "#3a1e10", "doug": "#14100e", "fox": "#140c08"}
 const PET_ART := {
 	"dog_walk1": [
 		"..........DD.DD.",
@@ -334,13 +337,44 @@ const DOUG_ART := {"doug_idle": [
 	"...PPPPPp..pPPPPP...",
 	"..BBBBBBB..BBBBBBB..",
 	"..BBEBBBB..BBBBEBB.."]}
+## DJ Fox from the waist up (the decks hide the rest), three-quarter view facing right, towards
+## the shop door: headphones on (band over the top, cup on the side of his head), a cigarette.
+const FOX_ART := {"fox_a": [
+	"......k....k..........",
+	".....kOk..kOk.........",
+	".....OWOk.OWOk........",
+	"....oOWOSSOWOO........",
+	"....oOOSLLLLOOO.......",
+	"...oOOSOLLLLOkOO......",
+	"...nNNOOOOOOkEkOO.....",
+	"...NNNOOOOOOOOOOOWW...",
+	"...NNNOOOOOOOWWWWWWWk.",
+	"...nNNOOOOOWWWWWWWWW..",
+	"....oOWOOOWWWWWWkCCCCR",
+	".....oWWWWWWWWWWW.....",
+	"......wWWWWWWWw.......",
+	".....hHHWWWWWHh.......",
+	"....hHHHHWWWHHHHh.....",
+	"...hHHHHHHGHHHHHHh....",
+	"..hHHHHHHGHGHHHHHHh...",
+	"..hHHHHHHHGHHHHHHHHh..",
+	"..hHHHHHHHHHHHHHHHHh..",
+	"..hHHHHHHHHHHHHHHHHhh.",
+	".hHHHHHHHHHHHHHHHHHHHh",
+	".PPhHHHHHHHHHHHHHHhPPP"]}
 static var _pet_tex := {}
+
+
+static func _fox_blink() -> Array:
+	var r: Array = FOX_ART.fox_a.duplicate()
+	r[6] = "...nNNOOOOOOkkkOO....."
+	return r
 
 
 func _pet_texture(name: String, kind: String) -> ImageTexture:
 	if _pet_tex.has(name):
 		return _pet_tex[name]
-	var rows: Array = PET_ART[name] if PET_ART.has(name) else DOUG_ART[name]
+	var rows: Array = PET_ART[name] if PET_ART.has(name) else (FOX_ART[name] if FOX_ART.has(name) else (_fox_blink() if name == "fox_blink" else DOUG_ART[name]))
 	var w = 0
 	for r in rows:
 		w = maxi(w, r.length())
