@@ -1,6 +1,8 @@
 # Groove Tycoon: Game Design Document
 
-*A living document. Update it whenever a system changes, so it stays the single place that says how the game is meant to work.*
+*A living document. Update it whenever a system changes, so it stays the single place that says how the game is meant to work. A Word copy (`GAME_DESIGN.docx`) is regenerated from this file with every update; see the changelog at the end.*
+
+*Last updated: 4 December 2026.*
 
 | | |
 |---|---|
@@ -75,9 +77,10 @@ Upgrades, staff, research, branches ← side money (club, DJ sets, vending, race
 - **Genres:** ten genres (Synthwave, Chrome Funk, Colony Country, Quantum Jazz, Lunar Dub, Bot-Pop, Gridpunk, Holowave, Mech Metal, Orbital Ambient). Popularity shifts every year, and the Charts page shows the trend.
 - **Crates:** each holds one genre and sells down. Empty crates cost sales.
 - **Customers:** humans, cyborgs, robots and aliens. They browse, queue, pay, dance and sit. Some ask questions (a gold **?**): answer right and they buy.
-- **Upgrades:** lounge chairs, aquarium, listening pod, neon, DJ Fox, cassette wall and more. Each adds **vibe**. Too much clutter for a small crowd draws a city inspector's fine.
+- **Upgrades:** lounge chairs, aquarium, listening pod, neon, DJ Fox, cassette wall and more. DJ Fox mixes in the bottom-left corner, smoking, and now and then does live moves on the shop radio (filter sweeps, scratches, mixing into a new track). Each adds **vibe**. Too much clutter for a small crowd draws a city inspector's fine.
 - **Staff:** clerk bots, buyer AI, security mech, DJ Fox.
-- **Pets:** Biscuit the dog and Pixel the cat. Feed and pet them for vibe, and walk the dog outside.
+- **Pets:** Biscuit the dog and Pixel the cat. Feed and pet them for vibe, and walk the dog outside. Once you buy the houseboat, the pets move aboard.
+- **Robbery (yearly):** once a year a robber hits the till. Grab the pistol from under the counter and click to shoot (3 shots, 4.5 seconds). Miss and he gets away with cash; sometimes he shoots back, and you wake up on the houseboat after a hospital bill. The next morning the mayor and a Canal News 24 crew visit, with dialogue and a city-wide rep boost.
 
 ---
 
@@ -88,9 +91,25 @@ The street is a **ring of four districts**, Stardew-style. Walk off either end o
 | District | What's there |
 |---|---|
 | **The canal** (home) | Your shop, the robot chess park, houseboats, cheese shop, souvenir shop, automat, avondwinkel, internet café |
-| **De Wallen** | The coffeeshop, the Huis van Geluk casino, the club (the old printing house), dealers, red neon |
-| **Museumplein** | Van Gogh Museum (monthly visit: +rep, more shoppers), the university, the market (crate-digging gamble, poffertjes) |
-| **Edge of town** | Tulip Turf racetrack, Loods 7 and 8 warehouse raves (rent one at 40 rep), the Neuro Tune tower, a scrap dealer selling bulk lots |
+| **De Wallen** | The coffeeshop, the Huis van Geluk casino (an armed bouncer at the door), **The Laughing Circuit** robot comedy club, the club (the old printing house) with a parking bay, dealers, red neon |
+| **Museumplein** | The Van Gogh Museum (walk-in gallery), the University of Amsterdam (walk-in lecture hall), and the market: two Albert Cuyp-style rows of 16 stalls |
+| **Edge of town** | Tulip Turf racetrack, Loods 7 and 8 warehouse raves (rent one at 40 rep), the Neuro Tune tower (walk-in lobby), a scrap dealer selling bulk lots, Garage Pistons |
+
+### Walk-in rooms
+Several buildings open into their own scene, which you walk around in and leave through the exit (or, when seated, with any movement key).
+
+| Room | What happens |
+|---|---|
+| **UvA lecture hall** | A raked auditorium, like a cinema with stepped rows, lit stairs and a side staircase, packed with students. A one-minute guest lecture, "Amsterdam, City of Sound", runs through 12 illustrated slides: Sweelinck, The Night Watch, music printing, the Concertgebouw, Van Gogh, Provo, Paradiso and the Melkweg, ADE, record shops, Neuro Tune. Costs 40 × inflation, once a month. The full lecture gives +2 rep; leaving early gives a share. |
+| **Van Gogh Museum** | A gallery with seven paintings: Self-Portrait with Grey Felt Hat, Sunflowers, **The Starry Night** (on loan from MoMA), **Starry Night Over the Rhône** (on loan from the Musée d'Orsay), The Bedroom, Almond Blossom and Wheatfield with Crows. Walk up to one and press E (or click) for a full-screen pixel close-up with its plaque. Studying all seven gives +1 rep. The paintings are rendered by code with directional brushstrokes. |
+| **Neuro Tune lobby** | Walk in, and after a few seconds the reception bot asks for your appointment. Two security bots scan you ("COMPETITOR") and march you back out. |
+| **The Laughing Circuit** | Robot stand-up. A ticket (20 × inflation) seats you at the back. MC-9 introduces five robot comics in turn (Unit 404, Toaster Supreme, GL1TCH, Dame Circuitry, Vac-U-Larry), with 68 jokes in all. This month's headliner goes first, and each set is shuffled every night. **Click, E, Space or A brings the next line**, and lines also advance on their own. Punchlines get a rimshot and robot laughter (HA HA, ROFL.EXE), and groaners get crickets. Hearing 8+ jokes gives +1 rep, or +2 for the whole lineup. |
+
+### Cars
+- **Parking:** drive up to the club and the car pulls into the parking bay right of the De Pers door.
+- **Horn:** Space (LB on a pad) honks. Walkers startle.
+- **Damage:** rear-ending another car dents yours (damage %), and a dented car loses top speed. At 100% it's wrecked: steam, a dead dashboard, and a tow offer.
+- **Garage Pistons** (edge of town): a robot mechanic repairs damage for a price that scales with it; a tow plus repair costs more.
 
 - **Vehicles:** bike, motorbike, skateboard and three synthwave cars. Cars and motorbikes stay on the road and bikes and skateboards use the bike lane. Vehicles stay parked in the district where you left them.
 - **Regulars and quests:** canal NPCs with a gold **!** ask favours. Helping them builds the union (see Story).
@@ -110,7 +129,9 @@ The street is a **ring of four districts**, Stardew-style. Walk off either end o
 | Newsstand | The canal, by the Van Gogh fingerpost | A New York style kiosk with three monthly mini magazines (Vinyl Weekly, Gracht Gazette, free Neuro News). They're generated from your game: charts, your shop, label artists, DJ rank, the club, Neuro Tune, the weather. Read full screen, flipping through a cover, three illustrated articles and an ad. Vinyl Weekly's insider column names next year's fastest-rising genre. |
 | Houseboat | The canal | Live aboard, steer it, upgrade the cabin |
 | Coffeeshop | De Wallen | Smoking gives a wavy screen effect |
-| Club ownership | De Wallen | Buy the club: entry price, bar stock, staff, theme nights, balcony |
+| Club ownership | De Wallen | Buy the club: entry price, bar stock, staff, theme nights, balcony. The music gets louder the closer you stand to the speaker stacks. The balcony can be walked with the keys (up at the foot of the stairs, down at the top). |
+| **Live band night** | The club (theme night) | Book a band instead of the DJ (one of your label's artists if you have any). Entering plays a comic-book intro (title card, drummer, guitarist and singer panels with sound-effect lettering), then the band plays on stage. Loyal crowd, extra rep, and new fans for that label artist. |
+| Market | Museumplein | Stroopwafels, herring and kibbeling, cheese, tulips, records, antiques, vintage clothes, poffertjes, bike parts and fruit. Each stall has a trader, a price board and browsing shoppers, with string lights at night. Any stall opens the crate-digging gamble. |
 | **DJ sets** | **The club, at night** | **See §8** |
 
 ---
@@ -139,8 +160,10 @@ The street is a **ring of four districts**, Stardew-style. Walk off either end o
 | Crossfader | A / D | Slider |
 | Kill the cued deck's bass | B | Bass button |
 | Kill the live deck's bass | V | Bass button |
+| Scratch the live record | Z (pull back) / X (push on), or drag the platter | LB / RB on a pad |
 
 - **Aids on screen:** BPM readouts, the BPM gap, four beat lights per deck (the big one is the downbeat), a 16-bar song map with intro and outro marked, a **phase meter** that shows how far apart the beats are, a crowd-energy bar, and a hint line.
+- **Scratching:** each change of direction is a scratch. On the beat (to the nearest 8th) it lifts crowd energy, with a SCRATCH COMBO every 4; off the beat it costs a little. The platter shows a hand and the record pitch-bends with the motion.
 - **Timing follows what you hear:** positions subtract the audio buffer and output latency, so the lights flash with the sound.
 
 ### Scoring: the quality of each transition (0–100)
@@ -267,7 +290,10 @@ The street is a **ring of four districts**, Stardew-style. Walk off either end o
 ## 14. Art pipeline
 
 - The world is drawn in code (`pix.gd` helpers). Artist art can replace pieces through drop-in folders, each with its own README: `art/portraits`, `art/cutscenes`, `art/buildings`, `art/objects`, `art/races`, `art/title`.
-- Characters come from sprite sheets in `art/characters`.
+- Characters: the player and the old townsfolk come from sprite sheets in `art/characters`. Newer characters are **chunky outlined sprites built in code** (`pix.gd`), in the style of Doug the bouncer:
+  - `folk(seed, …)`: townsfolk assembled from parts (7 hair styles, tee or jacket, trousers, skirt or shorts, skin, hair and clothing colours from a seed, optional shades), with back views and arms-up dance poses. Used in the club, the market and the comedy club.
+  - `robo(seed, …)`: robots (box, dome and TV heads, chest lights, a bow tie), with back views and a lit mouth grille while talking.
+  - `mafioso(who, …)`: the casino crew (the boss, Don Vinnie, a goon, the slick one with the cigar, the dealer) and the armed street bouncer.
 - Fonts: Press Start 2P, VT323, DotGothic16 and Fusion Pixel (for Japanese and Chinese), all under the SIL OFL.
 
 ---
@@ -287,7 +313,10 @@ The street is a **ring of four districts**, Stardew-style. Walk off either end o
 | `scripts/main.gd` | Scene setup, UI (top bar, menu screen, pop-ups), input, movement, cutscenes |
 | `scripts/game.gd` | Game state (`Game.s`), economy, saves, events, upgrades |
 | `scripts/shop_view.gd` / `street_view.gd` / `club_view.gd` / … | Drawing and simulation of each scene |
-| `scripts/districts.gd` | Tram, museum, market, warehouse, tower and scrap dealer |
+| `scripts/districts.gd` | Tram, museum, market, warehouse, tower, scrap dealer, garage |
+| `scripts/rooms.gd` | Walk-in rooms: lecture hall, Van Gogh gallery, Neuro Tune lobby, comedy club |
+| `scripts/gig_cut.gd` | The comic-book intro for live band nights |
+| `scripts/newsstand.gd`, `label.gd` | The newsstand magazines and the record label |
 | `scripts/dj.gd` | The DJ booth: decks, scoring, ranks |
 | `scripts/music.gd` | The generative radio synth and the pack channel (also used per DJ deck) |
 | `scripts/story.gd`, `quests.gd`, `activities.gd` | Story, side quests, pop-up activities |
@@ -313,5 +342,16 @@ The street is a **ring of four districts**, Stardew-style. Walk off either end o
 - [ ] On-screen keyboard for naming the shop on Steam Deck (Steam's text input API, via GodotSteam).
 
 **Open questions**
+- Should the comedy club's jokes be localised fully (wordplay doesn't travel well), or should some languages get their own material?
 - Should the menu screen pause the game? It doesn't today, so managing the shop still costs time.
 - How often should the rival's pressure spike in the late game?
+
+---
+
+## Changelog
+
+| Date | Change |
+|---|---|
+| 2026-12-04 | Walk-in rooms: raked UvA lecture hall, Van Gogh gallery (Starry Night and Starry Night Over the Rhône on loan), Neuro Tune lobby with a security escort. The Laughing Circuit robot comedy club (click for the next joke, 5 comics, 68 jokes). Live band nights with a comic-book intro. Club volume by distance, balcony keys. DJ scratching. Albert Cuyp-style market. Chunky sprite generators for townsfolk, robots and the casino crew. Car parking, horn, damage and Garage Pistons. |
+| Earlier | Newsstand, yearly robbery, record label, pets on the houseboat, Tibetan prayer flags, DJ Fox live mixing, Steam store texts, controller support, Mac and Linux builds. |
+
