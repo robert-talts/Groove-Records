@@ -97,11 +97,11 @@ static func open(m) -> void:
 			return
 		var L = level()
 		v.add_child(m.label(Settings.T("Tonight: %d songs, so %d transitions. The crowd judges every one.") % [int(L.trans) + 1, int(L.trans)], 16))
-		var how = m.label("How to mix: the next song waits on the other deck. Match its tempo to the song that's playing (W/S or the tempo buttons), start it on the first beat of a bar (Space, watch the big light), nudge it into line with the beat (arrow keys), then slide the crossfader across (A/D). Kill one bassline (B) while both play so the basses don't clash. Don't let the music stop.", 14, Color("#93a8cc"))
+		var how = m.label("How to mix: the next song waits on the other deck. Match its tempo to the song that's playing (W/S or the tempo buttons), start it on the first beat of a bar (Space, watch the big light), nudge it into line with the beat (arrow keys), then slide the crossfader across (A/D). Kill one bassline (B) while both play so the basses don't clash. Don't let the music stop. Scratch the live record (drag its platter, or Z/X) on the beat to lift the crowd.", 14, Color("#93a8cc"))
 		how.custom_minimum_size = Vector2(900, 0)
 		v.add_child(how)
 		if Input.get_connected_joypads().size() > 0:
-			var pad = m.label("Controller: A play · d-pad left/right nudge, up/down tempo · right stick tempo · left stick or triggers crossfader · X kill the cued bass · Y kill the live bass · B leave", 14, Color("#93a8cc"))
+			var pad = m.label("Controller: A play · d-pad left/right nudge, up/down tempo · right stick tempo · left stick or triggers crossfader · X kill the cued bass · Y kill the live bass · LB/RB scratch · B leave", 14, Color("#93a8cc"))
 			pad.custom_minimum_size = Vector2(900, 0)
 			v.add_child(pad)
 		var row = HBoxContainer.new()
@@ -190,6 +190,15 @@ class Booth extends Control:
 	var over := false
 	var music_was := false
 	var btns := {}
+	# scratching the live record: drag its platter, or Z/X (LB/RB) to pull back and push on
+	var scr_on := false
+	var scr_deck := -1
+	var scr_ang := [0.0, 0.0]     # extra platter turn from your hand
+	var scr_last := 0.0           # last hand angle while dragging
+	var scr_dir := 0              # -1 back, +1 forward
+	var scr_t := 0.0              # key scratches hold their pitch this long
+	var scr_hits := 0
+	var scr_good := 0
 
 	func _ready() -> void:
 		music_was = Music.on
@@ -334,6 +343,63 @@ class Booth extends Control:
 	func phase_diff() -> float:
 		return wrapf(pos_beats(1 - live) - pos_beats(live), -0.5, 0.5)
 
+	# ---------- scratching ----------
+	func _platter(i: int) -> Vector2:
+		return Vector2(100 + i * 600, 158)
+
+	## Each change of direction is one scratch; on the beat (8ths) it lifts the crowd.
+	func _scratch_dir(d: int) -> void:
+		if d == scr_dir or d == 0:
+			return
+		scr_dir = d
+		scr_hits += 1
+		var pb = pos_beats(live) * 2.0
+		var off = absf(pb - roundf(pb))
+		Sfx.play("card", -14.0, 0.7 if d < 0 else 1.4)
+		if off < 0.2:
+			scr_good += 1
+			energy = clampf(energy + 0.025, 0.0, 1.0)
+			if scr_good % 4 == 0:
+				flash = Settings.T("SCRATCH COMBO x%d") % scr_good
+				flash_c = Color("#ffd24f")
+				flash_t = 1.2
+		else:
+			energy = clampf(energy - 0.015, 0.0, 1.0)
+
+	func _key_scratch(d: int) -> void:
+		if over or not playing[live]:
+			return
+		_scratch_dir(d)
+		scr_t = 0.14
+		scr_ang[live] += d * 0.6
+
+	func _gui_input(e: InputEvent) -> void:
+		if over:
+			return
+		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+			if e.pressed:
+				for i in 2:
+					if playing[i] and e.position.distance_to(_platter(i)) < 64:
+						scr_on = true
+						scr_deck = i
+						scr_last = (e.position - _platter(i)).angle()
+						accept_event()
+			elif scr_on:
+				scr_on = false
+				decks[scr_deck].player.pitch_scale = 1.0
+				scr_dir = 0
+				accept_event()
+		elif e is InputEventMouseMotion and scr_on:
+			var a = (e.position - _platter(scr_deck)).angle()
+			var da = wrapf(a - scr_last, -PI, PI)
+			scr_last = a
+			scr_ang[scr_deck] += da
+			if absf(da) > 0.02:
+				if scr_deck == live:
+					_scratch_dir(1 if da > 0 else -1)
+				decks[scr_deck].player.pitch_scale = clampf(1.0 + da * 6.0, 0.25, 2.4)
+			accept_event()
+
 	# ---------- the set ----------
 	func _input(e: InputEvent) -> void:
 		if over:
@@ -342,6 +408,8 @@ class Booth extends Control:
 		var used = true
 		if e is InputEventKey and e.pressed and not e.echo:
 			match e.keycode:
+				KEY_Z: _key_scratch(-1)
+				KEY_X: _key_scratch(1)
 				KEY_SPACE: _play(inc)
 				KEY_LEFT: _nudge(inc, -1)
 				KEY_RIGHT: _nudge(inc, 1)
@@ -358,6 +426,8 @@ class Booth extends Control:
 				JOY_BUTTON_DPAD_RIGHT: _nudge(inc, 1)
 				JOY_BUTTON_DPAD_UP: _tempo(inc, 0.1)
 				JOY_BUTTON_DPAD_DOWN: _tempo(inc, -0.1)
+				JOY_BUTTON_LEFT_SHOULDER: _key_scratch(-1)
+				JOY_BUTTON_RIGHT_SHOULDER: _key_scratch(1)
 				_: used = false
 		else:
 			used = false
@@ -385,6 +455,15 @@ class Booth extends Control:
 		if over:
 			return
 		var inc = 1 - live
+		if scr_t > 0.0:
+			scr_t -= dt
+			decks[live].player.pitch_scale = 0.35 if scr_dir < 0 else 1.9
+			if scr_t <= 0.0:
+				decks[live].player.pitch_scale = 1.0
+				scr_dir = 0
+		elif scr_on:
+			# a held record with no movement just slows right down
+			decks[scr_deck].player.pitch_scale = move_toward(decks[scr_deck].player.pitch_scale, 0.3, dt * 4.0)
 		var pad = _pad_axes()
 		var dx = clampf((1.0 if Input.is_key_pressed(KEY_D) else 0.0) - (1.0 if Input.is_key_pressed(KEY_A) else 0.0) + pad.x, -1.0, 1.0)
 		if dx != 0.0 and slider:
@@ -512,9 +591,11 @@ class Booth extends Control:
 		for k in results.size():
 			var g = host.grade(results[k].score)
 			draw_rect(Rect2(520 + k * 26, 279, 20, 12), Color(g[2]))
+		if scr_hits > 0:
+			draw_string(f, Vector2(820, 290), Settings.T("SCRATCHES %d · ON THE BEAT %d") % [scr_hits, scr_good], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("#ffd24f"))
 		draw_string(f, Vector2(14, 318), _hint(), HORIZONTAL_ALIGNMENT_LEFT, size.x - 28, 15, Color("#ffd1f4"))
-		var keys = Settings.T("Controller: A play · d-pad left/right nudge, up/down tempo · right stick tempo · left stick or triggers crossfader · X kill the cued bass · Y kill the live bass · B leave") if Input.get_connected_joypads().size() > 0 \
-			else Settings.T("Keys: Space play · W/S tempo (Shift faster) · arrows nudge · A/D crossfader · B kill the cued bass · V kill the live bass")
+		var keys = Settings.T("Controller: A play · d-pad left/right nudge, up/down tempo · right stick tempo · left stick or triggers crossfader · X kill the cued bass · Y kill the live bass · LB/RB scratch · B leave") if Input.get_connected_joypads().size() > 0 \
+			else Settings.T("Keys: Space play · W/S tempo (Shift faster) · arrows nudge · A/D crossfader · B kill the cued bass · V kill the live bass · Z/X or drag the platter to scratch")
 		draw_string(f, Vector2(14, 344), keys, HORIZONTAL_ALIGNMENT_LEFT, size.x - 28, 12, Color("#5a6a8a"))
 		if flash_t > 0:
 			var a = clampf(flash_t, 0.0, 1.0)
@@ -552,9 +633,14 @@ class Booth extends Control:
 		draw_circle(pc, 62, Color("#05060a"))
 		for ring in [56, 46, 36]:
 			draw_arc(pc, ring, 0, TAU, 40, Color("#1a1d2a"), 1.0)
-		var ang = pos_beats(i) * PI * 0.5
+		var ang = pos_beats(i) * PI * 0.5 + scr_ang[i]
 		draw_circle(pc, 16, col.darkened(0.3))
 		draw_line(pc, pc + Vector2(cos(ang), sin(ang)) * 58, Color.WHITE, 2.0)
+		if (scr_on and scr_deck == i) or (scr_t > 0.0 and i == live):
+			# a hand on the record, and the squiggle of the scratch
+			draw_circle(pc + Vector2(cos(ang), sin(ang)) * 44, 9, Color("#e8b88a"))
+			for q in 3:
+				draw_arc(pc, 66 + q * 5, ang - 0.5, ang + 0.5, 8, Color(col, 0.6 - q * 0.18), 2.0)
 		if k.mute.has("bass"):
 			draw_string(f, pc + Vector2(-50, 84), Settings.T("BASS KILLED"), HORIZONTAL_ALIGNMENT_CENTER, 100, 12, Color("#ff4a5a"))
 		# beat lights: the big one is the first beat of the bar
