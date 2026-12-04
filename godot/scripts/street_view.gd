@@ -14,7 +14,7 @@ const DIST := {
 	"edge": {"n": "Edge of town", "x0": 1240.0, "x1": 2260.0, "blocks": [[1580, 1696], [1730, 1970], [2010, 2160]],
 		"trees": [1290, 1440, 1545, 2210], "lamps": [1270, 1395, 1500, 1712, 1990, 2180], "racks": [1480], "tram": 1350.0},
 	"museum": {"n": "Museumplein", "x0": 600.0, "x1": 1640.0, "blocks": [[860, 1010], [1390, 1540]],
-		"trees": [640, 790, 1040, 1180, 1300, 1560, 1610], "lamps": [680, 840, 1028, 1128, 1236, 1380, 1550, 1620], "racks": [1050, 1290], "tram": 1220.0},
+		"trees": [1560, 1610], "lamps": [620, 850, 1028, 1360, 1550, 1620], "racks": [1050], "tram": 1046.0},
 }
 const RING := ["canal", "wallen", "edge", "museum"]
 var district := "canal"
@@ -38,6 +38,13 @@ const UVA_X := 1390.0      # the University of Amsterdam, 150 px wide
 const UVA_DOOR := 1465.0
 const CLUBDOOR := 1310.0
 const COMEDY_DOOR := 1155.0
+## The Museumplein market, laid out like the Albert Cuyp: two long rows of stalls, each its own trade.
+const STALLS := [[640, "stroop"], [672, "tulips"], [704, "cheese"], [736, "records"], [768, "herring"], [800, "fruit"], [832, "clothes"],
+	[1080, "poffer"], [1112, "antiques"], [1144, "cheese"], [1176, "tulips"], [1208, "records"], [1240, "bikes"], [1272, "fruit"], [1304, "herring"], [1336, "stroop"]]
+## Shoppers browsing the stalls: x, y, seed, facing (1 right, -1 left, 0 the stall)
+const SHOPPERS := [[655, 110, 31, 0], [690, 114, 47, -1], [742, 109, 58, 0], [782, 113, 66, 1], [818, 110, 71, 0],
+	[626, 113, 23, 1], [710, 111, 39, 0], [762, 114, 51, -1], [846, 112, 77, -1],
+	[1094, 111, 83, 0], [1130, 114, 97, 1], [1150, 110, 101, 0], [1250, 112, 119, 0], [1342, 111, 139, 0], [1190, 109, 105, 0], [1226, 113, 113, -1], [1288, 110, 127, 0], [1322, 114, 133, 1]]
 const RACEDOOR := 1638.0
 const CHESS_X := [-262, -205, -150, -95]
 const VEND_SPR := ["#e0c060", "#ff4fd8", "#4ff3ff", "#5dff9a", "#ff4fd8", "#e0c060"]
@@ -641,7 +648,10 @@ func spots() -> Array:
 	var a = [{"id": "door", "x": DOORX, "y0": 64, "y1": 106}, {"id": "cart", "x": 130.0, "y0": 84, "y1": 116}, {"id": "bench", "x": 420.0, "y0": 100, "y1": 122},
 		{"id": "board", "x": 505.0, "y0": 80, "y1": 112}, {"id": "coffee", "x": coffee_x, "y0": 70, "y1": 106}, {"id": "casino", "x": CASDOOR, "y0": 60, "y1": 106}, {"id": "comedy", "x": COMEDY_DOOR, "y0": 30, "y1": 106}, {"id": "races", "x": RACEDOOR, "y0": 40, "y1": 106}, {"id": "club", "x": CLUBDOOR, "y0": 30, "y1": 106}, {"id": "bouncer", "x": CLUBDOOR + 20.0, "y0": 86, "y1": 108},
 		{"id": "automat", "x": automat_x, "y0": 70, "y1": 106}, {"id": "vgm", "x": VGM_POST, "y0": 84, "y1": 114}, {"id": "avond", "x": avond_x, "y0": 68, "y1": 106}, {"id": "parkgate", "x": -21.0, "y0": 60, "y1": 104}, {"id": "uva", "x": UVA_DOOR, "y0": 20, "y1": 106}]
-	a += [{"id": "museum", "x": 935.0, "y0": 40, "y1": 106}, {"id": "market", "x": 735.0, "y0": 80, "y1": 114}, {"id": "market", "x": 1180.0, "y0": 80, "y1": 114},
+	if district == "museum":
+		for st in STALLS:
+			a.append({"id": "market", "x": float(st[0]), "y0": 80, "y1": 114})
+	a += [{"id": "museum", "x": 935.0, "y0": 40, "y1": 106}, 
 		{"id": "warehouse", "x": 1850.0, "y0": 50, "y1": 106}, {"id": "tower", "x": 2085.0, "y0": 10, "y1": 106}, {"id": "scrap", "x": 1440.0, "y0": 80, "y1": 114},
 		{"id": "garage", "x": GARAGE_X, "y0": 60, "y1": 112}]
 	a = a.filter(func(sp): return SPOT_D.get(sp.id, "canal") == district)
@@ -906,8 +916,12 @@ func _draw() -> void:
 		for tx in [101, 242, 458]:
 			items.append([104, func(): spr("trash1", tx, 89)])
 	elif district == "museum":
-		for mx in [700.0, 735.0, 770.0, 1145.0, 1180.0, 1215.0 + 40.0]:
-			items.append([111, _stall.bind(mx, night)])
+		for st in STALLS:
+			items.append([111, _stall.bind(float(st[0]), String(st[1]), night)])
+		if night:
+			items.append([90, _market_lights])
+		for sh in SHOPPERS:
+			items.append([sh[1], _shopper.bind(sh)])
 	elif district == "edge":
 		items.append([112, _scrap_stall.bind(1440.0, night)])
 		items.append([103, _garage.bind(night)])
@@ -2682,31 +2696,113 @@ func _museum_front(night: bool) -> void:
 	signs.append([x + 33, 40, C("#ffb24f")])
 
 
-## A market stall on Museumplein: striped awning, a table of goods.
-func _stall(x: float, night: bool) -> void:
-	var i = int(x / 35.0)
-	var cols = [["#c83a3a", "#f4efe4"], ["#2f6a4a", "#f4efe4"], ["#3a5a9a", "#ffd24f"], ["#ff4fd8", "#1a1a2a"]][i % 4]
-	R(x - 14, 92, 1, 18, C("#3a2a22")); R(x + 13, 92, 1, 18, C("#3a2a22"))
-	for k in 7:
-		R(x - 15 + k * 4, 88, 4, 4, C(cols[k % 2]))
-	R(x - 15, 92, 29, 1, Color(0, 0, 0, 0.3))
-	R(x - 13, 101, 27, 4, C("#6a4424")); R(x - 12, 105, 1, 6, C("#3a2a22")); R(x + 12, 105, 1, 6, C("#3a2a22"))
-	match i % 4:
-		0:
-			for k in 5:
-				cover(x - 12 + k * 5, 97, 4, ["rock", "jazz", "funk", "soul", "disco"][k], k + i, k)
-		1:
-			for k in 5:
-				R(x - 11 + k * 5, 98, 3, 3, C(["#ff4f6a", "#ffe24f", "#c6ff4f", "#ff8ad8", "#ffb24f"][k])); R(x - 10 + k * 5, 100, 1, 1, C("#3a8a4a"))
-		2:
+## A market stall on Museumplein, Albert Cuyp style: canvas awning on poles, a trestle table
+## of whatever this trader sells, a hand-lettered price board and the trader behind it.
+func _stall(x: float, kind: String, night: bool) -> void:
+	var i = int(x / 32.0)
+	var cols = [["#c83a3a", "#f4efe4"], ["#2f6a4a", "#f4efe4"], ["#3a5a9a", "#f4efe4"], ["#e8a020", "#f4efe4"], ["#7a3a7a", "#f4efe4"]][i % 5]
+	# the trader, then the poles, the awning and the table in front of them
+	folk(i * 13 + 5, x + 2, 101, 1, false, false, {"S": "#e8e4dc", "J": "#2a4a7a"} if kind in ["herring", "cheese"] else {})
+	R(x - 14, 76, 1, 34, C("#3a2a22")); R(x + 14, 76, 1, 34, C("#3a2a22"))
+	for k in 8:
+		R(x - 16 + k * 4, 71, 4, 5, C(cols[k % 2]))
+		R(x - 16 + k * 4, 76, 4, 1, C(cols[k % 2]).darkened(0.25))
+		Rf(x - 16 + k * 4 + 1, 77, 2, 1, C(cols[k % 2]))  # the scalloped edge
+	R(x - 16, 78, 32, 1, Color(0, 0, 0, 0.25))
+	R(x - 14, 99, 29, 3, C("#8a6034")); R(x - 14, 102, 29, 6, C("#5a3a1e"))  # trestle table with a cloth front
+	R(x - 13, 108, 1, 4, C("#3a2a22")); R(x + 13, 108, 1, 4, C("#3a2a22"))
+	match kind:
+		"stroop":
 			for k in 4:
-				_pcirc(x - 9 + k * 6, 99, 2, C("#ffc83a")); R(x - 10 + k * 6, 98, 2, 1, C("#c88a1a"))
-		_:
+				for h in 3:
+					R(x - 12 + k * 6, 97 - h * 1.5, 5, 1.5, C("#c8862a") if h % 2 == 0 else C("#8a5a1a"))
+			R(x + 7, 93, 6, 6, C("#2a2a30")); R(x + 8, 94, 4, 1, C("#c8862a"))  # the waffle iron
+			for k in 3:
+				var q = fmod(tp * 0.6 + k * 0.33, 1.0)
+				draw_circle(Vector2(x + 10 + sin(q * 6.0 + k) * 1.5, 91 - q * 12.0), 0.8 + q * 1.4, Color(1, 1, 1, 0.35 * (1.0 - q)))
+			_price(x, "STROOPWAFELS", "2,50")
+		"tulips":
+			for k in 6:
+				R(x - 12 + k * 5, 96, 4, 4, C("#5a5a62"))
+				for f in 3:
+					var fc = C(["#ff3a5a", "#ffd24f", "#ff8a3d", "#ff4fd8", "#e8e4dc", "#b48cff"][(k + i) % 6])
+					R(x - 12 + k * 5 + f, 93 - (f % 2), 1, 3, C("#3a8a3a")); R(x - 12 + k * 5 + f, 92 - (f % 2), 1, 1, fc)
+			_price(x, "TULPEN", "5,-")
+		"cheese":
+			for k in 3:
+				_dot(x - 9 + k * 8, 97, 3.4, C("#f0b830")); R(x - 12 + k * 8, 96, 7, 1, C("#c88a1a"))
+			_dot(x - 5, 92, 3.0, C("#e8a020")); _dot(x + 3, 92, 3.0, C("#d84a2a"))  # the red one is Edam
+			R(x + 6, 92, 3, 2, C("#fff0a0"))  # a tasting plate
+			_price(x, "KAAS", "4,95")
+		"records":
+			for k in 5:
+				cover(x - 12 + k * 5, 96, 4, ["rock", "jazz", "funk", "soul", "disco"][k], k + i, k)
+			R(x - 13, 99, 27, 1, C("#3a2a22"))
+			_price(x, "LP's", "3,-")
+		"herring":
+			R(x - 13, 96, 26, 3, C("#e8f0f8")); R(x - 13, 96, 26, 1, C("#c8d8e8"))  # the ice
+			for k in 5:
+				R(x - 12 + k * 5, 95, 4, 1, C("#9ab0c8")); R(x - 9 + k * 5, 95, 1, 1, C("#2a2a30"))
+			text(x, 91, "VIS", 4, C("#2a5aa8"))
+			_price(x, "HARING · KIBBELING", "3,50")
+		"fruit":
 			for k in 4:
-				R(x - 11 + k * 6, 97, 4, 4, C("#1a1a22")); R(x - 10 + k * 6, 98, 2, 1, C("#4ff3ff"))
+				R(x - 12 + k * 6, 96, 5, 3, C("#8a6034"))
+				for a in 3:
+					_dot(x - 11 + k * 6 + a * 1.5, 95, 1.0, C(["#e83a2a", "#ffb030", "#8ac83a", "#ffe24f"][k]))
+			_price(x, "FRUIT", "1,-")
+		"clothes":
+			R(x - 12, 87, 24, 1, C("#9aa0b0"))
+			for k in 6:
+				R(x - 11 + k * 4, 89, 3, 9, C(["#3a5a9a", "#c83a3a", "#e8e4dc", "#2a2a30", "#ff8a3d", "#7a3a7a"][(k + i) % 6]))
+			_price(x, "VINTAGE", "10,-")
+		"poffer":
+			R(x - 12, 95, 16, 4, C("#2a2a30"))
+			for k in 6:
+				_dot(x - 10 + k * 2.5, 96, 0.9, C("#d8a050"))
+			R(x + 6, 94, 6, 5, C("#f4f1e8")); R(x + 7, 93, 4, 1, C("#ffffff"))  # powdered sugar
+			_price(x, "POFFERTJES", "4,-")
+		"antiques":
+			R(x - 11, 94, 6, 5, C("#2a2a30")); _dot(x - 8, 96, 1.5, C("#9ab0c8"))  # an old camera
+			R(x - 2, 92, 2, 7, C("#c8a040")); R(x - 3, 92, 4, 1, C("#c8a040"))  # a brass candlestick
+			R(x + 3, 95, 8, 4, C("#6a4a2a")); R(x + 4, 95, 6, 1, C("#c8a040"))  # a music box
+			_price(x, "ANTIEK", "?")
+		"bikes":
+			draw_arc(Vector2(x - 6, 95), 3.5, 0, TAU, 12, C("#2a2a30"), 1.0); draw_arc(Vector2(x + 4, 95), 3.5, 0, TAU, 12, C("#2a2a30"), 1.0)
+			R(x + 9, 92, 1, 7, C("#9aa0b0")); R(x + 8, 92, 3, 1, C("#9aa0b0"))
+			_price(x, "FIETSONDERDELEN", "7,50")
 	if night:
-		R(x - 1, 93, 2, 2, C("#ffe9a8"))
-		signs.append([x, 95, C("#ffe9a8")])
+		R(x - 1, 79, 2, 2, C("#ffe9a8"))
+		signs.append([x, 84, C("#ffe9a8")])
+
+
+func _dot(cx: float, cy: float, r: float, col: Color) -> void:
+	draw_circle(Vector2(cx, cy), r, col)
+
+
+## The trader's chalkboard price sign leaning on the table.
+func _price(x: float, what: String, price: String) -> void:
+	R(x - 15, 103, 12, 8, C("#1a1a1e")); R(x - 15, 103, 12, 1, C("#8a6034"))
+	text(x - 9, 106.5, what, 1, C("#f4f1e8"), true, 11.0)
+	text(x - 9, 110, "€" + price, 2, C("#ffd24f"), true, 11.0)
+
+
+## Strings of bulbs swagged between the stalls after dark.
+func _market_lights() -> void:
+	for row in [[620.0, 852.0], [1060.0, 1356.0]]:
+		var x = row[0]
+		while x < row[1]:
+			for k in 8:
+				var px = x + k * 4
+				var sag = sin(k / 8.0 * PI) * 4.0
+				Rf(px, 70 + sag, 1, 1, C(["#ffd27a", "#ff4fd8", "#4ff3ff", "#c6ff4f"][(k + int(x)) % 4]) if int(tp * 2 + k) % 5 else C("#5a4a3a"))
+			x += 32.0
+
+
+## A shopper browsing: either facing a stall or strolling past it.
+func _shopper(sh: Array) -> void:
+	var sway = sin(tp * 1.2 + sh[2]) * 0.6
+	folk(int(sh[2]), sh[0] + sway, sh[1], -1 if sh[3] < 0 else 1, false, sh[3] == 0)
 
 
 ## A scrap trader's table at the edge of town: old decks, speaker cones, crates of records.
