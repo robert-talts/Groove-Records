@@ -28,7 +28,7 @@ Third-party material
 These parts are not covered by the terms above. They stay under their own
 licences, which are included next to them:
 
-  - Fonts in godot/art/fonts (Press Start 2P, VT323, DotGothic16, Fusion Pixel, Noto Sans Thai):
+  - Fonts in godot/art/fonts (Press Start 2P, VT323, DotGothic16, Fusion Pixel, Noto Serif Tibetan):
     SIL Open Font License 1.1. See the OFL-*.txt files in that folder.
   - Interface sounds in godot/audio/sfx by Kenney (www.kenney.nl): CC0.
     See godot/audio/sfx/KENNEY_LICENSE.txt.

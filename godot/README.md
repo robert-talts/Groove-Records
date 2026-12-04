@@ -77,7 +77,7 @@ The Godot version goes beyond the web version where the engine allows:
 ## Credits
 
 - Interface sounds: Kenney (www.kenney.nl), CC0.
-- Fonts: Press Start 2P, VT323, DotGothic16, Fusion Pixel and Noto Sans Thai (SIL Open Font License).
+- Fonts: Press Start 2P, VT323, DotGothic16, Fusion Pixel and Noto Serif Tibetan (SIL Open Font License).
 - Placeholder sprites recombined from BeeZeeBox asset packs (licensed).
 
 ## Building for release
