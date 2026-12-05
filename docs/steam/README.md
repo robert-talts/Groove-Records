@@ -1,17 +1,23 @@
 # Steam store page kit
 
-Everything to paste into Steamworks for the Groove Tycoon store page. The descriptions are ready in eight languages. The other sections are English-only, as Steam asks.
+Everything to paste into Steamworks for the Groove Tycoon store page. The descriptions are ready in fourteen languages. The other sections are English-only, as Steam asks.
 
 | File | Steamworks language |
 |---|---|
 | [store_en.md](store_en.md) | English |
 | [store_de.md](store_de.md) | German |
+| [store_fr.md](store_fr.md) | French |
 | [store_es.md](store_es.md) | Spanish - Spain |
 | [store_pt-BR.md](store_pt-BR.md) | Portuguese - Brazil |
 | [store_it.md](store_it.md) | Italian |
 | [store_nl.md](store_nl.md) | Dutch |
+| [store_pl.md](store_pl.md) | Polish |
+| [store_tr.md](store_tr.md) | Turkish |
+| [store_ru.md](store_ru.md) | Russian |
+| [store_id.md](store_id.md) | Indonesian |
 | [store_ja.md](store_ja.md) | Japanese |
 | [store_zh-CN.md](store_zh-CN.md) | Simplified Chinese |
+| [store_ko.md](store_ko.md) | Korean |
 
 Each file has a **short description** (all under Steam's 300-character limit) and an **About This Game** text in Steam's markup (`[h2]`, `[list]`, `[*]`). Paste the text between the ``` lines.
 
@@ -21,9 +27,9 @@ Update the texts when big features land, especially the feature list.
 
 ## Supported languages
 
-Under Store Page Admin → Basic Info → Languages, tick **Interface** and **Subtitles** for all eight. Don't tick **Full Audio**: the game has no voice acting.
+Under Store Page Admin → Basic Info → Languages, tick **Interface** and **Subtitles** for all fourteen. Don't tick **Full Audio**: the game has no voice acting.
 
-English · German · Spanish - Spain · Portuguese - Brazil · Italian · Dutch · Japanese · Simplified Chinese
+English · German · French · Spanish - Spain · Portuguese - Brazil · Italian · Dutch · Polish · Turkish · Russian · Indonesian · Japanese · Simplified Chinese · Korean
 
 ---
 
@@ -98,7 +104,7 @@ These matter more than anything else for wishlists. A pixel artist is worth payi
 
 ## Before you press "Coming Soon"
 
-- [ ] Descriptions pasted in all eight languages.
+- [ ] Descriptions pasted in all fourteen languages.
 - [ ] Languages, tags, system requirements and content survey filled in.
 - [ ] At least the header, small, main and vertical capsules plus 5 screenshots uploaded.
 - [ ] Release date set to "Coming soon" (or a quarter, e.g. "Q3 2027").

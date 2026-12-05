@@ -25,6 +25,9 @@ Amsterdam, 2070. Musik wird direkt in die Implantate der Menschen gestreamt, und
 [h2]Erkunde die Stadt[/h2]
 Geh zu Fuß, fahr Rad, Skateboard, Motorrad oder ein Synthwave-Auto durch vier Viertel an einer Tram-Ringlinie: deine Heimatgracht, das rote Neon von De Wallen, die Museen und den Markt am Museumplein und die Lagerhallen, die Rennbahn und den Glasturm am Stadtrand. Tag wird zu Nacht, es regnet, die Jahreszeiten wechseln, und die Stammgäste haben alle einen Gefallen zu erbitten.
 
+[h2]Tritt ein[/h2]
+Die meisten Türen der Stadt stehen offen. Erlebe einen Roboter-Stand-up-Abend im Laughing Circuit, mach eine Führung durchs Van Gogh Museum, setz dich in eine Vorlesung an der Uni, plaudere mit Mo und seinem Kater Sjaak im 24-Stunden-Laden oder kauf das Internetcafé Canal.net und führe es selbst.
+
 [h2]Werde DJ[/h2]
 Nachts stellst du dich im Club hinter die Decks. Gleiche die Tempos an, lass den nächsten Song auf dem Takt einsteigen, schieb die Beats auf eine Linie und blende über, bevor die Musik verstummt. Die Menge bewertet jeden Übergang, und jedes Set bringt dich vom Schlafzimmer-DJ ein Stück näher zur Legende von De Wallen.
 
@@ -48,6 +51,6 @@ Vereine die Ladenbesitzer an der Gracht zu einer Händlergewerkschaft, so wie es
 [*]Volle Controller- und Steam-Deck-Unterstützung.
 [*]18 Errungenschaften.
 [*]Streamer-Modus, damit Streams und Videos frei von Musikansprüchen bleiben.
-[*]Acht Sprachen: Englisch, Deutsch, Spanisch, brasilianisches Portugiesisch, Italienisch, Niederländisch, Japanisch und vereinfachtes Chinesisch.
+[*]Vierzehn Sprachen: Englisch, Deutsch, Französisch, Spanisch, brasilianisches Portugiesisch, Italienisch, Niederländisch, Polnisch, Türkisch, Russisch, Indonesisch, Japanisch, vereinfachtes Chinesisch und Koreanisch.
 [/list]
 ```

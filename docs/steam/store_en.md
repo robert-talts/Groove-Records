@@ -25,6 +25,9 @@ Amsterdam, 2070. Music now streams straight into people's implants, and the mega
 [h2]Explore the city[/h2]
 Walk, cycle, skate, ride a motorbike or drive a synthwave car through four districts on a tram ring: your home canal, the red neon of De Wallen, the museums and market of Museumplein, and the warehouses, racetrack and glass tower at the edge of town. Day turns to night, rain falls, the seasons change, and the regulars all have favours to ask.
 
+[h2]Step inside[/h2]
+Most doors in the city open. Catch a robot stand-up night at The Laughing Circuit, join a guided tour of the Van Gogh Museum, sit in on a lecture at the university, chat with Mo and his cat Sjaak at the 24-hour bodega, or buy the Canal.net internet café and run it yourself.
+
 [h2]Become a DJ[/h2]
 At night, step behind the decks at the club. Match the tempos, bring the next song in on the bar, nudge the beats into line and crossfade before the music stops. The crowd scores every transition, and each night's set takes you from Bedroom DJ towards Legend of De Wallen.
 
@@ -48,6 +51,6 @@ Unite the canal's shopkeepers into a traders' union, just as your grandfather di
 [*]Full controller and Steam Deck support.
 [*]18 achievements.
 [*]Streamer mode, so streams and videos stay free of music claims.
-[*]Eight languages: English, German, Spanish, Brazilian Portuguese, Italian, Dutch, Japanese and Simplified Chinese.
+[*]Fourteen languages: English, German, French, Spanish, Brazilian Portuguese, Italian, Dutch, Polish, Turkish, Russian, Indonesian, Japanese, Simplified Chinese and Korean.
 [/list]
 ```

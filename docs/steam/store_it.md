@@ -25,6 +25,9 @@ Amsterdam, 2070. La musica arriva direttamente negli impianti delle persone e la
 [h2]Esplora la città[/h2]
 A piedi, in bici, sullo skate, in moto o su un'auto synthwave, attraversa quattro quartieri collegati da un tram circolare: il tuo canale, il neon rosso di De Wallen, i musei e il mercato del Museumplein, e i capannoni, l'ippodromo e la torre di vetro in periferia. Il giorno diventa notte, piove, le stagioni cambiano e tutti i clienti abituali hanno un favore da chiederti.
 
+[h2]Entra pure[/h2]
+Quasi tutte le porte della città si aprono. Goditi una serata di stand-up robotica al Laughing Circuit, fai una visita guidata al Museo Van Gogh, assisti a una lezione all'università, chiacchiera con Mo e il suo gatto Sjaak nel minimarket aperto 24 ore o compra l'internet café Canal.net e gestiscilo tu.
+
 [h2]Diventa DJ[/h2]
 Di notte, mettiti alla consolle del club. Allinea i tempi, fai entrare il brano successivo a battuta, metti i battiti in fila e sfuma prima che la musica si fermi. La pista giudica ogni transizione e ogni set ti porta da DJ da cameretta verso Leggenda di De Wallen.
 
@@ -48,6 +51,6 @@ Unisci i negozianti del canale in un sindacato dei commercianti, come fece tuo n
 [*]Supporto completo per controller e Steam Deck.
 [*]18 obiettivi.
 [*]Modalità streamer, per live e video liberi da reclami sulla musica.
-[*]Otto lingue: inglese, tedesco, spagnolo, portoghese brasiliano, italiano, olandese, giapponese e cinese semplificato.
+[*]Quattordici lingue: inglese, tedesco, francese, spagnolo, portoghese brasiliano, italiano, olandese, polacco, turco, russo, indonesiano, giapponese, cinese semplificato e coreano.
 [/list]
 ```

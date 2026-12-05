@@ -25,6 +25,9 @@ Amsterdam, 2070. Muziek wordt rechtstreeks naar de implantaten van mensen gestre
 [h2]Verken de stad[/h2]
 Loop, fiets, skate, rijd motor of scheur in een synthwave-auto door vier wijken aan een tramringlijn: je eigen gracht, het rode neon van De Wallen, de musea en de markt op het Museumplein, en de loodsen, de renbaan en de glazen toren aan de rand van de stad. Dag wordt nacht, het regent, de seizoenen wisselen en alle vaste klanten hebben wel een gunst te vragen.
 
+[h2]Kom binnen[/h2]
+De meeste deuren in de stad gaan open. Bezoek een robot-stand-upavond in The Laughing Circuit, ga mee met een rondleiding door het Van Gogh Museum, schuif aan bij een college op de universiteit, klets met Mo en zijn kat Sjaak in de avondwinkel of koop internetcafé Canal.net en run het zelf.
+
 [h2]Word DJ[/h2]
 's Nachts stap je in de club achter de draaitafels. Breng de tempo's gelijk, laat het volgende nummer op de maat invallen, duw de beats in lijn en fade over voordat de muziek stilvalt. Het publiek beoordeelt elke overgang, en elke set brengt je van slaapkamer-DJ dichter bij Legende van De Wallen.
 
@@ -48,6 +51,6 @@ Verenig de winkeliers aan de gracht in een winkeliersbond, net als je opa deed t
 [*]Volledige ondersteuning voor controllers en Steam Deck.
 [*]18 prestaties.
 [*]Streamermodus, zodat streams en video's vrij blijven van muziekclaims.
-[*]Acht talen: Engels, Duits, Spaans, Braziliaans Portugees, Italiaans, Nederlands, Japans en vereenvoudigd Chinees.
+[*]Veertien talen: Engels, Duits, Frans, Spaans, Braziliaans Portugees, Italiaans, Nederlands, Pools, Turks, Russisch, Indonesisch, Japans, vereenvoudigd Chinees en Koreaans.
 [/list]
 ```

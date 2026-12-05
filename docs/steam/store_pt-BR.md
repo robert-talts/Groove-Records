@@ -25,6 +25,9 @@ Amsterdã, 2070. A música é transmitida direto para os implantes das pessoas, 
 [h2]Explore a cidade[/h2]
 Ande a pé, de bike, de skate, de moto ou num carro synthwave por quatro bairros ligados por um bonde circular: o seu canal, o neon vermelho de De Wallen, os museus e a feira do Museumplein, e os galpões, o hipódromo e a torre de vidro na periferia. O dia vira noite, chove, as estações mudam e todos os frequentadores têm algum favor para pedir.
 
+[h2]Pode entrar[/h2]
+Quase todas as portas da cidade se abrem. Assista a uma noite de stand-up de robôs no The Laughing Circuit, faça uma visita guiada pelo Museu Van Gogh, entre numa aula na universidade, bata papo com o Mo e o gato Sjaak na loja de conveniência 24 horas ou compre a lan house Canal.net e toque o negócio você mesmo.
+
 [h2]Vire DJ[/h2]
 À noite, assuma os decks no clube. Iguale os andamentos, solte a próxima música no compasso, alinhe as batidas e faça a transição antes que a música pare. A pista dá nota para cada transição, e cada set leva você de DJ de quarto rumo a Lenda de De Wallen.
 
@@ -48,6 +51,6 @@ Una os lojistas do canal num sindicato de comerciantes, como seu avô fez quando
 [*]Suporte completo a controle e Steam Deck.
 [*]18 conquistas.
 [*]Modo streamer, para lives e vídeos ficarem livres de reivindicações de música.
-[*]Oito idiomas: inglês, alemão, espanhol, português do Brasil, italiano, holandês, japonês e chinês simplificado.
+[*]Catorze idiomas: inglês, alemão, francês, espanhol, português do Brasil, italiano, holandês, polonês, turco, russo, indonésio, japonês, chinês simplificado e coreano.
 [/list]
 ```
