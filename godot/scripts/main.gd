@@ -846,6 +846,8 @@ func _arrive_with(a: Dictionary) -> void:
 		"bcat": _pet_sjaak()
 		"fridge": Game.say("The fridges hum. Fizz, VOLT, iced coffee. Mo sells it by the case for your machines: ask at the counter.", false)
 		"joke": room.advance()
+		"docent": _docent()
+		"tournext": room.tour_next()
 		"painting": _painting(int(a.i))
 		"npc": Quests.talk(self, a.id)
 		"findcat":
@@ -1315,6 +1317,33 @@ func _room_tick(dt: float) -> void:
 			room_sub.visible = false
 		return
 	match room.kind:
+		"vgm":
+			if room.tour == null:
+				return
+			if room.tour.phase == "done":
+				room.tour = null
+				if room_sub != null:
+					room_sub.visible = false
+				for pt in Rooms.PAINTINGS:
+					Game.s.flags["vgm_p" + pt.id] = 1
+				if int(Game.s.flags.get("vgm_tour_m", -1)) != int(Game.s.m):
+					Game.s.flags.vgm_tour_m = Game.s.m
+					Game.s.rep = minf(100.0, Game.s.rep + 1.0)
+					Game.say("The group drifts off towards the museum shop. You leave with your head full of colour (+1 rep).", false)
+				return
+			var line = room.tour_line()
+			_room_sub_show()
+			room_sub.visible = line != ""
+			if line != "":
+				var txt = Settings.T("Anouk (guide)") + ": " + Settings.T(line)
+				if room_sub.text != txt:
+					room_sub.text = txt
+					room_sub.size = Vector2(1000, 0)
+			# you walk along with the group
+			var want = Vector2(room.docent.x - 20.0, clampf(room.docent.y + 18.0, 104.0, 138.0))
+			if pl.pos.distance_to(want) > 10.0 and (pl.path.is_empty() or pl.path[-1].distance_to(want) > 6.0):
+				pl.path = [want]
+				pl.act = {}
 		"comedy":
 			var bi = room.beat_i()
 			if bi < 0:
@@ -1416,6 +1445,18 @@ func _comedy() -> void:
 			enter_room("comedy"), Game.s.cash < c))
 		row.add_child(btn("Not tonight", close_popup))
 		v.add_child(row))
+
+
+## Anouk, the museum guide: join her group tour of the gallery.
+func _docent() -> void:
+	popup("Guided tour", func(v):
+		v.add_child(label("Anouk, a guide in a navy blazer with a red lanyard, smiles. \"The next tour leaves now! Seven paintings, two of them on loan, about two minutes. Just follow me and the group.\"", 16))
+		v.add_child(label("Click (or press E) to move her on to the next painting. You can leave whenever you like.", 14, Color("#93a8cc")))
+		var h = HBoxContainer.new()
+		h.add_theme_constant_override("separation", 12)
+		h.add_child(btn("Join the tour", func(): close_popup(); room.start_tour(); Game.say("You join the little group behind Anouk.", false)))
+		h.add_child(btn("Not now", close_popup))
+		v.add_child(h))
 
 
 ## Mo behind the avondwinkel counter: a different line every visit (the story of the shop, the
@@ -1795,6 +1836,9 @@ func _interact() -> void:
 		return
 	if pl.scene == "room" and room.kind == "comedy":
 		room.advance()
+		return
+	if pl.scene == "room" and room.kind == "vgm" and room.tour != null and room.tour.phase != "done":
+		room.tour_next()
 		return
 	if not pl.walk_on:
 		_toggle_walk()

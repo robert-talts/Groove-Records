@@ -178,6 +178,89 @@ func laugh(kind: String) -> void:
 			laughs.append({"x": c.x + randf_range(-3, 3), "y": c.y - 24.0, "s": words.pick_random(), "life": 1.6 + randf() * 0.6})
 
 
+# ---------- the guided tour (Van Gogh Museum) ----------
+## Anouk the guide walks a little group round all seven paintings, with a short talk at each.
+const TOUR_OPEN := "Welcome, everyone! I'm Anouk, and I'll be your guide. Please stay together, no flash photography, and please don't lick the hologram Vincent. Follow me!"
+const TOUR_CLOSE := "And that concludes our tour. Thank you for staying together, mostly. The museum shop is on your left. So is the exit, if you must."
+const TOUR_TALK := {
+	"selfportrait": "Vincent painted more than thirty self-portraits, mostly because he couldn't afford to pay models. This one is from Paris, 1887, where he'd just met the Impressionists. See how the little dashes of colour swirl around his head?",
+	"sunflowers": "He painted these to welcome his friend Paul Gauguin to Arles. Notice the signature: he put it on the vase itself. Yellow meant happiness to him, and he used a brand-new chrome yellow that, sadly, darkens over time.",
+	"starry": "A very special guest from New York! He painted it in the asylum at Saint-Rémy in June 1889, partly from memory and imagination: the village is invented. The cypress reaches up to a sky full of swirling stars. He wrote to a friend that he thought it was a failure!",
+	"rhone": "Painted a year earlier, in September 1888, outside on the riverbank at Arles, at night. He wrote to his brother Theo that he longed to paint a starry sky. Can you find the Big Dipper? And look: two lovers, walking home along the shore.",
+	"bedroom": "His bedroom in the Yellow House. He loved it so much he painted it three times. The room looks a bit crooked, but that's not bad perspective: one wall of the house really was slanted.",
+	"almond": "When Theo had a baby son and named him Vincent, he painted these blossoms to hang over the cradle. That baby grew up to found this very museum.",
+	"crows": "July 1890, in Auvers-sur-Oise, one of his very last works. People like to call it his farewell, but he painted several more after it. Three paths, a stormy sky... which way would you go?",
+}
+const TOUR_CHAT := ["So much yellow!", "I can see every brushstroke!", "My kid could do that. Okay, no.", "Wow...", "Is the ear story true?", "Can I take a photo?",
+	"It's smaller than I thought.", "It's bigger than I thought.", "*whispers*", "Beautiful.", "I want that on a T-shirt.", "Look at the sky!"]
+var tour = null       # {stop, phase: walk/talk/open/close/done, t}
+var docent := Vector2(40, 116)
+var group: Array = []
+var chat: Array = []
+
+
+func start_tour() -> void:
+	tour = {"stop": -1, "phase": "open", "t": 0.0}
+	group.clear()
+	for i in 6:
+		group.append({"x": docent.x - 10.0 - i * 4.0, "y": 112.0 + (i % 3) * 8.0, "seed": 300 + i * 17, "ox": -24.0 + (i % 3) * 12.0 + (i / 3) * 6.0, "oy": 8.0 + (i % 3) * 9.0 + (i / 3) * 4.0})
+
+
+## The line the guide is saying now (or "" while walking).
+func tour_line() -> String:
+	if tour == null:
+		return ""
+	match tour.phase:
+		"open": return TOUR_OPEN
+		"close": return TOUR_CLOSE
+		"talk": return TOUR_TALK[PAINTINGS[tour.stop].id]
+	return ""
+
+
+## Click (or E) skips ahead to the next painting.
+func tour_next() -> void:
+	if tour == null:
+		return
+	if tour.phase in ["open", "talk", "close"]:
+		tour.t = 999.0
+
+
+func _tour_tick(dt: float) -> void:
+	tour.t += dt
+	match tour.phase:
+		"open":
+			if tour.t > 7.0:
+				tour.stop = 0; tour.phase = "walk"; tour.t = 0.0
+		"walk":
+			var tx = float(PAINTINGS[tour.stop].x) + 12.0
+			docent.x = move_toward(docent.x, tx, 22.0 * dt)
+			docent.y = move_toward(docent.y, 110.0, 10.0 * dt)
+			if absf(docent.x - tx) < 0.5:
+				tour.phase = "talk"; tour.t = 0.0
+		"talk":
+			if randf() < dt * 0.5 and not group.is_empty():
+				var g = group.pick_random()
+				chat.append({"x": g.x, "y": g.y - 26.0, "s": TOUR_CHAT.pick_random(), "life": 2.0})
+			if tour.t > 14.0:
+				Game.s.flags["vgm_p" + PAINTINGS[tour.stop].id] = 1
+				if tour.stop >= PAINTINGS.size() - 1:
+					tour.phase = "close"; tour.t = 0.0
+				else:
+					tour.stop += 1; tour.phase = "walk"; tour.t = 0.0
+		"close":
+			if tour.t > 7.0:
+				tour.phase = "done"
+	# the group shuffles after the guide, gathering in front of each painting
+	for g in group:
+		var gx = docent.x + g.ox - 6.0
+		var gy = clampf(docent.y + g.oy, 104.0, 138.0)
+		g.x = move_toward(g.x, gx, 20.0 * dt)
+		g.y = move_toward(g.y, gy, 12.0 * dt)
+	for c in chat:
+		c.life -= dt; c.y -= 5.0 * dt
+	chat = chat.filter(func(c): return c.life > 0)
+
+
 # ---------- the gallery ----------
 const PAINTINGS := [
 	{"id": "selfportrait", "x": 24.0, "n": "Self-Portrait with Grey Felt Hat", "y": "1887", "d": "Painted in Paris, where he discovered colour. The background is all short, rhythmic strokes, like a halo of energy."},
@@ -205,6 +288,10 @@ func enter(k: String) -> void:
 					if r.randf() < 0.86:
 						crowd.append({"x": sx, "y": row_y(row), "pp": r.randi() % PP_N, "seed": r.randf() * 6.0})
 		"vgm":
+			tour = null
+			group.clear()
+			chat.clear()
+			docent = Vector2(40, 116)
 			for i in 7:
 				crowd.append({"x": 20.0 + r.randf() * 220.0, "y": 104.0 + r.randf() * 30.0, "pp": r.randi() % PP_N, "dir": 1 if r.randf() < 0.5 else -1, "seed": r.randf() * 6.0})
 		"neuro":
@@ -295,6 +382,10 @@ func click(p: Vector2) -> Dictionary:
 		"vgm":
 			if p.x < 12 and p.y > 80:
 				return {"to": Vector2(12, 120), "act": "rexit"}
+			if tour != null and tour.phase != "done":
+				return {"act": "tournext"}
+			if absf(p.x - docent.x) < 8 and p.y >= docent.y - 24 and p.y <= docent.y + 2:
+				return {"to": Vector2(docent.x - 12, docent.y + 6), "act": "docent"}
 			for i in PAINTINGS.size():
 				var pt = PAINTINGS[i]
 				if absf(p.x - pt.x) < 15 and p.y >= 26 and p.y <= 66:
@@ -349,6 +440,8 @@ func _process(dt: float) -> void:
 			for l in laughs:
 				l.life -= dt; l.y -= 8.0 * dt
 			laughs = laughs.filter(func(l): return l.life > 0)
+		if kind == "vgm" and tour != null:
+			_tour_tick(dt)
 		if kind == "vgm":
 			for c in crowd:
 				c.x += c.dir * 3.0 * dt * (1.0 if fmod(tp + c.seed, 8.0) < 3.0 else 0.0)
@@ -360,7 +453,9 @@ func _process(dt: float) -> void:
 func _draw() -> void:
 	match kind:
 		"lecture": _lecture()
-		"vgm": _gallery()
+		"vgm":
+			_gallery()
+			_gallery_chat()
 		"neuro": _lobby()
 		"comedy": _comedy()
 		"netcafe": _netcafe()
@@ -524,7 +619,18 @@ func _gallery() -> void:
 	var items = []
 	for c in crowd:
 		items.append([c.y, func(): person({"kind": "human", "spr": 1, "pp": c.pp, "face": 1 if fmod(tp + c.seed, 8.0) >= 3.0 else (3 if c.dir > 0 else 2), "moving": fmod(tp + c.seed, 8.0) < 3.0, "walk": tp}, c.x, c.y)])
-	items.append([132.0, func(): person({"kind": "robot", "shell": "#2a2a36", "glow": "#ffd24f"}, 128, 132)])
+	items.append([132.0, func(): robo(55, 128, 132, 1, false, false, {"H": "#2a2a36", "E": "#ffd24f", "L": "#ffd24f"})])
+	# Anouk the guide: navy blazer, a red lanyard, and a little pointer when she's talking
+	items.append([docent.y, func():
+		var talking = tour != null and tour.phase == "talk"
+		folk(8080, docent.x, docent.y, -1 if talking else 1, false, false, {"S": "#e8e4dc", "J": "#1a2a5a", "A": "#e8e4dc", "K": "#c8862a", "P": "#1a2a5a"})
+		R(docent.x - 1, docent.y - 13, 2, 3, C("#c8102e"))
+		if talking:
+			draw_line(Vector2(docent.x - 6, docent.y - 12), Vector2(docent.x - 14, docent.y - 22 - sin(tp * 2.0) * 2.0), C("#c8c8d0"), 1.0)
+		if tour == null:
+			text(docent.x, docent.y - 26, "TOURS", 2, C("#1a2a5a"))])
+	for g in group:
+		items.append([g.y, func(): folk(int(g.seed), g.x, g.y, -1 if (tour != null and tour.phase == "talk") else 1, false, tour != null and tour.phase == "talk")])
 	if pl.walk_on:
 		items.append([pl.pos.y, func(): hero(pl, pl.pos.x, pl.pos.y, pl.face if pl.moving else 1)])
 	items.sort_custom(func(a, b): return a[0] < b[0])
@@ -556,6 +662,14 @@ static func paint_tex(id: String, gw: int, gh: int) -> ImageTexture:
 	var t = ImageTexture.create_from_image(img)
 	_ptex[key] = t
 	return t
+
+
+## The visitors' chatter during the tour, in little speech labels.
+func _gallery_chat() -> void:
+	for c in chat:
+		var a = clampf(c.life, 0.0, 1.0)
+		R(c.x - 1 - c.s.length() * 1.1, c.y - 3, c.s.length() * 2.2 + 2, 5, Color(1, 1, 1, 0.75 * a))
+		text(c.x, c.y, c.s, 2, Color(0.16, 0.16, 0.2, a))
 
 
 ## A pixel version of one of the paintings in rect r, one cell per world pixel on the wall.
