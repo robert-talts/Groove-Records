@@ -77,7 +77,7 @@ Upgrades, staff, research, branches ← side money (club, DJ sets, vending, race
 - **Genres:** ten genres (Synthwave, Chrome Funk, Colony Country, Quantum Jazz, Lunar Dub, Bot-Pop, Gridpunk, Holowave, Mech Metal, Orbital Ambient). Popularity shifts every year, and the Charts page shows the trend.
 - **Crates:** each holds one genre and sells down. Empty crates cost sales.
 - **Customers:** humans, cyborgs, robots and aliens. They browse, queue, pay, dance and sit. Some ask questions (a gold **?**): answer right and they buy.
-- **Upgrades:** lounge chairs, aquarium, listening pod, neon, DJ Fox, cassette wall and more. DJ Fox mixes in the bottom-left corner, smoking, and now and then does live moves on the shop radio (filter sweeps, scratches, mixing into a new track). Each adds **vibe**. Too much clutter for a small crowd draws a city inspector's fine.
+- **Upgrades:** lounge chairs, aquarium, listening pod, neon, DJ Fox, cassette wall and more. DJ Fox mixes in the bottom-left corner, smoking, and now and then does live moves on the shop radio (filter sweeps, scratches, mixing into a new track). Switch the radio off inside the shop and he plays his own records instead: generated tracks on his deck, with a scratch every 10–20 seconds. Click him to say hi, chat, ask what he's into, or ask him to stop (or start) playing. Each adds **vibe**. Too much clutter for a small crowd draws a city inspector's fine.
 - **Staff:** clerk bots, buyer AI, security mech, DJ Fox.
 - **Pets:** Biscuit the dog and Pixel the cat. Feed and pet them for vibe, and walk the dog outside. Once you buy the houseboat, the pets move aboard.
 - **Robbery (yearly):** once a year a robber hits the till. Grab the pistol from under the counter and click to shoot (3 shots, 4.5 seconds). Miss and he gets away with cash; sometimes he shoots back, and you wake up on the houseboat after a hospital bill. The next morning the mayor and a Canal News 24 crew visit, with dialogue and a city-wide rep boost.
@@ -274,7 +274,7 @@ Several buildings open into their own scene, which you walk around in and leave 
 
 ## 12. Interface
 
-- **Play view:** the game uses the whole 16:9 screen. A slim **top bar** shows the Menu button, date, cash, rep, speed buttons, Walk, Dance, Smoke and Music.
+- **Play view:** the game uses the whole 16:9 screen. A slim **top bar** shows the Menu button, date, cash, rep, speed buttons, Walk, Dance, Smoke and Music. Under it, a **radio strip** has station buttons and the now-playing line, with the robot DJs' shoutouts (and "LIVE IN THE SHOP" when DJ Fox is spinning).
 - **Menu screen:** click **Menu** (or press **Tab**, or a number key for a page) to open a full screen with the stats header, the Walkman radio, and the pages: Stock, Shop, Staff, Pets, Party, Chain, Goals, Research, Charts, Club and Houseboat. Settings, Save, Title screen and Close sit in its header. Esc or right-click closes it.
 - **Pop-ups:** centred panels. Esc, controller B or right-click backs out.
 - **Dialogue:** a portrait box at the bottom with typewriter text.
@@ -356,6 +356,7 @@ Several buildings open into their own scene, which you walk around in and leave 
 
 | Date | Change |
 |---|---|
+| 2026-12-05 | Radio strip in the play view; DJ Fox plays live when the radio is off in the shop, and you can talk to him. Fix: crash/lag from an unreadable Korean font. |
 | 2026-12-05 | Autosave every 3 minutes of play. |
 | 2026-12-05 | Guided group tours at the Van Gogh Museum. |
 | 2026-12-05 | Real two-tone car horn. Canal.net internet cafe (walk-in, buyable business). The avondwinkel is a walk-in bodega with Mo and Sjaak the cat. Release builds include the synthwave pack (encrypted in the repo). Fonts and language list for French, Polish, Turkish, Russian, Korean; Portuguese is now Brazilian Portuguese. |

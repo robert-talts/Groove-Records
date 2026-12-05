@@ -535,6 +535,8 @@ func click(p: Vector2) -> Dictionary:
 		return {"to": Vector2(238, 99), "act": "exit"}
 	if p.x >= 4 and p.x <= 62 and p.y >= 78 and p.y <= 107:
 		return {"to": Vector2(26, 96), "act": "till"}
+	if Game.staff("dj") > 0 and p.x >= 0 and p.x <= 46 and p.y >= 108 and p.y <= 142:
+		return {"to": Vector2(54, 128), "act": "fox"}
 	if Game.up("lava") > 0:
 		for i in LOUNGE.size():
 			var b: Vector2 = LOUNGE[i]

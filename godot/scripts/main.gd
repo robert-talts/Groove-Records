@@ -13,6 +13,7 @@ const Dj := preload("res://scripts/dj.gd")
 const LabelBiz := preload("res://scripts/label.gd")
 const Newsstand := preload("res://scripts/newsstand.gd")
 const NetCafe := preload("res://scripts/netcafe.gd")
+const MusicScript := preload("res://scripts/music.gd")
 const ClubView := preload("res://scripts/club_view.gd")
 const HboatView := preload("res://scripts/hboat_view.gd")
 const Rooms := preload("res://scripts/rooms.gd")
@@ -142,6 +143,12 @@ const Quests := preload("res://scripts/quests.gd")
 const Story := preload("res://scripts/story.gd")
 var hud_panel: PanelContainer  # the menu screen: stats, radio, tabs and their pages
 var top_bar: PanelContainer     # the slim strip along the top while you play
+var play_radio: PanelContainer  # the radio strip under it: station buttons and what's playing
+var play_radio_lbl: Label
+var fox_deck = null             # DJ Fox's own deck, playing in the shop while the radio is off
+var fox_stopped := false        # you asked him to give it a rest
+var fox_scr_t := 9.0            # seconds to his next scratch
+var fox_scr_left := 0.0
 var menu_on := false
 var tlbl := {}
 var tab_btns := {}
@@ -402,6 +409,7 @@ func _process(dt: float) -> void:
 	if Game.s.flags.has("mayor_due") and convo == null and overlay == null and story == null and cine == null and not title_mode \
 			and int(Game.s.m) * Game.DAYS + Game.day_i() >= int(Game.s.flags.mayor_due):
 		_mayor_visit()
+	_fox_live(dt)
 	# DJ Fox now and then works the decks live: a filter sweep, a scratch, or a mix into a new track
 	if running and pl.scene == "in" and Game.staff("dj") > 0 and Music.on:
 		fox_mix_t -= dt
@@ -513,6 +521,8 @@ func _process(dt: float) -> void:
 	var play_ui = not title_mode and story == null and cine == null
 	if top_bar:
 		top_bar.visible = play_ui
+		if play_radio != null:
+			play_radio.visible = play_ui
 	if hud_panel:
 		hud_panel.visible = play_ui and menu_on
 	world.scale = Vector2.ONE * SCALE * zoom
@@ -874,6 +884,7 @@ func _arrive_with(a: Dictionary) -> void:
 		"fridge": Game.say("The fridges hum. Fizz, VOLT, iced coffee. Mo sells it by the case for your machines: ask at the counter.", false)
 		"joke": room.advance()
 		"docent": _docent()
+		"fox": _fox_talk()
 		"tournext": room.tour_next()
 		"painting": _painting(int(a.i))
 		"npc": Quests.talk(self, a.id)
@@ -1472,6 +1483,100 @@ func _comedy() -> void:
 			enter_room("comedy"), Game.s.cash < c))
 		row.add_child(btn("Not tonight", close_popup))
 		v.add_child(row))
+
+
+## With the radio off in the shop, DJ Fox plays his own records: a generated track on his deck,
+## with a scratch dropped in every few bars. Leaving the shop, switching the radio back on or
+## asking him to stop ends it.
+func _fox_live(dt: float) -> void:
+	var want = pl.scene == "in" and Game.staff("dj") > 0 and not Music.on and not fox_stopped and not title_mode and story == null and cine == null
+	if not want:
+		if fox_deck != null:
+			fox_deck.on = false
+			fox_deck.player.stop()
+			fox_deck.queue_free()
+			fox_deck = null
+			_radio_ui()
+		return
+	if fox_deck == null or fox_deck.bar >= fox_deck.song_bars:
+		_fox_next_record()
+	fox_deck.player.volume_db = linear_to_db(maxf(0.001, float(Settings.d.music_vol))) - 6.0
+	# the scratches: the record pushed back and forth for a moment, on the beat
+	if fox_scr_left > 0.0:
+		fox_scr_left -= dt
+		fox_deck.player.pitch_scale = 0.45 if fmod(fox_scr_left, 0.24) < 0.12 else 1.7
+		if fox_scr_left <= 0.0:
+			fox_deck.player.pitch_scale = 1.0
+	else:
+		fox_scr_t -= dt
+		if fox_scr_t <= 0.0:
+			fox_scr_t = randf_range(10.0, 20.0)
+			fox_scr_left = 1.2
+			shop.fox_mix("scratch", 1.2)
+			Sfx.play("card", -12, 0.8)
+
+
+func _fox_next_record() -> void:
+	if fox_deck == null:
+		fox_deck = MusicScript.new()
+		add_child(fox_deck)
+		fox_deck.dj_mode = true
+		fox_deck.song_bars = 32
+	var d = fox_deck
+	d.on = false
+	d.player.stop()
+	var st = [0, 1, 3, 4, 2].pick_random()
+	d.station = st
+	d.trk = d.make_track(st, randi() % 100000)
+	d.mute = {}
+	d.voices.clear(); d.step = 0; d.bar = 0; d.to_next = 0
+	d.on = true
+	d.player.play()
+	d.pb = d.player.get_stream_playback()
+	shop.fox_mix("switch", 2.0)
+	_radio_ui()
+
+
+## Walk up to DJ Fox: say hello, chat, or ask him to stop (or start) playing.
+const FOX_HELLO := ["Yo, boss. Crates look good today.", "Hey hey! Hear that bassline? That's the canal's heartbeat.",
+	"Boss! Pull up a chair. Actually, don't. That's my chair.", "*blows a smoke ring* Sup. Busy day out there?",
+	"Look who it is. The reason I get paid in records and fish."]
+const FOX_CHAT := ["I was born in a bin behind Paradiso, you know. Music's in my fur.",
+	"My gran ran a pirate radio station out of a fox hole in the Vondelpark. True story. Mostly true.",
+	"People ask how I scratch with paws. Practice. And claws. Mostly claws.",
+	"Best crowd I ever played? Three robots and a heron. The heron danced.",
+	"Neuro Tune offered me a contract. DJ straight into people's brains. I said no. I like watching them dance.",
+	"You know what records smell like? Dust, time and somebody else's living room. Best smell in the world.",
+	"The cat keeps trying to sit on the decks. I respect the ambition."]
+const FOX_INTO := ["Lunar Dub, lately. Slow. Deep. Like walking on the bottom of the canal.",
+	"Old Chrome Funk. The kind with real horns, before the robots learned to play them.",
+	"Honestly? Whatever the customers are humming. I steal from everyone.",
+	"Synthwave, always. Neon, rain, a long drive with nowhere to go."]
+
+
+func _fox_talk() -> void:
+	var playing = fox_deck != null
+	var opener = FOX_HELLO.pick_random()
+	if playing:
+		opener = ["You switched the radio off, so I'm spinning. You're welcome.", "Like this one? Dug it out of a crate this morning."].pick_random()
+	popup("DJ Fox", func(v):
+		v.add_child(label(Settings.T(opener), 17))
+		var h = HBoxContainer.new()
+		h.add_theme_constant_override("separation", 10)
+		h.add_child(btn("Just saying hi", func(): close_popup(); talk([["DJ Fox", FOX_CHAT.pick_random()]])))
+		h.add_child(btn("What are you into?", func(): close_popup(); talk([["DJ Fox", FOX_INTO.pick_random()]])))
+		if playing:
+			h.add_child(btn("Give it a rest?", func():
+				close_popup(); fox_stopped = true
+				talk([["DJ Fox", ["Say less. Needle up.", "Fine, fine. Silence is a genre too.", "Taking five. Call me when you miss me."].pick_random()]])))
+		else:
+			h.add_child(btn("Play us something!", func():
+				close_popup(); fox_stopped = false
+				if Music.on:
+					Music.set_on(false)
+				talk([["DJ Fox", ["Say no more. Let me dig something out.", "Radio off, decks on. Watch this.", "Finally. I've been dying to play this one."].pick_random()]])))
+		h.add_child(btn("Leave", close_popup))
+		v.add_child(h))
 
 
 ## Anouk, the museum guide: join her group tour of the gallery.
@@ -2560,6 +2665,30 @@ func _build_top_bar() -> void:
 	for b in [walk_btn, dance_btn, smoke_btn, music_btn]:
 		b.custom_minimum_size = Vector2(0, 34)
 		h.add_child(b)
+	# the radio strip: change station and see what's on without opening the menu
+	play_radio = PanelContainer.new()
+	var rsb = UiArt.frame(Color(0.03, 0.04, 0.09, 0.82), Color("#ff4fd8"), Color("#2a3556"), 2)
+	rsb.content_margin_left = 6; rsb.content_margin_right = 8; rsb.content_margin_top = 2; rsb.content_margin_bottom = 2
+	play_radio.add_theme_stylebox_override("panel", rsb)
+	play_radio.position = Vector2(12, 58)
+	play_radio.theme = theme
+	ui.add_child(play_radio)
+	var rh = HBoxContainer.new()
+	rh.add_theme_constant_override("separation", 6)
+	play_radio.add_child(rh)
+	for d in [-1, 1]:
+		var tb = btn("<" if d < 0 else ">", func(): _tune(d))
+		tb.custom_minimum_size = Vector2(30, 28)
+		tb.tooltip_text = "Change station"
+		rh.add_child(tb)
+	play_radio_lbl = label("", 13, Color("#ffd1f4"))
+	play_radio_lbl.clip_text = true
+	play_radio_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	play_radio_lbl.custom_minimum_size = Vector2(620, 0)
+	play_radio_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
+	play_radio_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	rh.add_child(play_radio_lbl)
+	_radio_ui()
 
 
 ## Left/right on a controller steps along the tab row (skipping hidden tabs) instead of
@@ -2680,11 +2809,18 @@ func _dj_chatter() -> void:
 
 
 func _radio_ui() -> void:
-	if dj_t > 0 and dj_line != "":
-		radio_lbl.text = "ON AIR  " + dj_line
-		return
-	var S = Music.info()
-	radio_lbl.text = Settings.T("RADIO  %s  ·  %s") % [S.n, (Settings.T("Now playing: %s · %s") % [Music.trk.name, S.d]) if Music.on and not Music.trk.is_empty() else "off · " + S.d]
+	var txt = ""
+	if fox_deck != null and not fox_deck.trk.is_empty():
+		txt = Settings.T("LIVE IN THE SHOP · DJ Fox spins %s") % String(fox_deck.trk.name)
+	elif dj_t > 0 and dj_line != "":
+		txt = Settings.T("ON AIR  ") + dj_line
+	else:
+		var S = Music.info()
+		txt = Settings.T("RADIO  %s  ·  %s") % [S.n, (Settings.T("Now playing: %s · %s") % [Music.trk.name, S.d]) if Music.on and not Music.trk.is_empty() else Settings.T("off · ") + S.d]
+	if radio_lbl != null:
+		radio_lbl.text = txt
+	if play_radio_lbl != null:
+		play_radio_lbl.text = txt
 
 
 func _menu_open() -> bool:
