@@ -1031,6 +1031,8 @@ func _draw() -> void:
 	elif district == "museum":
 		for st in STALLS:
 			items.append([111, _stall.bind(float(st[0]), String(st[1]), night)])
+		if not night:
+			items.append([106, _vgm_queue])
 		if night:
 			items.append([90, _market_lights])
 		for sh in SHOPPERS:
@@ -2804,11 +2806,20 @@ func _museum_front(night: bool) -> void:
 	# glass doors and a queue
 	R(x + 62, 78, 26, 22, C("#1a2a3a")); R(x + 63, 79, 24, 20, Color(0.6, 0.85, 1.0, 0.35) if not night else Color(1.0, 0.85, 0.6, 0.5)); R(x + 75, 79, 1, 20, C("#1a2a3a"))
 	R(x + 58, 99, 34, 1, C("#e8e4dc"))
-	if not night:
-		for q in 4:
-			person({"kind": ["human", "robot", "human", "cyborg"][q], "shirt": ["#c83a3a", "#3a5a9a", "#e0c040", "#5a3a7a"][q], "face": 2, "pp": q}, x + 96 + q * 7, 106)
 	signs.append([x + 81, 40, C("#ffd24f")])
 	signs.append([x + 33, 40, C("#ffb24f")])
+
+
+## The queue outside the Van Gogh Museum (daytime): drawn on the pavement, so nobody is cut off.
+func _vgm_queue() -> void:
+	var x = 860.0
+	for q in 5:
+		var qx = x + 100 + q * 13
+		var bob = 1.0 if fmod(tp * 0.4 + q * 1.3, 6.0) < 0.3 else 0.0
+		if q == 2:
+			robo(610 + q, qx, 106 - bob, -1)
+		else:
+			folk(600 + q * 7, qx, 106 - bob, -1)
 
 
 ## A market stall on Museumplein, Albert Cuyp style: canvas awning on poles, a trestle table
