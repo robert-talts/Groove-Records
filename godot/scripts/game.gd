@@ -481,7 +481,7 @@ func hint(id: String, msg: String) -> void:
 		return
 	_hinted = true  # one new tip a month, so they don't pile up
 	s.hints[id] = s.m
-	say("TIP: " + msg)
+	say(Settings.T("TIP: %s") % Settings.T(msg))
 	hint_shown.emit(msg)
 
 
@@ -850,7 +850,7 @@ func buy_upgrade(id: String) -> void:
 	if id == "bins":
 		s.slots.append(null)
 		s.slots.append(null)
-	say(u.n + " installed.")
+	say(Settings.T("%s installed.") % Settings.T(u.n))
 	if id == "hboat":
 		say(Settings.T("%s and %s move aboard the houseboat with you. Their bowls are by the galley.") % [s.pets.dog.n, s.pets.cat.n])
 	check_goals()
@@ -877,7 +877,7 @@ func hire(id: String) -> void:
 	for st in STAFF:
 		if st.id == id and staff(id) < st.max:
 			s.staff[id] = staff(id) + 1
-			say("Hired: " + st.n + ".")
+			say(Settings.T("Hired: %s.") % Settings.T(st.n))
 	changed.emit()
 
 

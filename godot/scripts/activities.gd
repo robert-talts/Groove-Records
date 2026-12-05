@@ -81,7 +81,7 @@ func open_blackjack() -> void:
 			var bs = []
 			for b in [10, 50, 200, 1000]:
 				var amt = roundf(b * K())
-				bs.append(m.btn("Bet " + money(amt), bj_act.bind("bet" + str(amt)), G.s.cash < amt))
+				bs.append(m.btn(Settings.T("Bet %s") % money(amt), bj_act.bind("bet" + str(amt)), G.s.cash < amt))
 			bs.append(m.btn("Leave table", func(): bj = null; m.close_popup()))
 			hrow(v, bs))
 
@@ -160,7 +160,7 @@ func open_slots() -> void:
 			var bs = []
 			for b in [5, 25, 100]:
 				var amt = roundf(b * K())
-				bs.append(m.btn("Spin " + money(amt), spin.bind(amt), G.s.cash < amt))
+				bs.append(m.btn(Settings.T("Spin %s") % money(amt), spin.bind(amt), G.s.cash < amt))
 			bs.append(m.btn("Walk away", func(): slot = null; m.close_popup()))
 			hrow(v, bs))
 
@@ -188,7 +188,7 @@ func spin(b: float) -> void:
 		Sfx.play("jackpot")
 	elif mult > 0:
 		Sfx.play("coin")
-	slot.msg = ("JACKPOT! " if mult >= 25 else "") + (Settings.T("You win %s!") % money(pay) if pay > 0 else "Nothing. The machine blinks smugly.")
+	slot.msg = (Settings.T("JACKPOT! ") if mult >= 25 else "") + (Settings.T("You win %s!") % money(pay) if pay > 0 else Settings.T("Nothing. The machine blinks smugly."))
 	open_slots()
 
 
@@ -310,7 +310,7 @@ func open_poker() -> void:
 			var row = []
 			for n in pk.npcs:
 				var box = VBoxContainer.new()
-				box.add_child(m.label(n.n + ("" if n.inn else " (folded)"), 13, Color("#93a8cc")))
+				box.add_child(m.label(n.n if n.inn else Settings.T("%s (folded)") % n.n, 13, Color("#93a8cc")))
 				var hb = HBoxContainer.new()
 				for c in n.c:
 					var cv = CardView.new("card", rtxt(c.r) if pk.get("reveal", false) and n.inn else "", c.s)
@@ -342,7 +342,7 @@ func open_poker() -> void:
 		elif pk.st == "act":
 			hrow(v, [m.btn("Check", pk_act.bind("check")), m.btn("Bet " + money(pk_size()), pk_act.bind("bet"), G.s.cash < pk_size()), m.btn("Fold", pk_act.bind("fold"))])
 		else:
-			hrow(v, [m.btn("Call " + money(pk.to_call), pk_act.bind("call"), G.s.cash < pk.to_call), m.btn("Fold", pk_act.bind("fold"))]))
+			hrow(v, [m.btn(Settings.T("Call %s") % money(pk.to_call), pk_act.bind("call"), G.s.cash < pk.to_call), m.btn("Fold", pk_act.bind("fold"))]))
 
 
 func pk_log(s: String) -> void:
@@ -488,7 +488,7 @@ func _boss_book() -> void:
 		var cap = 60000 * K()
 		for amt in [1000, 5000, 20000]:
 			var a = roundf(amt * K() / 100) * 100
-			bs.append(m.btn("Borrow " + money(a), func():
+			bs.append(m.btn(Settings.T("Borrow %s") % money(a), func():
 				G.s.cash += a
 				G.s.loan += a
 				G.s.loan_base = float(G.s.get("loan_base", 0.0)) + a
@@ -496,7 +496,7 @@ func _boss_book() -> void:
 				_boss_book(), owed + a > cap))
 		if owed > 0:
 			var rp = minf(owed, maxf(0, G.s.cash))
-			bs.append(m.btn("Repay " + money(rp), func():
+			bs.append(m.btn(Settings.T("Repay %s") % money(rp), func():
 				G.s.cash -= rp
 				G.s.loan -= rp
 				if G.s.loan <= 0:
@@ -554,7 +554,7 @@ func open_chess(i: int) -> void:
 			var bs = []
 			for st in ch.bot.st:
 				var a = roundf(st * K())
-				bs.append(m.btn(("Rematch" if ch.st == "done" else "Play") + " for " + money(a), chess_start.bind(a), G.s.cash < a))
+				bs.append(m.btn(Settings.T("Rematch for %s" if ch.st == "done" else "Play for %s") % money(a), chess_start.bind(a), G.s.cash < a))
 			bs.append(m.btn("Stand up", func(): ch = null; m.close_popup()))
 			hrow(v, bs)
 			# or name your own stake: any amount you can cover
@@ -1060,7 +1060,7 @@ func open_races() -> void:
 			var bs = []
 			for amt0 in [10, 50, 200]:
 				var amt = roundf(amt0 * K())
-				bs.append(m.btn("Bet " + money(amt), _race_go.bind(amt, view, msg), race.pick < 0 or G.s.cash < amt))
+				bs.append(m.btn(Settings.T("Bet %s") % money(amt), _race_go.bind(amt, view, msg), race.pick < 0 or G.s.cash < amt))
 			bs.append(m.btn("Leave the track", func(): race = null; m.close_popup()))
 			hrow(v, bs)
 		elif race.st == "done":

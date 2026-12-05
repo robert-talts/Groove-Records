@@ -604,7 +604,7 @@ func _make_theme() -> Theme:
 ## A shopper with a gold ? block wants a recommendation.
 func _ask_popup(c: Dictionary) -> void:
 	var who = {"robot": "A robot shopper", "cyborg": "A cyborg shopper", "human": "A shopper", "alien": "An alien shopper"}.get(c.kind, "A shopper")
-	popup(who + " asks", func(v):
+	popup(Settings.T("%s asks") % Settings.T(who), func(v):
 		v.add_child(label(c.q.text, 18))
 		for i in c.q.opts.size():
 			var o = c.q.opts[i]
@@ -3001,7 +3001,7 @@ func _rebuild_page() -> void:
 				if lv > 0 and not Game.s.mgr.has(c.id):
 					bs.append(btn(Settings.T("Manager %s/mo") % Game.money(Game.MGR_WAGE * k * Game.BILL), Game.hire_mgr.bind(c.id)))
 				if lv < 3:
-					bs.append(btn(("Expand " if lv else "Open ") + Game.money(cost), Game.open_branch.bind(c.id), Game.s.cash < cost or (lv == 0 and Game.s.rep < need)))
+					bs.append(btn(Settings.T("Expand %s" if lv else "Open %s") % Game.money(cost), Game.open_branch.bind(c.id), Game.s.cash < cost or (lv == 0 and Game.s.rep < need)))
 				var genres = ", ".join(c.g.map(func(x): return Game.genre(x).n))
 				_row(Color("#2f8a5a") if lv else Color("#1e2742"), c.n + (" · " + ["", "Shop", "Megastore", "Flagship"][lv] if lv else ""), Settings.T("Loves %s · city fit %d%% · %s") % [genres, int(Game.fit(c, y) * 100), ("last month " + Game.money(Game.s.br_last.get(c.id, 0))) if lv else (Settings.T("est. %s/mo") % Game.money(Game.br_est(c, 1, y)))], bs)
 		"houseboat":
@@ -3344,7 +3344,7 @@ func _new_game() -> void:
 		v.add_child(label("Save slot:", 16, Color("#93a8cc")))
 		for i in range(1, 4):
 			var used = not Game.slot_info(i).is_empty()
-			v.add_child(btn(_slot_label(i) + ("  (overwrite)" if used else ""), func():
+			v.add_child(btn(_slot_label(i) + (Settings.T("  (overwrite)") if used else ""), func():
 				Game.slot = i
 				if story.button_pressed:
 					self.story = {"i": 0, "l": 0, "ch": 0.0}
