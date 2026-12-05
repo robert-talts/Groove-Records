@@ -99,6 +99,7 @@ var floats: Array = []
 var coffee_x := 0.0
 var clog_x := 880.0
 var automat_x := 1140.0
+var cafe_x := -999.0  # the internet cafe's door (set when the canal is laid out)
 var cam_f := 0.0
 
 
@@ -179,6 +180,7 @@ func _build_houses() -> void:
 				clear = false
 		if clear:
 			h.cafe = true
+			cafe_x = h.x + h.w / 2.0
 			break
 
 
@@ -756,6 +758,8 @@ func spots() -> Array:
 	var a = [{"id": "door", "x": DOORX, "y0": 64, "y1": 106}, {"id": "cart", "x": 130.0, "y0": 84, "y1": 116}, {"id": "bench", "x": 420.0, "y0": 100, "y1": 122},
 		{"id": "board", "x": 505.0, "y0": 80, "y1": 112}, {"id": "coffee", "x": coffee_x, "y0": 70, "y1": 106}, {"id": "casino", "x": CASDOOR, "y0": 60, "y1": 106}, {"id": "comedy", "x": COMEDY_DOOR, "y0": 30, "y1": 106}, {"id": "races", "x": RACEDOOR, "y0": 40, "y1": 106}, {"id": "club", "x": CLUBDOOR, "y0": 30, "y1": 106}, {"id": "bouncer", "x": CLUBDOOR + 20.0, "y0": 86, "y1": 108},
 		{"id": "automat", "x": automat_x, "y0": 70, "y1": 106}, {"id": "vgm", "x": VGM_POST, "y0": 84, "y1": 114}, {"id": "avond", "x": avond_x, "y0": 68, "y1": 106}, {"id": "parkgate", "x": -21.0, "y0": 60, "y1": 104}, {"id": "uva", "x": UVA_DOOR, "y0": 20, "y1": 106}]
+	if district == "canal" and cafe_x > -999.0:
+		a.append({"id": "netcafe", "x": cafe_x, "y0": 70, "y1": 106})
 	if district == "museum":
 		for st in STALLS:
 			a.append({"id": "market", "x": float(st[0]), "y0": 80, "y1": 114})

@@ -14,6 +14,9 @@ func _ready() -> void:
 		if typeof(x) == TYPE_DICTIONARY:
 			for k in x:
 				d[k] = x[k]
+	# Portuguese became Brazilian Portuguese (pt_BR)
+	if str(d.get("lang", "en")) == "pt":
+		d.lang = "pt_BR"
 	# settings saved before v2 had dithering and canal reflections on; both looked glitchy
 	if int(d.get("ver", 1)) < 2:
 		d.palette = false
@@ -70,24 +73,37 @@ func _apply_brightness() -> void:
 
 ## Languages: data/i18n/<code>.json maps each English UI string to its translation. Labels and
 ## buttons whose text matches a key translate on their own; formatted strings go through T().
-const LANGS := [["en", "English"], ["de", "Deutsch"], ["es", "Español"], ["pt", "Português"], ["it", "Italiano"], ["nl", "Nederlands"], ["ja", "日本語"], ["zh", "简体中文"]]
-## The pixel fonts only cover Latin letters; Japanese and Chinese come from two open-licence
-## pixel fonts added as fallbacks (DotGothic16 first for Japanese, Fusion Pixel first otherwise).
-const BASE_FONTS := ["res://art/fonts/press_start_2p.woff2", "res://art/fonts/vt323.woff2"]
+const LANGS := [["en", "English"], ["de", "Deutsch"], ["fr", "Français"], ["es", "Español"], ["pt_BR", "Português (Brasil)"], ["it", "Italiano"],
+	["nl", "Nederlands"], ["pl", "Polski"], ["tr", "Türkçe"], ["ru", "Русский"], ["ja", "日本語"], ["zh", "简体中文"], ["ko", "한국어"]]
+## The pixel fonts cover basic Latin. Fallbacks fill in the rest, all open-licence pixel fonts:
+## the same fonts' Latin Extended and Cyrillic sets (Polish, Turkish, Russian), Fusion Pixel and
+## DotGothic16 for Chinese and Japanese, and Galmuri for Korean.
+const BASE_FONTS := {"res://art/fonts/press_start_2p.woff2": ["res://art/fonts/press_start_2p_latin_ext.woff2", "res://art/fonts/press_start_2p_cyrillic.woff2"],
+	"res://art/fonts/vt323.woff2": ["res://art/fonts/vt323_latin_ext.woff2"]}
 const CJK_JA := "res://art/fonts/dotgothic16.ttf"
 const CJK_ZH := "res://art/fonts/fusion_pixel_12_sc.ttf"
+const HANGUL := "res://art/fonts/galmuri11.woff2"
 
 
 func _apply_fonts() -> void:
 	if not ResourceLoader.exists(CJK_JA) or not ResourceLoader.exists(CJK_ZH):
 		return
+	var lang = str(d.get("lang", "en"))
 	var ja = load(CJK_JA)
 	var zh = load(CJK_ZH)
-	var order = [ja, zh] if str(d.get("lang", "en")) == "ja" else [zh, ja]
+	var ko = load(HANGUL) if ResourceLoader.exists(HANGUL) else null
+	var cjk = [ja, zh] if lang == "ja" else [zh, ja]
+	if ko != null:
+		# Galmuri also has kana and hanja in a Korean style, so it only goes first for Korean
+		cjk = ([ko] + cjk) if lang == "ko" else (cjk + [ko])
 	for p in BASE_FONTS:
 		if ResourceLoader.exists(p):
+			var order = []
+			for x in BASE_FONTS[p]:
+				if ResourceLoader.exists(x):
+					order.append(load(x))
 			var f = load(p)
-			f.fallbacks = order
+			f.fallbacks = order + cjk
 var _tr_loaded := false
 
 

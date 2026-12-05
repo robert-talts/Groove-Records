@@ -12,6 +12,7 @@ const Districts := preload("res://scripts/districts.gd")
 const Dj := preload("res://scripts/dj.gd")
 const LabelBiz := preload("res://scripts/label.gd")
 const Newsstand := preload("res://scripts/newsstand.gd")
+const NetCafe := preload("res://scripts/netcafe.gd")
 const ClubView := preload("res://scripts/club_view.gd")
 const HboatView := preload("res://scripts/hboat_view.gd")
 const Rooms := preload("res://scripts/rooms.gd")
@@ -840,6 +841,10 @@ func _arrive_with(a: Dictionary) -> void:
 	match a.get("act", ""):
 		"exit": _go_out()
 		"rexit": leave_room(true)
+		"netdesk": NetCafe.counter(self)
+		"mo": _mo_talk()
+		"bcat": _pet_sjaak()
+		"fridge": Game.say("The fridges hum. Fizz, VOLT, iced coffee. Mo sells it by the case for your machines: ask at the counter.", false)
 		"joke": room.advance()
 		"painting": _painting(int(a.i))
 		"npc": Quests.talk(self, a.id)
@@ -950,6 +955,8 @@ func _spot(id: String) -> void:
 		_go_park()
 	elif id == "uva":
 		_uva()
+	elif id == "netcafe":
+		enter_room("netcafe")
 	elif id == "comedy":
 		_comedy()
 	elif id == "club":
@@ -992,7 +999,7 @@ func _spot(id: String) -> void:
 		else:
 			Game.say(Settings.T("Not even %s for a croquette? Rough day.") % Game.money(price), false)
 	elif id == "avond":
-		act.open_avond()
+		enter_room("bodega")
 	elif id == "vgm":
 		Game.say(["Van Gogh Museum, 2.4 km. These days a hologram Vincent gives the tours. He still won't talk about the ear.",
 			"The sign points to the Van Gogh Museum. The Sunflowers are still there, behind three layers of smart glass.",
@@ -1230,6 +1237,10 @@ func enter_room(k: String) -> void:
 			Game.say("The galleries are hushed. Walk up to a painting and press E, or click it, for a closer look.", false)
 		"neuro":
 			Game.say("Cold air, white floors, a hum you can feel in your teeth.", false)
+		"netcafe":
+			Game.say("Fans whirr, keys clatter, somebody yells GG. The air smells of energy drinks and hot plastic." if not NetCafe.N().owned else "Your cafe. Every rig glows. Somebody waves a can of VOLT at you.", false)
+		"bodega":
+			Game.say("A bell jingles over the door. Warm light, crammed shelves, the smell of coffee and a cat asleep on a box of crisps.", false)
 		"comedy":
 			pl.seat_pos = Vector2(208, 138)
 			room_beat = -1
@@ -1260,7 +1271,7 @@ func leave_room(early := false) -> void:
 		else:
 			Game.say("You slip out mid-set. A robot in the front row turns its head 180 degrees to watch you go.", false)
 	pl.erase("seat_pos")
-	_district_now({"lecture": "museum", "vgm": "museum", "neuro": "edge", "comedy": "wallen"}[k])
+	_district_now({"lecture": "museum", "vgm": "museum", "neuro": "edge", "comedy": "wallen", "netcafe": "canal", "bodega": "canal"}[k])
 	pl.scene = "out"; pl.pos = Vector2(room_from, 104); pl.path = []
 	Sfx.play("door", -6)
 
@@ -1293,6 +1304,8 @@ func _room_key_exit(k: Vector2) -> bool:
 		"lecture", "comedy": return k != Vector2.ZERO
 		"vgm": return k.x < 0 and pl.pos.x <= 12
 		"neuro": return k.x < 0 and pl.pos.x <= 44
+		"netcafe": return k.x < 0 and pl.pos.x <= 10
+		"bodega": return k.x > 0 and pl.pos.x >= 246
 	return false
 
 
@@ -1403,6 +1416,56 @@ func _comedy() -> void:
 			enter_room("comedy"), Game.s.cash < c))
 		row.add_child(btn("Not tonight", close_popup))
 		v.add_child(row))
+
+
+## Mo behind the avondwinkel counter: a different line every visit (the story of the shop, the
+## street and the cat), then a few that depend on the hour, the weather and your machines.
+const MO_LINES := [
+	"Goedenavond! New face. I'm Mo. Nachtwacht has been open since my uncle's time: twenty-four hours, every day of the year. The cat is Sjaak. He's the real boss.",
+	"Back again! You're the record shop, yes? My uncle bought his first cassette there. Your mother gave him a discount because he was crying about a girl.",
+	"Sjaak likes you. Sjaak likes nobody. Last week he hissed at a man from Neuro Tune and I gave him a whole tin of tuna.",
+	"You know what sells best in your machines? VOLT. People in 2070 don't sleep any more. They just top up.",
+	"My nephew wants to be a DJ. I told him: get a real job. Like selling crisps at four in the morning.",
+	"Neuro Tune offered to buy this place. An 'experience hub', they said. I said: this IS an experience. Smell the coffee.",
+	"You look tired, boss. Coffee's on the house. Don't tell Sjaak, he thinks he owns the coffee.",
+	"The canal came up through the cellar again last night. Sjaak spent the whole night on top of the crisps, like a captain on his ship.",
+	"A tourist asked me if this is a 'real New York bodega'. I said: my friend, New York copied us. We had the cat first.",
+	"My uncle used to say: a shop is a light that stays on. Keep yours on too, eh?",
+]
+
+
+func _mo_talk() -> void:
+	var n = int(Game.s.flags.get("mo_visits", 0))
+	Game.s.flags.mo_visits = n + 1
+	var line = ""
+	if n < MO_LINES.size():
+		line = MO_LINES[n]
+	else:
+		var opts = ["The usual? I keep a case behind the counter for you now.", "Sjaak caught a robot mouse last night. He brought me the battery as a present."]
+		var f = Game.dayf()
+		if f > 0.8 or f < 0.15:
+			opts.append("The four a.m. crowd: taxi drivers, nurses, robots, and you. My favourite people.")
+		if Game.rainy():
+			opts.append("Rain is good for business. They run in for an umbrella and leave with crisps, a lottery ticket and a coffee.")
+		var empty = 0
+		for i in Game.VENDS.size():
+			if Game.s.vends.has(str(i)) and Game.vend_stock(i) <= 0:
+				empty += 1
+		if empty > 0:
+			opts.append(Settings.T("One of your machines is empty, my friend. %d of them, actually. People knock on it like a door.") % empty)
+		if Game.s.vends.size() >= 4:
+			opts.append("Four machines! You're my best customer. I'm naming a crisp flavour after you.")
+		line = opts.pick_random()
+	talk([["Mo", line]], func(): act.open_avond())
+
+
+func _pet_sjaak() -> void:
+	room.hearts_t = 1.2
+	Sfx.play("pop", -10, 1.6)
+	var n = int(Game.s.flags.get("sjaak_pets", 0))
+	Game.s.flags.sjaak_pets = n + 1
+	Game.say(["Sjaak allows it. Three seconds. Then he bites, gently, to remind you who's in charge.", "Sjaak purrs like a little engine and pushes his head into your hand.",
+		"Sjaak opens one eye, decides you're acceptable, and goes back to sleep.", "Mo: \"He likes you! Don't let it go to your head.\""][n % 4], false)
 
 
 ## Walk up to a painting: the close-up, with its plaque.
@@ -1672,6 +1735,8 @@ func _tab_names() -> Array:
 	var a = ["stock", "shop", "staff", "pets", "party", "chain", "label", "goals", "research", "charts"]
 	if Game.s.club.owned:
 		a.append("club")
+	if NetCafe.N().owned:
+		a.append("netcafe")
 	return a
 
 
@@ -2367,7 +2432,7 @@ func _build_ui() -> void:
 	Music.track_changed.connect(_dj_chatter)
 	var tabs = HBoxContainer.new()
 	v.add_child(tabs)
-	for t in ["stock", "shop", "staff", "pets", "party", "chain", "label", "goals", "research", "charts", "club", "houseboat"]:
+	for t in ["stock", "shop", "staff", "pets", "party", "chain", "label", "goals", "research", "charts", "club", "netcafe", "houseboat"]:
 		var tb = btn(t.capitalize(), func(): tab = t; _rebuild())
 		tb.icon = UiArt.icon(t, Color("#4ff3ff"), 2)
 		tabs.add_child(tb)
@@ -2477,6 +2542,8 @@ func _hud() -> void:
 	music_btn.text = "Music: on" if Music.on else "Music: off"
 	radio_row.visible = Game.up("walkman") > 0
 	club_tab.visible = bool(Game.s.club.owned)
+	if tab_btns.has("netcafe"):
+		tab_btns.netcafe.visible = bool(NetCafe.N().owned)
 	hp_btn.add_theme_color_override("font_color", Color(str(Game.s.get("hp", "#ff4fd8"))))
 	var n = int(Game.s.joints) + int(Game.s.cigs)
 	dance_btn.visible = pl.walk_on
@@ -2846,6 +2913,8 @@ func _rebuild_page() -> void:
 					(" · " + ", ".join(L.notes)) if L.notes.size() > 0 else ""], Color("#5dff9a") if L.net >= 0 else Color("#ff8a8a"))
 		"label":
 			LabelBiz.page(self)
+		"netcafe":
+			NetCafe.page(self)
 		"charts":
 			content.add_child(label("What people want, " + Game.date_str(Game.s.m), 16, Color("#c6ff4f")))
 			for g in hs:

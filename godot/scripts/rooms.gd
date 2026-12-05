@@ -4,6 +4,8 @@ extends Pix
 ##   vgm:     the Van Gogh Museum gallery, six paintings you can walk up to for close-ups
 ##   neuro:   the Neuro Tune lobby, where security walks you straight back out
 ##   comedy:  The Laughing Circuit, robots doing standup for a room of robots (and you)
+##   netcafe: Canal.net, rows of PCs with gamers in headsets (a business you can buy)
+##   bodega:  the avondwinkel, a New York style bodega with Mo behind the counter and Sjaak the cat
 ## Main enters a room with enter(kind) and leaves through the exit.
 
 var pl: Dictionary
@@ -216,11 +218,25 @@ func enter(k: String) -> void:
 						continue  # a gap here and there, and the back corner seat is yours
 					crowd.append({"x": 40.0 + i * 28.0 + (row % 2) * 10.0, "y": 108.0 + row * 15.0, "robot": r.randf() < 0.65, "seed": r.randi() % 9000, "ph": r.randf() * 6.0})
 			_build_show(r)
+		"netcafe":
+			var N = load("res://scripts/netcafe.gd").N()
+			var pcs = int(N.pcs)
+			var per = int(ceil(pcs / 3.0))
+			var busy = clampf(load("res://scripts/netcafe.gd").usage() * 3.6, 0.35, 1.0) if N.owned else 0.9
+			for row in 3:
+				for i in per:
+					if row * per + i >= pcs:
+						continue
+					var sx = 74.0 + (i + 0.5) * (174.0 / per)
+					crowd.append({"x": sx, "y": 98.0 + row * 17.0, "occ": r.randf() < busy, "robot": r.randf() < 0.25, "seed": r.randi() % 9000,
+						"game": r.randi() % 5, "ph": r.randf() * 6.0})
+		"bodega":
+			crowd = [{"x": 150.0, "y": 118.0, "robot": true, "seed": 77, "dir": 1, "ph": 0.0}, {"x": 206.0, "y": 112.0, "robot": false, "seed": 4242, "dir": -1, "ph": 2.0}]
 
 
 ## Where you stand when you come in.
 func entry() -> Vector2:
-	return {"lecture": Vector2(240, 136), "vgm": Vector2(16, 120), "neuro": Vector2(128, 132), "comedy": Vector2(20, 136)}[kind]
+	return {"lecture": Vector2(240, 136), "vgm": Vector2(16, 120), "neuro": Vector2(128, 132), "comedy": Vector2(20, 136), "netcafe": Vector2(16, 136), "bodega": Vector2(240, 128)}[kind]
 
 
 ## The raked hall: row 0 is the front (lowest, narrowest), row 5 the back (highest, widest).
@@ -269,6 +285,8 @@ func walkable(p: Vector2) -> bool:
 	match kind:
 		"vgm": return p.x >= 8 and p.x <= 248 and p.y >= 100 and p.y <= 140
 		"neuro": return p.x >= 40 and p.x <= 248 and p.y >= 104 and p.y <= 140
+		"netcafe": return (p.y >= 135 and p.y <= 142 and p.x >= 8 and p.x <= 248) or (p.x >= 8 and p.x <= 58 and p.y >= 104 and p.y <= 142)
+		"bodega": return p.x >= 8 and p.x <= 248 and p.y >= 108 and p.y <= 140
 	return p.x >= 228 and p.x <= 248 and p.y >= 80 and p.y <= 140
 
 
@@ -288,6 +306,22 @@ func click(p: Vector2) -> Dictionary:
 			if p.x < 24 and p.y > 90:
 				return {"act": "rexit"}
 			return {"act": "joke"}
+		"netcafe":
+			if p.x < 12 and p.y > 104:
+				return {"to": Vector2(10, 138), "act": "rexit"}
+			if p.x < 58 and p.y >= 56 and p.y < 104:
+				return {"to": Vector2(34, 108), "act": "netdesk"}
+			return {"to": Vector2(clampf(p.x, 10, 246), 138.0 if p.x > 58 else clampf(p.y, 106, 140)), "act": ""}
+		"bodega":
+			if p.x > 244 and p.y > 100:
+				return {"to": Vector2(246, 128), "act": "rexit"}
+			if absf(p.x - 76) < 9 and p.y >= 72 and p.y <= 100:
+				return {"to": Vector2(80, 112), "act": "bcat"}
+			if p.x < 66 and p.y >= 30 and p.y < 108:
+				return {"to": Vector2(40, 112), "act": "mo"}
+			if p.x > 186 and p.y >= 24 and p.y < 106:
+				return {"to": Vector2(214, 112), "act": "fridge"}
+			return {"to": Vector2(clampf(p.x, 10, 246), clampf(p.y, 110, 140)), "act": ""}
 	if p.x > SIDE_X and p.y > 100:
 		return {"act": "rexit"}
 	return {"act": ""}
@@ -297,6 +331,16 @@ func _process(dt: float) -> void:
 	tp += dt
 	if visible:
 		t += dt
+		hearts_t = maxf(0.0, hearts_t - dt)
+		if kind == "netcafe":
+			for sh in shouts:
+				sh.life -= dt; sh.y -= 6.0 * dt
+			shouts = shouts.filter(func(sh): return sh.life > 0)
+			if randf() < dt * 0.6:
+				var occ = crowd.filter(func(c): return c.occ)
+				if not occ.is_empty():
+					var c = occ.pick_random()
+					shouts.append({"x": c.x, "y": c.y - 24.0, "s": NET_SHOUTS.pick_random(), "life": 1.6})
 		if kind == "comedy":
 			bt += dt
 			if bi < show.size() and bt > float(show[bi][2]) * 2.2:
@@ -319,6 +363,8 @@ func _draw() -> void:
 		"vgm": _gallery()
 		"neuro": _lobby()
 		"comedy": _comedy()
+		"netcafe": _netcafe()
+		"bodega": _bodega()
 	screen_fx(0.3)
 
 
@@ -787,6 +833,194 @@ static func _rhone(u: float, v: float, gx: int, gy: int) -> Color:
 	return shade.darkened(0.15) if v < near + 0.02 else shade
 
 
+# ---------- drawing: Canal.net ----------
+const NET_SHOUTS := ["GG!", "NOOO", "lag!!", "1v1 me", "brb", "EZ", "headshot!", "wp", "LET'S GO", "afk"]
+var shouts: Array = []
+
+
+func _netcafe() -> void:
+	var N = load("res://scripts/netcafe.gd").N()
+	# a dim room: dark walls, neon tubes, game posters and a big screen showing a tournament
+	R(0, 0, 256, 144, C("#0e1220"))
+	R(0, 0, 256, 74, C("#141a2e"))
+	for x in range(0, 256, 22):
+		R(x, 0, 1, 74, C("#1c2440"))
+	text(124, 24, "CANAL.NET", 8, C("#c8f8ff"), true, 0.0, C("#4ff3ff"))
+	R(84, 28, 80, T, C("#ff4fd8"))
+	for pi in 4:
+		var px = [66, 88, 150, 236][pi]
+		var pc = [C("#ff4fd8"), C("#c6ff4f"), C("#ffb24f"), C("#4f8aff")][pi]
+		R(px, 34, 14, 20, C("#05060c")); R(px + 1, 35, 12, 18, pc.darkened(0.55)); R(px + 3, 38, 8, 8, pc); R(px + 2, 48, 10, 2, C("#e8e4dc"))
+	R(168, 20, 62, 36, C("#05060c")); R(170, 22, 58, 32, C("#10203a"))
+	text(199, 27, "STARFALL 7 · LIVE", 2, C("#ffd24f"), true, 56)
+	for k in 6:
+		var sx = 174 + k * 9
+		R(sx, 32 + int(sin(tp * 2.0 + k) * 3.0 + 3), 2, 2, C("#ff4fd8") if k % 2 else C("#4ff3ff"))
+	R(170, 48, 58 * fmod(tp * 0.05, 1.0), 2, C("#c6ff4f"))
+	# the carpet
+	R(0, 74, 256, 70, C("#1a1f30"))
+	for x in range(0, 256, 8):
+		for y in range(76, 144, 8):
+			if (x / 8 + y / 8) % 2 == 0:
+				R(x, y, 8, 8, C("#1e2436"))
+	# the counter with the till, a fridge of neon energy drinks and the manager (or Kees)
+	R(4, 40, 14, 50, C("#c8d0dc")); R(5, 41, 12, 48, Color(0.31, 0.95, 1, 0.25))
+	for sh in 4:
+		for k in 3:
+			R(6 + k * 4, 44 + sh * 11, 3, 7, C(["#c6ff4f", "#ff4fd8", "#4ff3ff", "#ffb24f"][(sh + k) % 4]))
+	folk(1717 if (N.owned and N.mgr) else 1999, 36, 92, 1, false, false, {"S": "#1a2a5a", "J": "#1a2a5a", "A": "#4ff3ff"})
+	R(20, 88, 38, 16, C("#2a2a36")); R(20, 88, 38, 1, C("#4ff3ff"))
+	R(24, 84, 8, 4, C("#3a3a46")); R(25, 85, 6, 2, C("#c6ff4f"))
+	if N.snacks:
+		for k in 5:
+			R(36 + k * 4, 84, 3, 4, C(["#ff8a3d", "#ffd24f", "#ff4fd8", "#c6ff4f", "#4ff3ff"][k]))
+	text(39, 100, "€%d/h" % roundi(float(load("res://scripts/netcafe.gd").PRICES[int(N.price)][1]) * Game.K()), 2, C("#ffd27a"), true, 34)
+	if not N.owned and int(Game.s.get("netcafe_seen", 0)) >= 0:
+		R(26, 58, 26, 14, C("#e8e4dc")); R(27, 59, 24, 12, C("#c8102e")); text(39, 64, "TE KOOP", 2, C("#ffffff")); text(39, 69, "FOR SALE", 1, C("#ffffff"))
+	# the rows of PCs: the desk, the monitor's glowing game, the gamer in a headset, the chair
+	var you_drawn = false
+	for row in 3:
+		var y = 98.0 + row * 17.0
+		R(64, y - 13, 186, 3, C("#2a2e3e")); R(64, y - 13, 186, 1, C("#4a5068"))
+		for c in crowd:
+			if absf(c.y - y) > 1:
+				continue
+			var mx = c.x
+			R(mx - 7, y - 30, 14, 10, C("#0a0a10")); R(mx - 1, y - 20, 2, 7, C("#3a3a48"))
+			_game_screen(int(c.game), Rect2(mx - 6, y - 29, 12, 8), c.ph if c.occ else -1.0)
+			glow(mx, y - 25, 9, C("#4ff3ff") if c.occ else C("#1a2a4a"), 0.25 if c.occ else 0.05)
+			if c.occ:
+				var lean = 1.0 if fmod(tp * 2.0 + c.ph, 5.0) < 0.3 else 0.0
+				if c.robot:
+					robo(int(c.seed), mx, y + 4 - lean, 1, true)
+				else:
+					folk(int(c.seed), mx, y + 4 - lean, 1, false, true)
+				# the headset
+				R(mx - 4, y - 19 - lean, 8, 1, C("#1a1a20")); R(mx - 5, y - 17 - lean, 2, 3, C("#ff4fd8") if int(c.seed) % 2 else C("#4ff3ff")); R(mx + 3, y - 17 - lean, 2, 3, C("#ff4fd8") if int(c.seed) % 2 else C("#4ff3ff"))
+			var chair = C("#c8102e") if N.chairs else C("#2a2a34")
+			R(mx - 5, y - 5, 10, 9, chair); R(mx - 5, y - 5, 10, 1, chair.lightened(0.25))
+			if N.chairs:
+				R(mx - 1, y - 5, 2, 9, C("#1a1a20"))
+	if pl.walk_on:
+		hero(pl, pl.pos.x, pl.pos.y, pl.face if pl.moving else 0)
+	for sh in shouts:
+		var col = C("#ffd24f")
+		col.a = clampf(sh.life, 0.0, 1.0)
+		text(sh.x, sh.y, sh.s, 2, col)
+	R(0, 104, 10, 40, C("#05060c")); text(6, 102, "EXIT", 2, C("#5dff9a"), true)
+
+
+## A tiny animated game on a monitor. ph < 0 is a screensaver (nobody playing).
+func _game_screen(g: int, r: Rect2, ph: float) -> void:
+	var x = r.position.x
+	var y = r.position.y
+	if ph < 0.0:
+		R(x, y, r.size.x, r.size.y, C("#0a1020"))
+		var bx = fmod(tp * 6.0, r.size.x - 2)
+		R(x + bx, y + 2 + int(tp * 3.0) % 3, 2, 1, C("#4ff3ff"))
+		return
+	var t2 = tp + ph
+	match g:
+		0:  # racing
+			R(x, y, r.size.x, r.size.y, C("#3a8a3a")); R(x + 2, y, 6, r.size.y, C("#4a4a52"))
+			for k in 3:
+				R(x + 4.5, y + fmod(t2 * 8.0 + k * 3.0, 9.0) - 1.0, 1, 1, C("#e8e4dc"))
+			R(x + 3 + int(sin(t2 * 2.0) * 1.5 + 1.5), y + 5, 2, 2, C("#ff3a3a"))
+		1:  # shooter
+			R(x, y, r.size.x, r.size.y, C("#2a2418")); R(x, y + 4, r.size.x, 3, C("#3a3424"))
+			R(x + 4, y + 3, 2, 1, C("#e8e4dc")); R(x + 5, y + 2, 1, 3, C("#e8e4dc"))
+			if fmod(t2, 1.3) < 0.15:
+				R(x, y, r.size.x, r.size.y, Color(1, 0.8, 0.4, 0.5))
+		2:  # space shooter
+			R(x, y, r.size.x, r.size.y, C("#05060c"))
+			for k in 4:
+				R(x + fmod(k * 3.7 + t2 * 5.0, r.size.x), y + k * 1.6, 1, 1, C("#e8e4dc"))
+			R(x + 1, y + 3 + int(sin(t2 * 3.0)), 2, 1, C("#4ff3ff"))
+			R(x + 6 + int(fmod(t2 * 2.0, 3.0)), y + 2, 1, 1, C("#ff4fd8"))
+		3:  # fantasy MMO
+			R(x, y, r.size.x, r.size.y, C("#2a6a3a"))
+			R(x + 1, y + 1, 3, 2, C("#3a8a4a")); R(x + 6, y + 4, 3, 2, C("#1a4a8a"))
+			R(x + 4 + int(sin(t2) * 2.0), y + 3, 1, 2, C("#ffd24f"))
+		_:  # chat and code
+			R(x, y, r.size.x, r.size.y, C("#06100a"))
+			for k in 3:
+				R(x + 1, y + 1 + k * 2, 2 + int(fmod(t2 * 3.0 + k * 2.0, 7.0)), 1, C("#3aff6a"))
+
+
+# ---------- drawing: the avondwinkel (a bodega) ----------
+func _bodega() -> void:
+	var night = Game.dayf() > 0.7 or Game.dayf() < 0.22
+	# walls crammed with shelves of everything, a checkerboard floor
+	R(0, 0, 256, 144, C("#e8dcc0"))
+	R(0, 0, 256, 6, C("#c8b890"))
+	for x in range(0, 256, 8):
+		for y in range(104, 144, 8):
+			R(x, y, 8, 8, C("#1a1a1e") if (x / 8 + y / 8) % 2 == 0 else C("#e8e4dc"))
+	R(0, 102, 256, 2, C("#8a7a5a"))
+	# the cigarette wall and lottery tickets behind the counter
+	R(6, 22, 58, 44, C("#5a3a22"))
+	for sh in 5:
+		for k in 13:
+			R(8 + k * 4, 24 + sh * 8, 3, 6, C(["#e8e4dc", "#c8102e", "#ffd24f", "#2a5aa8", "#1a1a1e", "#3a8a3a"][(sh * 3 + k) % 6]))
+	R(6, 11, 58, 10, C("#c8102e")); text(35, 18, "LOTTO", 4, C("#ffd24f"), true, 50)
+	# Mo behind the counter, with the plexiglass, the till, the coffee pot and the scratch cards
+	folk(4711, 34, 90, 1, false, false, {"S": "#e8e4dc", "J": "#3a5a3a", "A": "#3a5a3a", "K": "#141414", "F": "#b07a50"})
+	R(4, 84, 62, 20, C("#7a5a3a")); R(4, 84, 62, 2, C("#a07a50"))
+	Rf(8, 66, 54, 18, Color(0.8, 0.95, 1.0, 0.18)); R(8, 66, 54, T, Color(1, 1, 1, 0.35))
+	R(10, 78, 10, 6, C("#2a2a30")); R(11, 79, 8, 2, C("#3aff6a"))
+	R(48, 76, 6, 8, C("#1a1a1e")); R(49, 79, 4, 4, C("#6a3a1a"))
+	for k in 3:
+		var q = fmod(tp * 0.5 + k * 0.33, 1.0)
+		draw_circle(Vector2(51 + sin(q * 6.0 + k), 74 - q * 8.0), 0.6 + q, Color(1, 1, 1, 0.3 * (1.0 - q)))
+	R(24, 80, 18, 4, C("#ffd24f")); R(25, 81, 16, 2, C("#ff4fd8"))  # scratch cards
+	# a stack of crisp boxes by the counter, with Sjaak the bodega cat on top
+	for k in 3:
+		R(68, 100 - k * 9, 18, 9, C("#c8a060")); R(69, 101 - k * 9, 16, 1, C("#a07a40")); text(77, 98 - k * 9, "CHIPS", 1, C("#8a2a1a"), true, 16)
+	var pose = "sleep" if fmod(tp, 14.0) < 8.0 else "sit"
+	pet_sprite("bcat", pose, 77, 73, 1)
+	if hearts_t > 0.0:
+		text(77 + sin(tp * 4.0) * 2.0, 58 - (1.2 - hearts_t) * 8.0, "<3", 3, Color(1, 0.4, 0.7, clampf(hearts_t, 0, 1)))
+	# shelves in the middle of the back wall: packed floor to ceiling
+	for sh in 5:
+		var sy = 24 + sh * 15
+		R(92, sy + 13, 90, 2, C("#8a8a92"))
+		for k in 22:
+			var hgt = 6 + (k * 7 + sh * 3) % 6
+			R(93 + k * 4, sy + 13 - hgt, 3, hgt, C(["#c8102e", "#ffd24f", "#2a5aa8", "#3a8a3a", "#ff8a3d", "#e8e4dc", "#7a3a8a", "#1a1a1e"][(k * 5 + sh) % 8]))
+	# the fridges along the right, glowing, full of fizz and VOLT
+	for fd in 3:
+		var fx = 188 + fd * 21
+		R(fx, 22, 20, 80, C("#c8d0dc")); R(fx + 1, 23, 18, 78, Color(0.85, 0.95, 1.0, 0.5))
+		for sh in 6:
+			for k in 4:
+				R(fx + 2 + k * 4, 26 + sh * 12, 3, 9, C(["#c6ff4f", "#c8102e", "#ff8a3d", "#2a5aa8", "#4ff3ff", "#ffd24f"][(fd + sh + k) % 6]))
+		R(fx + 17, 55, 1, 10, C("#8a8a92"))
+	text(220, 15, "KOUD · COLD", 3, C("#2a5aa8"), true, 60)
+	# the neon OPEN 24/7 sign and the ATM by the door
+	var on = int(tp * 1.3) % 6 != 0
+	R(96, 13, 50, 11, C("#05060c")); text(121, 21, "OPEN 24/7", 4, C("#ff3a5a") if on else C("#5a1a2a"), true, 46, C("#ff3a5a") if on else null)
+	R(244, 70, 12, 32, C("#3a3a46")); R(246, 74, 8, 6, C("#4ff3ff").darkened(0.4)); R(246, 84, 8, 6, C("#2a2a30"))
+	# customers browsing, and you
+	var items = []
+	for c in crowd:
+		items.append([c.y, func():
+			if c.robot:
+				robo(int(c.seed), c.x + sin(tp * 0.4 + c.ph) * 6.0, c.y, int(c.dir), true)
+			else:
+				folk(int(c.seed), c.x, c.y, int(c.dir), false, true)])
+	if pl.walk_on:
+		items.append([pl.pos.y, func(): hero(pl, pl.pos.x, pl.pos.y, pl.face if pl.moving else 1)])
+	items.sort_custom(func(a, b): return a[0] < b[0])
+	for it in items:
+		it[1].call()
+	R(248, 104, 8, 40, C("#2a3446")); text(250, 102, "EXIT", 2, C("#3a8a3a"), true)
+	if night:
+		Rf(0, 0, 256, 144, Color(0.1, 0.05, 0.2, 0.08))
+
+
+var hearts_t := 0.0
+
+
 # ---------- drawing: The Laughing Circuit ----------
 func _comedy() -> void:
 	# the classic brick wall, a neon sign, red curtains and one hard spotlight
@@ -896,6 +1130,12 @@ func lights() -> Array:
 			return L
 		"neuro": return [[128, 30, 80, C("#4ff3ff"), 0.4]]
 		"comedy": return [[128, 60, 40, C("#fff4d8"), 0.7], [128, 18, 50, C("#ff4fd8"), 0.4], [240, 90, 20, C("#ffb24f"), 0.4]]
+		"netcafe":
+			var L = [[150, 14, 50, C("#4ff3ff"), 0.5], [208, 42, 30, C("#4f8aff"), 0.4], [11, 64, 16, C("#c6ff4f"), 0.4]]
+			for row in 3:
+				L.append([156, 82 + row * 17, 70, C("#4ff3ff"), 0.25])
+			return L
+		"bodega": return [[128, 40, 70, C("#fff0c8"), 0.25], [220, 60, 24, C("#d8f0ff"), 0.2], [121, 20, 16, C("#ff3a5a"), 0.3]]
 	return []
 
 
@@ -904,6 +1144,8 @@ func ambient() -> Color:
 		"lecture": return Color(0.55, 0.5, 0.62)
 		"vgm": return Color(0.78, 0.76, 0.74)
 		"comedy": return Color(0.5, 0.42, 0.5)
+		"netcafe": return Color(0.62, 0.64, 0.78)
+		"bodega": return Color(0.72, 0.68, 0.62)
 	return Color(0.75, 0.85, 1.0)
 
 

@@ -12,6 +12,7 @@ signal story_month
 
 ## Time: a day is 3 minutes at 1x (morning to night), and a month is 3 days.
 const LabelBiz := preload("res://scripts/label.gd")
+const NetCafe := preload("res://scripts/netcafe.gd")
 const DAY := 180.0
 const DAYS := 3
 const MONTH := DAY * DAYS
@@ -1081,7 +1082,11 @@ func month_end() -> void:
 		s.cash += lab
 		M.label = lab
 		say(Settings.T("Label: your artists' record sales paid you %s this month.") % money(lab), false)
-	var net = M.rev + M.snack + vinc + br_net - rent - wages + club_net - goods + lab
+	var ncafe = NetCafe.month()
+	if NetCafe.N().owned:
+		s.cash += ncafe
+		say(Settings.T("Canal.net: %s this month.") % (("-" if ncafe < 0 else "+") + money(absf(ncafe))), false)
+	var net = M.rev + M.snack + vinc + br_net - rent - wages + club_net - goods + lab + ncafe
 	# the Don takes his cut of a good month, if you took his deal
 	if s.get("story", {}).get("don", false) and net > 0:
 		var cut = net * 0.08

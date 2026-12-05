@@ -175,6 +175,8 @@ func shopkeeper(x: float, y: float, row: int, moving: bool, walk: float) -> void
 const PET_COL := {
 	"dog": {"B": "#c8873e", "D": "#8a5524", "L": "#f2dcb0", "k": "#1a1210", "c": "#ff4fd8", "t": "#ff8a9a"},
 	"cat": {"B": "#e8913e", "D": "#a8561e", "S": "#b8682a", "W": "#f6ead6", "k": "#3a1a14", "g": "#5dff9a"},
+	# Sjaak, the bodega cat at the avondwinkel: a grey tabby with a white chest
+	"bcat": {"B": "#7a7a84", "D": "#4a4a54", "S": "#5a5a64", "W": "#f0ece4", "k": "#1a1a20", "g": "#ffd24f"},
 	# Doug Hefferman, the bouncer: a big guy in shades with his arms crossed
 	"doug": {"H": "#7a4a26", "h": "#5a341a", "F": "#e8b88a", "f": "#c89468", "s": "#b08a68", "m": "#9a5a4a", "G": "#101018",
 		"g": "#8fd8ff", "E": "#c8d0dc", "T": "#1c1c26", "t": "#0e0e16", "W": "#e8e4dc", "P": "#2a2c3e", "p": "#1c1e2c", "B": "#16110c"},
@@ -182,7 +184,7 @@ const PET_COL := {
 	"fox": {"O": "#c8561a", "o": "#94400f", "L": "#e07a34", "W": "#d8c6b0", "w": "#b09a84", "k": "#120c10", "E": "#ffb52a",
 		"H": "#3e3656", "h": "#2a2440", "N": "#ff4fd8", "n": "#a02a8a", "S": "#1c1824", "P": "#2a1a14", "C": "#f0ece0", "R": "#ff5a2a", "G": "#ffd24f"},
 }
-const PET_OUT := {"dog": "#3a2414", "cat": "#3a1e10", "doug": "#14100e", "fox": "#140c08"}
+const PET_OUT := {"dog": "#3a2414", "cat": "#3a1e10", "bcat": "#16161c", "doug": "#14100e", "fox": "#140c08"}
 const PET_ART := {
 	"dog_walk1": [
 		"..........DD.DD.",
@@ -374,7 +376,8 @@ static func _fox_blink() -> Array:
 func _pet_texture(name: String, kind: String) -> ImageTexture:
 	if _pet_tex.has(name):
 		return _pet_tex[name]
-	var rows: Array = PET_ART[name] if PET_ART.has(name) else (FOX_ART[name] if FOX_ART.has(name) else (_fox_blink() if name == "fox_blink" else DOUG_ART[name]))
+	var art_name = ("cat_" + name.substr(5)) if name.begins_with("bcat_") else name
+	var rows: Array = PET_ART[art_name] if PET_ART.has(art_name) else (FOX_ART[name] if FOX_ART.has(name) else (_fox_blink() if name == "fox_blink" else DOUG_ART[name]))
 	var w = 0
 	for r in rows:
 		w = maxi(w, r.length())
@@ -408,7 +411,7 @@ func pet_sprite(kind: String, pose: String, x: float, y: float, dir: int, walk :
 	var name = kind + "_" + pose
 	if pose == "walk":
 		name = kind + ("_walk1" if int(walk * 8.0) % 2 == 0 else "_walk2")
-	if not PET_ART.has(name) and not DOUG_ART.has(name):
+	if not PET_ART.has(name) and not DOUG_ART.has(name) and not (kind == "bcat" and PET_ART.has("cat_" + name.substr(5))):
 		name = kind + "_sit"
 	var t = _pet_texture(name, kind)
 	var w = t.get_width()
