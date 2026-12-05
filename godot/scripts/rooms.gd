@@ -449,7 +449,8 @@ func _process(dt: float) -> void:
 				var occ = crowd.filter(func(c): return c.occ)
 				if not occ.is_empty():
 					var c = occ.pick_random()
-					shouts.append({"x": c.x, "y": c.y - 24.0, "s": NET_SHOUTS.pick_random(), "life": 1.6})
+					var line = NET_LINES[int(c.game)].pick_random() if randf() < 0.7 else NET_SHOUTS.pick_random()
+					shouts.append({"x": clampf(c.x, 80.0, 236.0), "y": c.y - 26.0, "s": line, "life": 2.6, "game": int(c.game)})
 		if kind == "comedy":
 			bt += dt
 			if bi < show.size() and bt > float(show[bi][2]) * 2.2:
@@ -972,7 +973,15 @@ static func _rhone(u: float, v: float, gx: int, gy: int) -> Color:
 
 
 # ---------- drawing: Canal.net ----------
-const NET_SHOUTS := ["GG!", "NOOO", "lag!!", "1v1 me", "brb", "EZ", "headshot!", "wp", "LET'S GO", "afk"]
+const NET_SHOUTS := ["GG!", "NOOO", "lag!!", "1v1 me", "brb", "EZ", "wp", "LET'S GO", "afk"]
+## What gamers say about the game on their screen (racing, shooter, space, fantasy, chat).
+const NET_LINES := [
+	["Drift!", "Who put a wall there?", "Pit stop!", "New lap record!", "Nitro, NOW"],
+	["Headshot!", "Who camps there?!", "Reloading...", "Cover me!", "Nice shot"],
+	["Boss incoming!", "Shields down!", "Warp drive go!", "Asteroids!!", "One more wave"],
+	["Need a healer!", "LOOT!", "Dragon!!", "Level up!", "Who pulled that?"],
+	["lol", "brb, coffee", "typing...", "mods??", "my ping!"],
+]
 var shouts: Array = []
 
 
@@ -1010,8 +1019,12 @@ func _netcafe() -> void:
 	R(76, 37, 72, T, C("#ff4fd8"))
 	text(112, 42, "GAMING · 24/7 · FIBRE" if lvl > 0 else "GAMING · 24/7", 2, C("#ff9ae8"), true)
 	# framed game posters: a starship, a sword, a race car, a robot
-	for pi in 4:
-		_poster(72 + pi * 24, 47, pi)
+	_poster(66, 47, 1)
+	_poster(88, 47, 3)
+	# the vending machines and the coffee machine stand against the wall, behind the back row
+	_cafe_vend(110, 45, 0)
+	_cafe_vend(128, 45, 1)
+	_cafe_coffee(148, 45)
 	# ---- the LED video wall: a live Starfall 7 match ----
 	_videowall(Rect2(172, 24, 60, 38))
 	# ---- the server rack: more lights, and new colours, with each connection upgrade ----
@@ -1069,12 +1082,62 @@ func _netcafe() -> void:
 	if pl.walk_on:
 		hero(pl, pl.pos.x, pl.pos.y, pl.face if pl.moving else 0)
 	for sh in shouts:
-		var col = C("#ffd24f")
-		col.a = clampf(sh.life, 0.0, 1.0)
-		text(sh.x, sh.y, sh.s, 2, col)
+		_bubble(sh.x, sh.y, Settings.T(String(sh.s)), clampf(sh.life, 0.0, 1.0))
 	# the way out
 	R(0, 104, 10, 40, C("#05060c")); R(9, 104, 1, 40, C("#5dff9a"))
 	text(6, 101, "EXIT", 2, C("#5dff9a"), true)
+
+
+## A comic speech bubble with a little tail, for gamers' comments.
+func _bubble(x: float, y: float, s: String, a: float) -> void:
+	var w = s.length() * 2.25 + 4.0
+	var bg = Color(1, 1, 1, 0.92 * a)
+	var ink = Color(0.08, 0.08, 0.12, a)
+	R(x - w / 2.0, y - 5, w, 7, bg)
+	R(x - w / 2.0 + 1, y - 6, w - 2, 1, bg)
+	R(x - w / 2.0 + 1, y + 2, w - 2, 1, bg)
+	R(x - 1, y + 3, 3, 1, bg); R(x, y + 4, 2, 1, bg)
+	text(x, y + 0.5, s, 2, ink, true, w - 2)
+
+
+## A wall machine at the café: 0 the VOLT drinks machine, 1 the snack machine.
+func _cafe_vend(x: float, y: float, kind: int) -> void:
+	var body = C("#1a6ad0") if kind == 0 else C("#c8102e")
+	R(x, y, 16, 27, C("#05060a")); R(x + 1, y + 1, 14, 25, body)
+	R(x + 1, y + 1, 14, 4, body.lightened(0.25))
+	text(x + 8, y + 4.2, "VOLT" if kind == 0 else "SNACK", 1, C("#ffffff"), true, 13)
+	# the glass front with its rows of goods
+	R(x + 2, y + 6, 9, 15, C("#0a1420"))
+	for row in 4:
+		for k in 3:
+			var cc = [C("#c6ff4f"), C("#ff4fd8"), C("#4ff3ff"), C("#ffb24f"), C("#ffd24f")][(row + k + kind) % 5]
+			if kind == 0:
+				R(x + 3 + k * 3, y + 7 + row * 3.5, 2, 3, cc)
+			else:
+				R(x + 3 + k * 3, y + 8 + row * 3.5, 2, 2, cc)
+				R(x + 3 + k * 3, y + 10 + row * 3.5, 2, 0.6, C("#9aa6b8"))
+	glow(x + 6, y + 13, 8, C("#4ff3ff") if kind == 0 else C("#ffd24f"), 0.16)
+	# keypad, coin slot and the pickup tray (a can drops now and then)
+	R(x + 12, y + 7, 2, 6, C("#2a2e3a"))
+	for k in 3:
+		R(x + 12, y + 8 + k * 1.7, 2, 1, C("#c6ff4f") if fmod(tp + k + kind, 4.0) < 0.3 else C("#5a6070"))
+	R(x + 2, y + 22, 12, 3, C("#05060a"))
+	if fmod(tp * 0.2 + kind * 0.5, 1.0) < 0.06:
+		R(x + 6, y + 22, 3, 2, C("#c6ff4f") if kind == 0 else C("#ff8a3d"))
+
+
+## The espresso machine on its little counter: chrome, two cups and rising steam.
+func _cafe_coffee(x: float, y: float) -> void:
+	R(x - 1, y + 18, 18, 9, C("#2a1e14")); R(x - 1, y + 18, 18, 1, C("#4a3424"))
+	R(x + 1, y + 4, 14, 14, C("#a8b0bc")); R(x + 1, y + 4, 14, 2, C("#d8e0ec"))
+	R(x + 3, y + 7, 10, 3, C("#14161e")); R(x + 4, y + 8, 3, 1, C("#c6ff4f")); R(x + 8, y + 8, 2, 1, C("#ff3a3a"))
+	R(x + 4, y + 11, 2, 3, C("#3a3e4a")); R(x + 10, y + 11, 2, 3, C("#3a3e4a"))
+	R(x + 3, y + 15, 4, 3, C("#e8e4dc")); R(x + 9, y + 15, 4, 3, C("#e8e4dc"))
+	R(x + 4, y + 15, 2, 1, C("#5a3418")); R(x + 10, y + 15, 2, 1, C("#5a3418"))
+	for q in 3:
+		var k = fmod(tp * 0.5 + q * 0.33, 1.0)
+		R(x + 5 + sin(k * 6.0 + q) * 1.5 + (q % 2) * 6, y + 14 - k * 10.0, 1, 1, Color(1, 1, 1, 0.45 * (1.0 - k)))
+	text(x + 8, y + 2.5, "KOFFIE", 1, C("#ffd27a"), true, 16)
 
 
 ## A framed game poster on the café wall (0 starship, 1 sword, 2 race car, 3 robot).
@@ -1206,6 +1269,17 @@ func _gamer(c: Dictionary, desk: float, base: float, dim: float, racing: bool) -
 		R(x - 3, hy - 1, 6, 1, C("#1a1a20"))
 		R(x - 4, hy + 1, 1, 3, hc); R(x + 3, hy + 1, 1, 3, hc)
 		glow(x - 4, hy + 2, 2, hc, 0.16 * dim); glow(x + 4, hy + 2, 2, hc, 0.16 * dim)
+		if r % 5 == 0 and not c.robot:
+			# a smoker: the cigarette held up by the cheek, its tip glowing with each drag
+			var drag = 0.5 + 0.5 * sin(tp * 1.3 + c.ph)
+			R(x + 4, hy + 4, 3, 1, C("#e8e4dc"))
+			R(x + 7, hy + 4, 1, 1, Color(1.0, 0.35 + 0.3 * drag, 0.1))
+			glow(x + 7, hy + 4, 2, C("#ff6a2a"), 0.2 + 0.25 * drag)
+			for q in 6:
+				var k = fmod(tp * 0.3 + q / 6.0 + c.ph, 1.0)
+				var sx = x + 7 + sin(k * 6.0 + q + c.ph) * 3.0 * k
+				var sy = hy + 3 - k * 20.0
+				draw_circle(Vector2(sx, sy), 0.8 + k * 2.2, Color(0.88, 0.88, 0.95, 0.5 * (1.0 - k)))
 	# the chair back, in front of the gamer
 	if racing:
 		# a racing seat back: shaped shoulders, black side bolsters, a red centre and a logo
