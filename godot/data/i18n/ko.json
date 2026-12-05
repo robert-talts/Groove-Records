@@ -1940,5 +1940,6 @@
  "EQ: left cuts, right boosts. Right-click resets.": "EQ: 왼쪽은 깎고, 오른쪽은 키워요. 우클릭으로 초기화.",
  "NEON NIGHTS CRATE": "네온 나이츠 상자",
  "Space": "스페이스",
- "A type · B delete · Y capitals · Start done": "A 입력 · B 삭제 · Y 대문자 · Start 완료"
+ "A type · B delete · Y capitals · Start done": "A 입력 · B 삭제 · Y 대문자 · Start 완료",
+ "\"I only sell to someone the scene respects.\" (needs %d rep, you have %d)": "\"이 바닥에서 인정받는 사람한테만 팔아.\" (평판 %d 필요, 현재 %d)"
 }

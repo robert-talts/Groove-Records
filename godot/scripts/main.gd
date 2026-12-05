@@ -1126,14 +1126,17 @@ func _club_offer() -> void:
 		v.add_child(label(Settings.T("The owner leans over the bar: \"I'm getting too old for six a.m. closing times. Trouw could be yours for %s. You'd run the door, the bar and the bookings.\"") % Game.money(price), 18))
 		v.add_child(label("Owning it: pick the entry price, hire bartenders, bouncers and a resident DJ, and keep the beer stocked. It pays out every night.", 15, Color("#93a8cc")))
 		var h = HBoxContainer.new()
+		var low_rep = Game.s.rep < Game.CLUB_REP
 		h.add_child(btn(Settings.T("Buy it (%s)") % Game.money(price), func():
 			if Game.buy_club():
 				close_popup()
 				_club_rename(true)
-			, Game.s.cash < price))
+			, Game.s.cash < price or low_rep))
 		h.add_child(btn("Not now", close_popup))
 		v.add_child(h)
-		if Game.s.cash < price:
+		if low_rep:
+			v.add_child(label(Settings.T("\"I only sell to someone the scene respects.\" (needs %d rep, you have %d)") % [int(Game.CLUB_REP), int(Game.s.rep)], 14, Color("#ff8a8a")))
+		elif Game.s.cash < price:
 			v.add_child(label(Settings.T("You need %s more. The FOR SALE sign stays up; tap it any time.") % Game.money(price - Game.s.cash), 14, Color("#ff8a8a"))))
 
 
@@ -3157,7 +3160,7 @@ func _rebuild_page() -> void:
 			for w in Game.CLUB_STAFF:
 				var nn = int(C.staff.get(w.id, 0))
 				var mx = int(w.get("max", 6))
-				_row(Color("#3a5a7a"), ("%s × %d" % [Settings.T(w.n), nn]) if mx > 1 else (Settings.T(w.n) + (Settings.T(" (hired)") if nn > 0 else "")), Settings.T("%s · %s a night%s") % [Settings.T(w.d), Game.money(w.w * Game.K() * Game.NIGHT), " each" if mx > 1 else ""],
+				_row(Color("#3a5a7a"), ("%s × %d" % [Settings.T(w.n), nn]) if mx > 1 else (Settings.T(w.n) + (Settings.T(" (hired)") if nn > 0 else "")), Settings.T("%s · %s a night%s") % [Settings.T(w.d), Game.money(w.w * Game.K() * Game.CLUB_NIGHT), " each" if mx > 1 else ""],
 					[btn("Hire", Game.club_hire.bind(w.id, 1), nn >= mx), btn("Let go", Game.club_hire.bind(w.id, -1), nn <= 0)])
 			var L: Dictionary = C.last
 			if L.is_empty():

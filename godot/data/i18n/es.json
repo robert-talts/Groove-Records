@@ -1944,5 +1944,6 @@
  "EQ: left cuts, right boosts. Right-click resets.": "EQ: a la izquierda corta, a la derecha realza. Clic derecho para restablecer.",
  "NEON NIGHTS CRATE": "CAJA NEON NIGHTS",
  "Space": "Espacio",
- "A type · B delete · Y capitals · Start done": "A escribir · B borrar · Y mayúsculas · Start listo"
+ "A type · B delete · Y capitals · Start done": "A escribir · B borrar · Y mayúsculas · Start listo",
+ "\"I only sell to someone the scene respects.\" (needs %d rep, you have %d)": "«Solo se lo vendo a alguien a quien la escena respete.» (necesita %d de rep, tienes %d)"
 }

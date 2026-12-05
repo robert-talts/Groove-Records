@@ -1946,5 +1946,6 @@
  "EQ: left cuts, right boosts. Right-click resets.": "均衡器：向左削减，向右增强。右键复位。",
  "NEON NIGHTS CRATE": "霓虹之夜唱片箱",
  "Space": "空格",
- "A type · B delete · Y capitals · Start done": "A 输入 · B 删除 · Y 大写 · Start 完成"
+ "A type · B delete · Y capitals · Start done": "A 输入 · B 删除 · Y 大写 · Start 完成",
+ "\"I only sell to someone the scene respects.\" (needs %d rep, you have %d)": "“我只卖给圈子里受尊重的人。”（需要 %d 声望，你有 %d）"
 }

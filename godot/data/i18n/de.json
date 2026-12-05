@@ -1942,5 +1942,6 @@
  "EQ: left cuts, right boosts. Right-click resets.": "EQ: links absenken, rechts anheben. Rechtsklick setzt zurück.",
  "NEON NIGHTS CRATE": "NEON-NIGHTS-KISTE",
  "Space": "Leertaste",
- "A type · B delete · Y capitals · Start done": "A tippen · B löschen · Y Großbuchstaben · Start fertig"
+ "A type · B delete · Y capitals · Start done": "A tippen · B löschen · Y Großbuchstaben · Start fertig",
+ "\"I only sell to someone the scene respects.\" (needs %d rep, you have %d)": "„Ich verkaufe nur an jemanden, den die Szene respektiert.“ (braucht %d Ruf, du hast %d)"
 }

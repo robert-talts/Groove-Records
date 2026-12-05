@@ -1940,5 +1940,6 @@
  "EQ: left cuts, right boosts. Right-click resets.": "EQ: sola kısar, sağa yükseltir. Sağ tık sıfırlar.",
  "NEON NIGHTS CRATE": "NEON NIGHTS KASASI",
  "Space": "Boşluk",
- "A type · B delete · Y capitals · Start done": "A yaz · B sil · Y büyük harf · Start bitti"
+ "A type · B delete · Y capitals · Start done": "A yaz · B sil · Y büyük harf · Start bitti",
+ "\"I only sell to someone the scene respects.\" (needs %d rep, you have %d)": "\"Sadece sahnenin saygı duyduğu birine satarım.\" (%d itibar gerekir, sende %d var)"
 }

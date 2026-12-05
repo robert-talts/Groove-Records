@@ -1940,5 +1940,6 @@
  "EQ: left cuts, right boosts. Right-click resets.": "EQ: w lewo tnie, w prawo podbija. Prawy klik resetuje.",
  "NEON NIGHTS CRATE": "SKRZYNKA NEON NIGHTS",
  "Space": "Spacja",
- "A type · B delete · Y capitals · Start done": "A pisz · B usuń · Y wielkie litery · Start gotowe"
+ "A type · B delete · Y capitals · Start done": "A pisz · B usuń · Y wielkie litery · Start gotowe",
+ "\"I only sell to someone the scene respects.\" (needs %d rep, you have %d)": "„Sprzedam tylko komuś, kogo scena szanuje.” (wymaga %d reputacji, masz %d)"
 }

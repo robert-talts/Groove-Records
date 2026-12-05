@@ -4,13 +4,13 @@ extends RefCounted
 ## takings. Upgrades: more PCs, a faster connection, gaming chairs and a snack bar.
 ## State lives in Game.s.netcafe. Game calls month() at the end of every month.
 
-const REP_NEEDED := 30.0
+const REP_NEEDED := 50.0
 const MAX_PCS := 30
 const NETS := [
 	{"n": "Copper DSL", "f": 0.65, "bill": 150.0, "cost": 0.0, "d": "Crackly and slow. Players rage-quit."},
-	{"n": "Fibre", "f": 0.85, "bill": 300.0, "cost": 2000.0, "d": "Proper speed. Downloads finish before the snacks run out."},
-	{"n": "Quantum fibre", "f": 1.0, "bill": 500.0, "cost": 4500.0, "d": "Zero lag. The pro teams start practising here."},
-	{"n": "Neural mesh", "f": 1.15, "bill": 800.0, "cost": 9000.0, "d": "Faster than thought. People queue round the block."},
+	{"n": "Fibre", "f": 0.85, "bill": 300.0, "cost": 20000.0, "d": "Proper speed. Downloads finish before the snacks run out."},
+	{"n": "Quantum fibre", "f": 1.0, "bill": 500.0, "cost": 45000.0, "d": "Zero lag. The pro teams start practising here."},
+	{"n": "Neural mesh", "f": 1.15, "bill": 800.0, "cost": 90000.0, "d": "Faster than thought. People queue round the block."},
 ]
 const PRICES := [["Cheap", 2.0, 1.15], ["Normal", 3.0, 1.0], ["Pricey", 5.0, 0.7]]
 const HOURS := 420.0  # open hours a month
@@ -23,11 +23,11 @@ static func N() -> Dictionary:
 
 
 static func buy_cost() -> float:
-	return roundf(9000.0 * Game.K() / 50.0) * 50.0
+	return roundf(350000.0 * Game.K() / 50.0) * 50.0
 
 
 static func pcs_cost() -> float:
-	return roundf(2500.0 * Game.K() / 50.0) * 50.0
+	return roundf(15000.0 * Game.K() / 50.0) * 50.0
 
 
 static func net_cost(i: int) -> float:
@@ -35,11 +35,11 @@ static func net_cost(i: int) -> float:
 
 
 static func chairs_cost() -> float:
-	return roundf(1800.0 * Game.K() / 50.0) * 50.0
+	return roundf(15000.0 * Game.K() / 50.0) * 50.0
 
 
 static func snacks_cost() -> float:
-	return roundf(2200.0 * Game.K() / 50.0) * 50.0
+	return roundf(20000.0 * Game.K() / 50.0) * 50.0
 
 
 static func wage() -> float:

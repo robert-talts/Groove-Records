@@ -1946,5 +1946,6 @@
  "EQ: left cuts, right boosts. Right-click resets.": "EQ：左でカット、右でブースト。右クリックでリセット。",
  "NEON NIGHTS CRATE": "ネオンナイツの箱",
  "Space": "スペース",
- "A type · B delete · Y capitals · Start done": "A 入力・B 削除・Y 大文字・Start 完了"
+ "A type · B delete · Y capitals · Start done": "A 入力・B 削除・Y 大文字・Start 完了",
+ "\"I only sell to someone the scene respects.\" (needs %d rep, you have %d)": "「シーンに認められた人にしか売らないよ。」（評判%dが必要、現在%d）"
 }

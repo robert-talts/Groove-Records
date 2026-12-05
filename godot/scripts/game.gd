@@ -512,7 +512,7 @@ func month_hints() -> void:
 		hint("rep", "Your rep is low, so fewer people come in. Answer shoppers' questions (the gold ? blocks), keep crates full, and add upgrades that lift the vibe.")
 	if s.vends.is_empty() and s.cash > vend_price(0) * 2:
 		hint("vend", "Vending machines on the canal earn money while you work. Walk up to one and click it to buy it. Restock it at the avondwinkel.")
-	if not s.club.owned and s.cash > club_price():
+	if not s.club.owned and s.cash > club_price() and s.rep >= CLUB_REP:
 		hint("club", "You can afford the old printing house now. It's a club for sale past the Huis van Geluk: door money and drinks every night.")
 	var cheapest = 1e18
 	for c in CITIES:
@@ -549,7 +549,11 @@ func fresh(name := "Groove Records") -> Dictionary:
 
 
 # ---------- the nightclub (Trouw, later yours) ----------
-const CLUB_PRICE := 50000.0
+const CLUB_PRICE := 500000.0 / PRICE  # €500k at 2070 prices, then inflation
+const CLUB_REP := 60.0
+## The club's nightly takings and running costs both count at a quarter of a shop "night":
+## a well-run club pays back its price in about 3-4 years instead of a couple of months.
+const CLUB_NIGHT := NIGHT * 0.25
 const CLUB_RENT := 600.0
 const CLUB_CAP := 600
 const CLUB_STAFF := [
@@ -584,7 +588,7 @@ func new_club() -> Dictionary:
 		"staff": {"bar": 0, "bouncer": 0, "dj": 0, "mgr": 0}, "rep": 50.0, "last": {}, "balcony": false}
 
 
-const BALCONY_COST := 15000.0
+const BALCONY_COST := 40000.0
 
 
 func balcony_cost() -> float:
@@ -614,7 +618,7 @@ func club_price() -> float:
 
 func buy_club() -> bool:
 	var c = club_price()
-	if s.club.owned or s.cash < c:
+	if s.club.owned or s.cash < c or s.rep < CLUB_REP:
 		return false
 	s.cash -= c
 	s.club.owned = true
@@ -749,11 +753,11 @@ func club_night() -> float:
 		want_total += wants[d.id]
 		served_total += n
 	var beers = int(served.get("beer", 0))
-	var rev = (guests * e[1] * k + drink_rev) * NIGHT
+	var rev = (guests * e[1] * k + drink_rev) * CLUB_NIGHT
 	var wages = 0.0
 	for w in CLUB_STAFF:
 		wages += int(st.get(w.id, 0)) * w.w
-	var costs = (wages + CLUB_RENT) * k * NIGHT
+	var costs = (wages + CLUB_RENT) * k * CLUB_NIGHT
 	var net = rev - costs
 	s.cash += net
 	var target = 40.0 + (4.0 if C.balcony else 0.0) + int(st.dj) * 12.0 + (5.0 if int(C.entry) == 0 else -5.0 if int(C.entry) == 2 else 0.0) + (ev[5] * 3.0 if ev else 0.0)

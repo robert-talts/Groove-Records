@@ -1940,5 +1940,6 @@
  "EQ: left cuts, right boosts. Right-click resets.": "EQ: влево — срез, вправо — подъём. Правый клик сбрасывает.",
  "NEON NIGHTS CRATE": "ЯЩИК NEON NIGHTS",
  "Space": "Пробел",
- "A type · B delete · Y capitals · Start done": "A — ввод · B — удалить · Y — заглавные · Start — готово"
+ "A type · B delete · Y capitals · Start done": "A — ввод · B — удалить · Y — заглавные · Start — готово",
+ "\"I only sell to someone the scene respects.\" (needs %d rep, you have %d)": "«Продам только тому, кого уважает сцена». (нужно %d репутации, у вас %d)"
 }

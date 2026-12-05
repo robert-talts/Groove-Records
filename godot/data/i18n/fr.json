@@ -1940,5 +1940,6 @@
  "EQ: left cuts, right boosts. Right-click resets.": "EQ : à gauche on coupe, à droite on monte. Clic droit pour réinitialiser.",
  "NEON NIGHTS CRATE": "BAC NEON NIGHTS",
  "Space": "Espace",
- "A type · B delete · Y capitals · Start done": "A taper · B effacer · Y majuscules · Start terminer"
+ "A type · B delete · Y capitals · Start done": "A taper · B effacer · Y majuscules · Start terminer",
+ "\"I only sell to someone the scene respects.\" (needs %d rep, you have %d)": "« Je ne vends qu'à quelqu'un que la scène respecte. » (%d de réputation requis, vous en avez %d)"
 }
