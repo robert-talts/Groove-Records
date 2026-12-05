@@ -74,7 +74,7 @@ func _apply_brightness() -> void:
 ## Languages: data/i18n/<code>.json maps each English UI string to its translation. Labels and
 ## buttons whose text matches a key translate on their own; formatted strings go through T().
 const LANGS := [["en", "English"], ["de", "Deutsch"], ["fr", "Français"], ["es", "Español"], ["pt_BR", "Português (Brasil)"], ["it", "Italiano"],
-	["nl", "Nederlands"], ["pl", "Polski"], ["tr", "Türkçe"], ["ru", "Русский"], ["ja", "日本語"], ["zh", "简体中文"], ["ko", "한국어"]]
+	["nl", "Nederlands"], ["id", "Bahasa Indonesia"], ["pl", "Polski"], ["tr", "Türkçe"], ["ru", "Русский"], ["ja", "日本語"], ["zh", "简体中文"], ["ko", "한국어"]]
 ## The pixel fonts cover basic Latin. Fallbacks fill in the rest, all open-licence pixel fonts:
 ## the same fonts' Latin Extended and Cyrillic sets (Polish, Turkish, Russian), Fusion Pixel and
 ## DotGothic16 for Chinese and Japanese, and Galmuri for Korean.
