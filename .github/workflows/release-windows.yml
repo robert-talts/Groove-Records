@@ -50,6 +50,23 @@ jobs:
           mv tpl/templates/* "$dest/"
           rm -rf tpl templates.tpz godot.zip
 
+      # The synthwave pack is in the repo only as an encrypted archive (the raw songs must not be
+      # downloadable from a public repo). With the SYNTHPACK_KEY secret set, it's unpacked here so the
+      # songs are built into the game, where the licence allows them. Without the secret the build
+      # still works, just without Neon Nights FM.
+      - name: Unpack the synthwave pack
+        env:
+          SYNTHPACK_KEY: ${{ secrets.SYNTHPACK_KEY }}
+        run: |
+          if [ -n "$SYNTHPACK_KEY" ]; then
+            printf '%s' "$SYNTHPACK_KEY" > /tmp/k
+            gpg --batch --quiet --passphrase-file /tmp/k -d godot/audio/music/synthwave/pack.tar.gpg | tar xf - -C godot/audio/music/synthwave
+            rm -f /tmp/k
+            echo "Synthwave pack: $(ls godot/audio/music/synthwave/*.ogg | wc -l) songs"
+          else
+            echo "::warning::SYNTHPACK_KEY is not set, so this build has no Neon Nights FM songs."
+          fi
+
       - name: Build the Windows game
         working-directory: godot
         run: |
