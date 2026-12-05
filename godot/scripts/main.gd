@@ -437,9 +437,15 @@ func _process(dt: float) -> void:
 		pl.hold_t -= dt
 		if pl.hold_t <= 0:
 			pl.hold = ""
+	pl.smoking = smoke_t > 0 and pl.ride == "car" and pl.scene == "out"
 	if smoke_t > 0:
 		smoke_t -= dt
-		if randf() < dt * 9:
+		if pl.smoking:
+			# out of the car window, in world space so it trails behind as you drive
+			if randf() < dt * 12:
+				var d = -1.0 if pl.face == 2 else 1.0
+				puffs.append({"x": pl.pos.x + 4.5 * d, "y": pl.pos.y - 8.5, "vx": -d * randf_range(6, 14), "life": 2.0, "r": 0.7, "w": true})
+		elif randf() < dt * 9:
 			var o = _owner_pos()
 			puffs.append({"x": o.x + 5, "y": o.y - 10, "vx": randf_range(-1.5, 3), "life": 2.4, "r": 0.8})
 	for q in puffs:
@@ -585,11 +591,15 @@ func _owner_pos() -> Vector2:
 
 
 func _draw_fx() -> void:
-	if smoke_t > 0:
+	if smoke_t > 0 and not pl.get("smoking", false):
 		var o = _owner_pos()
 		fx_layer.draw_rect(Rect2(o.x + 2, o.y - 9, 3, 0.67), Color("#f4f1e8"))
 		fx_layer.draw_rect(Rect2(o.x + 5, o.y - 9, 0.67, 0.67), Color("#ff8a3d") if int(smoke_t * 6) % 2 else Color("#ffd27a"))
 	for q in puffs:
+		if q.get("w", false):
+			if pl.scene == "out":
+				fx_layer.draw_circle(Vector2(q.x - street.cam_x, q.y), q.r, Color(0.85, 0.88, 0.85, q.life / 2.0 * 0.45))
+			continue
 		fx_layer.draw_circle(Vector2(q.x, q.y), q.r, Color(0.85, 0.88, 0.85, q.life / 2.4 * 0.4))
 
 

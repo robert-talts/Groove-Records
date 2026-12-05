@@ -571,7 +571,17 @@ func draw_car(x: float, y: float, d: float, body: Color, accent: Color, glow: Co
 	draw_colored_polygon(P.call([Vector2(-8, -7), Vector2(-5, -10), Vector2(1, -10), Vector2(5, -7)]), body.lightened(0.15) if style != 2 else C("#0a0a12"))
 	draw_colored_polygon(P.call([Vector2(-6.5, -7.3), Vector2(-4.5, -9.3), Vector2(0.5, -9.3), Vector2(3.5, -7.3)]), C("#1a1438"))
 	draw_line(Vector2(x + -4 * d, y - 9), Vector2(x + 0 * d, y - 9), Color(1, 0.4, 0.85, 0.6), 0.6)
-	if driver:
+	if driver and pl.get("smoking", false):
+		# window down: the driver's head in the opening, elbow on the sill, cigarette out the window
+		draw_colored_polygon(P.call([Vector2(-6.5, -7.3), Vector2(-4.5, -8.6), Vector2(3.0, -8.6), Vector2(3.5, -7.3)]), C("#0a0a14"))
+		draw_line(Vector2(x + -4.5 * d, y - 9), Vector2(x + 0.5 * d, y - 9), body.lightened(0.15), 0.8)  # the glass, wound down
+		var hx = x + (-3 if d > 0 else 1)
+		R(hx, y - 10, 3, 1, C("#141414")); R(hx, y - 9, 3, 2, C("#e8b88a")); R(hx, y - 9, 3, 1, C("#141414")); R(hx + (2 if d > 0 else 0), y - 9, 1, 1, C("#8fd8ff"))
+		R(x + (0 if d > 0 else -2), y - 7, 3, 1, C("#3a5a9a"))  # the elbow on the sill
+		var cx = x + 2.5 * d
+		R(cx - (0 if d > 0 else 2), y - 8, 3, T * 2, C("#f4f1e8"))
+		Rf(cx + (2 if d > 0 else -2), y - 8, 1, 1, C("#ff8a3d") if int(tp * 6) % 2 else C("#ffd27a"))
+	elif driver:
 		R(x + (-2 if d > 0 else 0), y - 9, 2, 2, C("#141414")); R(x + (-2 if d > 0 else 0), y - 8, 2, 1, C("#8fd8ff"))
 	# stripe and sills
 	R(x - 12, y - 5, 24, 1, accent)
