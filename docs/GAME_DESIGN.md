@@ -105,7 +105,7 @@ Several buildings open into their own scene, which you walk around in and leave 
 | **Neuro Tune lobby** | Walk in, and after a few seconds the reception bot asks for your appointment. Two security bots scan you ("COMPETITOR") and march you back out. |
 | **The Laughing Circuit** | Robot stand-up. A ticket (20 × inflation) seats you at the back. MC-9 introduces five robot comics in turn (Unit 404, Toaster Supreme, GL1TCH, Dame Circuitry, Vac-U-Larry), with 68 jokes in all. This month's headliner goes first, and each set is shuffled every night. **Click, E, Space or A brings the next line**, and lines also advance on their own. Punchlines get a rimshot and robot laughter (HA HA, ROFL.EXE), and groaners get crickets. Hearing 8+ jokes gives +1 rep, or +2 for the whole lineup. |
 
-| **Canal.net** | An internet café: rows of PCs (15 to 30) with gamers in headsets, each screen running its own animated game (racing, shooters, space, fantasy, chat), shouts of "GG!". Kees sells it at the counter for €350,000 × inflation (50 rep). It runs itself and pays out monthly: takings = PCs × 420 h × how busy × the hourly rate (Cheap €2, Normal €3, Pricey €5); bills = rent, power per PC, bandwidth and the manager. Without a manager it makes only 60%. Upgrades: +5 PCs (€15,000), faster connection (copper DSL → fibre €20,000 → quantum fibre €45,000 → neural mesh €90,000), gaming chairs (€15,000, +25% busy), a snack bar (€20,000, +15%), all × inflation. Random months: tournaments, viruses. Unupgraded it loses a little each month; fully upgraded with a manager it makes about €8,000–11,000 a month, so the whole investment (about €585,000) takes 4.5–6 years to earn back. It gets a menu page once owned. |
+| **Canal.net** | An internet café drawn like a small gaming arena: acoustic wall panels with an RGB strip, a flickering CANAL.NET neon sign, framed game posters, an LED video wall with a live Starfall 7 match and scoreboard, and a server rack whose lights show the connection (amber DSL, green fibre, cyan quantum, purple neural mesh, with data pulses running along the ceiling cables). Three tiered rows of 5–10 PCs with RGB desk edges and keyboards; gamers seen from behind (hair or robot dome, glowing headset) in front of screens that each run their own animated game (racing, shooters, space, fantasy, chat), with win flashes and shouts of "GG!". Racing chairs and the snack bar (shelves, a neon drinks fridge, steaming noodle cups) show once bought. Kees sells it at the counter for €350,000 × inflation (50 rep). It runs itself and pays out monthly: takings = PCs × 420 h × how busy × the hourly rate (Cheap €2, Normal €3, Pricey €5); bills = rent, power per PC, bandwidth and the manager. Without a manager it makes only 60%. Upgrades: +5 PCs (€15,000), faster connection (copper DSL → fibre €20,000 → quantum fibre €45,000 → neural mesh €90,000), gaming chairs (€15,000, +25% busy), a snack bar (€20,000, +15%), all × inflation. Random months: tournaments, viruses. Unupgraded it loses a little each month; fully upgraded with a manager it makes about €8,000–11,000 a month, so the whole investment (about €585,000) takes 4.5–6 years to earn back. It gets a menu page once owned. |
 | **The avondwinkel** | A New York style bodega: cigarette wall, lotto, coffee pot, plexiglass counter, crammed shelves, glowing fridges, checkerboard floor, an OPEN 24/7 sign. Mo has a new line for each of your first ten visits (the shop's story, the street, the cat), then lines that depend on the hour, the rain and your vending machines; after talking he sells refill cases. Sjaak, the grey tabby bodega cat, naps on the crisp boxes and can be petted. |
 
 ### Cars
@@ -120,6 +120,13 @@ Several buildings open into their own scene, which you walk around in and leave 
 - **Weather and seasons:** rain, snow, autumn leaves, the summer "Miami Vice" heatwave.
 
 ---
+
+### The space trip (late game)
+- With a Moon or Mars branch open and 70 rep, the world map's city panel offers **Fly there**: €40,000 × inflation to Lunar City, €90,000 × inflation to Mars Colony One.
+- **The launch** (`launch.gd`, about 13 s, click to skip): the spaceport outside Amsterdam at night with the skyline and the Westerkerk spire, a white rocket with pink and cyan neon stripes and GROOVE down the side, floodlights, a 3-2-1 countdown with steam venting, liftoff with flames, smoke clouds and screen shake, the climb into black space through the clouds, then the porthole view with Earth shrinking and the destination growing.
+- **The dome** (`rooms.gd`, kinds `luna`/`mars`): a glass dome with Earth hanging overhead (Moon) or a pink sky with Phobos and a rover on the dunes (Mars). Your Groove Records branch storefront (bigger at higher levels; click it for last month's takings), a robot DJ booth (click for a line), hydroponic planters, colonists hopping in the low gravity (you hop too), and the shuttle gate to fly home.
+- **First visit each year:** +3 rep. The flight home (about 9 s) lands you back exactly where you left from.
+- Kept small on purpose: a reward and a trailer moment, not a second city.
 
 ## 7. Activities
 
@@ -278,6 +285,7 @@ Renting Loods 7 (40 rep, once every 3 months, €1,500 × inflation) opens a boo
 | Yearly goals and perks | 3 goals a year; pick a perk | Goals page |
 | Research | Tech tree (auto-feeder, Franchise OS…) | Research page |
 | Chain | Branches across Earth, the Moon and Mars | Chain page and world map |
+| Space trip | Fly to your Moon or Mars branch | World map → Fly there |
 | DJ rank | DJ XP | DJ booth |
 | Record label | Artists' fans and sales | Label page |
 | Story | Chapters and union members | Goals page and dialogue |
@@ -380,6 +388,7 @@ Renting Loods 7 (40 rep, once every 3 months, €1,500 × inflation) opens a boo
 
 | Date | Change |
 |---|---|
+| 2026-12-05 | Space trip: with a Moon or Mars branch and 70 rep, fly there from the world map (€40k / €90k): launch scene, a walk-in dome with your branch, a robot DJ and low-gravity colonists, and the flight home. Canal.net redrawn as a small gaming arena. |
 | 2026-12-05 | Rebalance: the club costs €500k (60 rep) and earns a quarter as much per night (it used to pay back in two months); balcony €120k. Canal.net costs €350k (50 rep) with upgrades 6–10× pricier. Both now take years to pay back. |
 | 2026-12-05 | DJ booth: 3-band EQ per deck, and the Neon Nights crate mixes synthwave pack songs into sets (beat grid in `data/pack_beats.json`). Loods 7: book up to three guest DJs for your own rave, close the night with your own set. On-screen keyboard for text fields on a controller, using Steam's floating keyboard on Steam Deck. |
 | 2026-12-05 | Full translations for French, Polish, Turkish, Russian, Korean and Indonesian, with localised comedy-club jokes. New café, bodega, DJ Fox, tour, radio and casino strings translated in all languages. Steam store texts in fourteen languages. Fix: the radio strip now switches language straight away. |

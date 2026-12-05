@@ -6,6 +6,7 @@ extends Pix
 ##   comedy:  The Laughing Circuit, robots doing standup for a room of robots (and you)
 ##   netcafe: Canal.net, rows of PCs with gamers in headsets (a business you can buy)
 ##   bodega:  the avondwinkel, a New York style bodega with Mo behind the counter and Sjaak the cat
+##   luna/mars: the dome plaza at your Moon or Mars branch, reached by rocket (launch.gd)
 ## Main enters a room with enter(kind) and leaves through the exit.
 
 var pl: Dictionary
@@ -314,16 +315,22 @@ func enter(k: String) -> void:
 				for i in per:
 					if row * per + i >= pcs:
 						continue
-					var sx = 74.0 + (i + 0.5) * (174.0 / per)
+					var sx = 68.0 + (i + 0.5) * (166.0 / per)
 					crowd.append({"x": sx, "y": 98.0 + row * 17.0, "occ": r.randf() < busy, "robot": r.randf() < 0.25, "seed": r.randi() % 9000,
 						"game": r.randi() % 5, "ph": r.randf() * 6.0})
 		"bodega":
 			crowd = [{"x": 150.0, "y": 118.0, "robot": true, "seed": 77, "dir": 1, "ph": 0.0}, {"x": 206.0, "y": 112.0, "robot": false, "seed": 4242, "dir": -1, "ph": 2.0}]
+		"luna", "mars":
+			# colonists strolling the dome plaza, hopping a little in the low gravity
+			for i in 5:
+				crowd.append({"x": 40.0 + r.randf() * 170.0, "y": 108.0 + r.randf() * 30.0, "robot": r.randf() < 0.4, "seed": r.randi() % 9000,
+					"dir": 1 if r.randf() < 0.5 else -1, "ph": r.randf() * 6.0})
 
 
 ## Where you stand when you come in.
 func entry() -> Vector2:
-	return {"lecture": Vector2(240, 136), "vgm": Vector2(16, 120), "neuro": Vector2(128, 132), "comedy": Vector2(20, 136), "netcafe": Vector2(16, 136), "bodega": Vector2(240, 128)}[kind]
+	return {"lecture": Vector2(240, 136), "vgm": Vector2(16, 120), "neuro": Vector2(128, 132), "comedy": Vector2(20, 136), "netcafe": Vector2(16, 136), "bodega": Vector2(240, 128),
+		"luna": Vector2(26, 128), "mars": Vector2(26, 128)}[kind]
 
 
 ## The raked hall: row 0 is the front (lowest, narrowest), row 5 the back (highest, widest).
@@ -374,6 +381,7 @@ func walkable(p: Vector2) -> bool:
 		"neuro": return p.x >= 40 and p.x <= 248 and p.y >= 104 and p.y <= 140
 		"netcafe": return (p.y >= 135 and p.y <= 142 and p.x >= 8 and p.x <= 248) or (p.x >= 8 and p.x <= 58 and p.y >= 104 and p.y <= 142)
 		"bodega": return p.x >= 8 and p.x <= 248 and p.y >= 108 and p.y <= 140
+		"luna", "mars": return p.x >= 14 and p.x <= 246 and p.y >= 104 and p.y <= 140
 	return p.x >= 228 and p.x <= 248 and p.y >= 80 and p.y <= 140
 
 
@@ -413,6 +421,16 @@ func click(p: Vector2) -> Dictionary:
 			if p.x > 186 and p.y >= 24 and p.y < 106:
 				return {"to": Vector2(214, 112), "act": "fridge"}
 			return {"to": Vector2(clampf(p.x, 10, 246), clampf(p.y, 110, 140)), "act": ""}
+		"luna", "mars":
+			if p.x < 22 and p.y > 70:
+				return {"to": Vector2(18, 124), "act": "rexit"}
+			if p.x >= 138 and p.x <= 162 and p.y >= 64 and p.y < 104:
+				return {"to": Vector2(150, 106), "act": "branch"}
+			if p.x > 206 and p.y >= 62 and p.y < 106:
+				return {"to": Vector2(214, 108), "act": "spacedj"}
+			if p.y < 58:
+				return {"act": "skyview"}
+			return {"to": Vector2(clampf(p.x, 16, 244), clampf(p.y, 106, 140)), "act": ""}
 	if p.x > SIDE_X and p.y > 100:
 		return {"act": "rexit"}
 	return {"act": ""}
@@ -447,6 +465,11 @@ func _process(dt: float) -> void:
 				c.x += c.dir * 3.0 * dt * (1.0 if fmod(tp + c.seed, 8.0) < 3.0 else 0.0)
 				if c.x < 14 or c.x > 242:
 					c.dir = -c.dir
+		if kind == "luna" or kind == "mars":
+			for c in crowd:
+				c.x += c.dir * 5.0 * dt
+				if c.x < 30 or c.x > 200:
+					c.dir = -c.dir
 	queue_redraw()
 
 
@@ -460,6 +483,7 @@ func _draw() -> void:
 		"comedy": _comedy()
 		"netcafe": _netcafe()
 		"bodega": _bodega()
+		"luna", "mars": _dome()
 	screen_fx(0.3)
 
 
@@ -953,75 +977,253 @@ var shouts: Array = []
 
 
 func _netcafe() -> void:
-	var N = load("res://scripts/netcafe.gd").N()
-	# a dim room: dark walls, neon tubes, game posters and a big screen showing a tournament
-	R(0, 0, 256, 144, C("#0e1220"))
-	R(0, 0, 256, 74, C("#141a2e"))
-	for x in range(0, 256, 22):
-		R(x, 0, 1, 74, C("#1c2440"))
-	text(124, 24, "CANAL.NET", 8, C("#c8f8ff"), true, 0.0, C("#4ff3ff"))
-	R(84, 28, 80, T, C("#ff4fd8"))
+	var NC = load("res://scripts/netcafe.gd")
+	var N = NC.N()
+	var lvl = int(N.net)  # 0 copper .. 3 neural mesh: shows on the rack and the ceiling cables
+	var hue = fmod(tp * 0.08, 1.0)
+	# ---- the back wall: dark acoustic panels, an RGB strip, the neon sign ----
+	R(0, 0, 256, 144, C("#0a0d18"))
+	R(0, 0, 256, 70, C("#121729"))
+	for x in range(0, 256, 16):
+		R(x, 22, 15, 46, C("#151b30"))
+		R(x, 22, 15, 1, C("#1d2440"))
+		R(x + 15, 22, 1, 46, C("#0b0e1a"))
+	# the ceiling: a dark band with data cables (they pulse once the connection is fibre or better)
+	R(0, 0, 256, 21, C("#080a14"))
+	for k in 3:
+		R(0, 15 + k * 2, 256, 1, C("#1a1e2e"))
+	var pulse_c = [C("#ffb24f"), C("#5dff9a"), C("#4ff3ff"), C("#b48cff")][lvl]
+	if lvl > 0:
+		for k in 6 + lvl * 4:
+			var px = fposmod(tp * (30.0 + lvl * 25.0) + k * 37.0, 300.0) - 20.0
+			R(px, 15 + (k % 3) * 2, 3 + lvl, 1, pulse_c)
+			glow(px, 16 + (k % 3) * 2, 3 + lvl, pulse_c, 0.18)
+	# the RGB strip under the ceiling, cycling slowly through the colours
+	for x in range(0, 256, 4):
+		var c = Color.from_hsv(fmod(hue + x / 256.0, 1.0), 0.75, 1.0)
+		R(x, 21, 4, 1, c)
+	glow(128, 22, 120, Color.from_hsv(hue, 0.6, 1.0), 0.06)
+	# the neon sign
+	var flick = 0.85 + 0.15 * sin(tp * 11.0) * (1.0 if fmod(tp, 7.0) < 0.2 else 0.0)
+	glow(112, 32, 44, C("#4ff3ff"), 0.22 * flick)
+	text(112, 32, "CANAL.NET", 8, Color(0.78, 0.98, 1.0, flick), true, 0.0, C("#4ff3ff"))
+	R(76, 37, 72, T, C("#ff4fd8"))
+	text(112, 42, "GAMING · 24/7 · FIBRE" if lvl > 0 else "GAMING · 24/7", 2, C("#ff9ae8"), true)
+	# framed game posters: a starship, a sword, a race car, a robot
 	for pi in 4:
-		var px = [66, 88, 150, 236][pi]
-		var pc = [C("#ff4fd8"), C("#c6ff4f"), C("#ffb24f"), C("#4f8aff")][pi]
-		R(px, 34, 14, 20, C("#05060c")); R(px + 1, 35, 12, 18, pc.darkened(0.55)); R(px + 3, 38, 8, 8, pc); R(px + 2, 48, 10, 2, C("#e8e4dc"))
-	R(168, 20, 62, 36, C("#05060c")); R(170, 22, 58, 32, C("#10203a"))
-	text(199, 27, "STARFALL 7 · LIVE", 2, C("#ffd24f"), true, 56)
-	for k in 6:
-		var sx = 174 + k * 9
-		R(sx, 32 + int(sin(tp * 2.0 + k) * 3.0 + 3), 2, 2, C("#ff4fd8") if k % 2 else C("#4ff3ff"))
-	R(170, 48, 58 * fmod(tp * 0.05, 1.0), 2, C("#c6ff4f"))
-	# the carpet
-	R(0, 74, 256, 70, C("#1a1f30"))
-	for x in range(0, 256, 8):
-		for y in range(76, 144, 8):
-			if (x / 8 + y / 8) % 2 == 0:
-				R(x, y, 8, 8, C("#1e2436"))
-	# the counter with the till, a fridge of neon energy drinks and the manager (or Kees)
-	R(4, 40, 14, 50, C("#c8d0dc")); R(5, 41, 12, 48, Color(0.31, 0.95, 1, 0.25))
-	for sh in 4:
-		for k in 3:
-			R(6 + k * 4, 44 + sh * 11, 3, 7, C(["#c6ff4f", "#ff4fd8", "#4ff3ff", "#ffb24f"][(sh + k) % 4]))
-	folk(1717 if (N.owned and N.mgr) else 1999, 36, 92, 1, false, false, {"S": "#1a2a5a", "J": "#1a2a5a", "A": "#4ff3ff"})
-	R(20, 88, 38, 16, C("#2a2a36")); R(20, 88, 38, 1, C("#4ff3ff"))
-	R(24, 84, 8, 4, C("#3a3a46")); R(25, 85, 6, 2, C("#c6ff4f"))
-	if N.snacks:
-		for k in 5:
-			R(36 + k * 4, 84, 3, 4, C(["#ff8a3d", "#ffd24f", "#ff4fd8", "#c6ff4f", "#4ff3ff"][k]))
-	text(39, 100, "€%d/h" % roundi(float(load("res://scripts/netcafe.gd").PRICES[int(N.price)][1]) * Game.K()), 2, C("#ffd27a"), true, 34)
-	if not N.owned and int(Game.s.get("netcafe_seen", 0)) >= 0:
-		R(26, 58, 26, 14, C("#e8e4dc")); R(27, 59, 24, 12, C("#c8102e")); text(39, 64, "TE KOOP", 2, C("#ffffff")); text(39, 69, "FOR SALE", 1, C("#ffffff"))
-	# the rows of PCs: the desk, the monitor's glowing game, the gamer in a headset, the chair
-	var you_drawn = false
+		_poster(72 + pi * 24, 47, pi)
+	# ---- the LED video wall: a live Starfall 7 match ----
+	_videowall(Rect2(172, 24, 60, 38))
+	# ---- the server rack: more lights, and new colours, with each connection upgrade ----
+	R(237, 24, 16, 46, C("#05060a")); R(238, 25, 14, 44, C("#14161e"))
+	for u in 7:
+		var uy = 27 + u * 6
+		R(239, uy, 12, 5, C("#1c1f2a")); R(239, uy, 12, 1, C("#2a2e3c"))
+		for l in 2 + lvl:
+			var on = sin(tp * (4.0 + l * 1.7) + u * 2.3 + l) > (0.3 - lvl * 0.15)
+			R(240 + l * 2.5, uy + 2, 1, 1, pulse_c if on else C("#2a2e3a"))
+	text(245, 72, ["DSL", "FIBRE", "QUANTUM", "NEURAL"][lvl], 1, pulse_c, true)
+	glow(245, 46, 14, pulse_c, 0.12 + lvl * 0.05)
+	# ---- the floor: polished, with the screens' glow reflected in it ----
+	R(0, 70, 256, 74, C("#0d111e"))
+	for y in range(72, 144, 6):
+		R(0, y, 256, 1, C("#111628"))
+	R(0, 70, 256, 2, C("#1c2236"))
+	# ---- the counter: Kees (or your manager), the price board, the snack bar ----
+	_cafe_counter(N, NC)
+	# ---- the PCs: three tiered rows, back to front ----
+	var per = maxi(1, int(ceil(int(N.pcs) / 3.0)))
 	for row in 3:
-		var y = 98.0 + row * 17.0
-		R(64, y - 13, 186, 3, C("#2a2e3e")); R(64, y - 13, 186, 1, C("#4a5068"))
+		var base = 98.0 + row * 17.0
+		var dim = [0.72, 0.86, 1.0][row]
+		var desk = base - 14.0
+		# the riser step under the back rows, with its own light strip
+		if row < 2:
+			R(62, base + 1, 192, 3, C("#151a2c").darkened(0.2 * (2 - row)))
+			R(62, base + 1, 192, 1, Color.from_hsv(fmod(hue + 0.3 + row * 0.2, 1.0), 0.7, 0.55))
+		var seats = []
 		for c in crowd:
-			if absf(c.y - y) > 1:
-				continue
+			if absf(c.y - base) < 1:
+				seats.append(c)
+		# monitors first (they face us), so the gamers' heads sit in front of them
+		for c in seats:
 			var mx = c.x
-			R(mx - 7, y - 30, 14, 10, C("#0a0a10")); R(mx - 1, y - 20, 2, 7, C("#3a3a48"))
-			_game_screen(int(c.game), Rect2(mx - 6, y - 29, 12, 8), c.ph if c.occ else -1.0)
-			glow(mx, y - 25, 9, C("#4ff3ff") if c.occ else C("#1a2a4a"), 0.25 if c.occ else 0.05)
-			if c.occ:
-				var lean = 1.0 if fmod(tp * 2.0 + c.ph, 5.0) < 0.3 else 0.0
-				if c.robot:
-					robo(int(c.seed), mx, y + 4 - lean, 1, true)
-				else:
-					folk(int(c.seed), mx, y + 4 - lean, 1, false, true)
-				# the headset
-				R(mx - 4, y - 19 - lean, 8, 1, C("#1a1a20")); R(mx - 5, y - 17 - lean, 2, 3, C("#ff4fd8") if int(c.seed) % 2 else C("#4ff3ff")); R(mx + 3, y - 17 - lean, 2, 3, C("#ff4fd8") if int(c.seed) % 2 else C("#4ff3ff"))
-			var chair = C("#c8102e") if N.chairs else C("#2a2a34")
-			R(mx - 5, y - 5, 10, 9, chair); R(mx - 5, y - 5, 10, 1, chair.lightened(0.25))
-			if N.chairs:
-				R(mx - 1, y - 5, 2, 9, C("#1a1a20"))
+			var mw = 13.0
+			R(mx - mw / 2.0 - 1, desk - 13, mw + 2, 11, C("#06070c"))
+			_game_screen(int(c.game), Rect2(mx - mw / 2.0, desk - 12, mw, 9), c.ph if c.occ else -1.0)
+			R(mx - 1, desk - 2, 2, 2, C("#2a2c38"))
+			var sc = C("#4ff3ff") if c.occ else C("#1a2a4a")
+			glow(mx, desk - 7, 11, sc, (0.22 if c.occ else 0.05) * dim)
+			# a win: the screen flashes and the gamer throws an arm up
+			if c.occ and fmod(tp * 0.3 + c.ph, 9.0) < 0.12:
+				R(mx - mw / 2.0, desk - 12, mw, 9, Color(1, 1, 1, 0.45))
+		# the desk: a long dark top with an RGB edge and glowing keyboards
+		R(62, desk, 192, 3, C("#1e2232").darkened(1.0 - dim))
+		R(62, desk + 3, 192, 1, Color.from_hsv(fmod(hue + row * 0.15, 1.0), 0.8, 0.9 * dim))
+		for c in seats:
+			for k in 4:
+				R(c.x - 4 + k * 2, desk + 1, 2, 1, Color.from_hsv(fmod(hue * 3.0 + k * 0.12 + c.ph, 1.0), 0.7, 0.9 * dim) if c.occ else C("#2a2c38"))
+		# the gamers from behind, and their chairs
+		for c in seats:
+			_gamer(c, desk, base, dim, N.chairs)
 	if pl.walk_on:
 		hero(pl, pl.pos.x, pl.pos.y, pl.face if pl.moving else 0)
 	for sh in shouts:
 		var col = C("#ffd24f")
 		col.a = clampf(sh.life, 0.0, 1.0)
 		text(sh.x, sh.y, sh.s, 2, col)
-	R(0, 104, 10, 40, C("#05060c")); text(6, 102, "EXIT", 2, C("#5dff9a"), true)
+	# the way out
+	R(0, 104, 10, 40, C("#05060c")); R(9, 104, 1, 40, C("#5dff9a"))
+	text(6, 101, "EXIT", 2, C("#5dff9a"), true)
+
+
+## A framed game poster on the café wall (0 starship, 1 sword, 2 race car, 3 robot).
+func _poster(x: float, y: float, kind: int) -> void:
+	var bg = [C("#1a0a3a"), C("#3a0a14"), C("#0a2a3a"), C("#2a2a0a")][kind]
+	R(x, y, 14, 18, C("#05060c")); R(x + 1, y + 1, 12, 16, bg)
+	match kind:
+		0:
+			for k in 5:
+				R(x + 2 + _h(k) * 10, y + 2 + _h(k + 7) * 8, 1, 1, C("#e8e4dc"))
+			R(x + 5, y + 8, 4, 2, C("#c8d0dc")); R(x + 6, y + 6, 2, 2, C("#4ff3ff")); R(x + 4, y + 10, 1, 2, C("#ff8a3d")); R(x + 9, y + 10, 1, 2, C("#ff8a3d"))
+		1:
+			R(x + 6, y + 3, 2, 9, C("#d8dce8")); R(x + 4, y + 11, 6, 1, C("#ffd24f")); R(x + 6, y + 12, 2, 3, C("#8a5a2a"))
+			glow(x + 7, y + 7, 5, C("#ff4a5a"), 0.2)
+		2:
+			R(x + 1, y + 11, 12, 6, C("#2a2a32")); R(x + 6, y + 11, 1, 6, C("#e8e4dc"))
+			R(x + 3, y + 8, 8, 3, C("#ff3a3a")); R(x + 4, y + 7, 4, 1, C("#4ff3ff"))
+		3:
+			R(x + 4, y + 3, 6, 5, C("#a8b4c8")); R(x + 5, y + 5, 1, 1, C("#ff3a3a")); R(x + 8, y + 5, 1, 1, C("#ff3a3a"))
+			R(x + 3, y + 8, 8, 6, C("#6a7488")); R(x + 1, y + 9, 2, 4, C("#6a7488")); R(x + 11, y + 9, 2, 4, C("#6a7488"))
+	R(x + 1, y + 15, 12, 2, C("#05060c"))
+	R(x + 2, y + 15.5, 10, 1, C("#e8e4dc"))
+
+
+func _h(i: int) -> float:
+	return fposmod(sin(i * 12.9898 + 4.1) * 43758.5453, 1.0)
+
+
+## The LED wall: a top-down Starfall 7 match, team dots chasing a ball, and the score.
+func _videowall(r: Rect2) -> void:
+	var x = r.position.x
+	var y = r.position.y
+	R(x - 2, y - 2, r.size.x + 4, r.size.y + 4, C("#05060a"))
+	R(x, y, r.size.x, r.size.y, C("#0a1a2a"))
+	glow(x + r.size.x / 2.0, y + r.size.y / 2.0, 34, C("#4f8aff"), 0.18)
+	# the arena
+	var ax = x + 4
+	var ay = y + 9
+	var aw = r.size.x - 8
+	var ah = r.size.y - 13
+	R(ax, ay, aw, ah, C("#10304a"))
+	R(ax + aw / 2.0, ay, 1, ah, C("#2a5a7a"))
+	draw_arc(Vector2(ax + aw / 2.0, ay + ah / 2.0), 5, 0, TAU, 16, C("#2a5a7a"), 1.0)
+	R(ax, ay + ah / 2.0 - 4, 1, 8, C("#ff4a5a")); R(ax + aw - 1, ay + ah / 2.0 - 4, 1, 8, C("#4ff3ff"))
+	var bx = ax + aw / 2.0 + sin(tp * 0.9) * aw * 0.42
+	var by = ay + ah / 2.0 + sin(tp * 1.7) * ah * 0.35
+	for k in 3:
+		var a = tp * (1.2 + k * 0.3) + k * 2.0
+		R(bx - 6 + cos(a) * 5 - k * 3, by + sin(a) * 4, 2, 2, C("#ff4a5a"))
+		R(bx + 4 + cos(a + 1.0) * 5 + k * 3, by + sin(a + 1.0) * 4, 2, 2, C("#4ff3ff"))
+	R(bx, by, 1, 1, C("#ffffff"))
+	glow(bx, by, 3, C("#ffffff"), 0.3)
+	# the scoreboard and the match clock
+	var score_a = int(tp / 23.0) % 15
+	var score_b = int(tp / 29.0 + 3.0) % 13
+	R(x, y, r.size.x, 8, C("#05060c"))
+	text(x + 10, y + 5.5, "RED %d" % score_a, 1, C("#ff8a8a"), true)
+	text(x + r.size.x - 10, y + 5.5, "%d CYN" % score_b, 1, C("#8af8ff"), true)
+	text(x + r.size.x / 2.0, y + 5.5, "LIVE", 1, C("#ffd24f") if fmod(tp, 1.0) < 0.6 else C("#5a4a1a"), true)
+	R(x, y + r.size.y - 2, r.size.x * fmod(tp * 0.02, 1.0), 2, C("#c6ff4f"))
+
+
+## The front counter: price board, till, staff, and the snack bar once you've bought it.
+func _cafe_counter(N: Dictionary, NC) -> void:
+	# the price board
+	R(6, 26, 46, 16, C("#05060c")); R(7, 27, 44, 14, C("#0c1424"))
+	var price = roundi(float(NC.PRICES[int(N.price)][1]) * Game.K())
+	text(29, 32, "PER HOUR", 1, C("#93a8cc"), true)
+	text(29, 38.5, "€%d" % price, 3, C("#ffd24f"), true, 0.0, C("#ffb24f"))
+	glow(29, 34, 16, C("#ffb24f"), 0.12)
+	# shelves behind the counter: snacks and noodle cups (bare until the snack bar is in)
+	for sh in 2:
+		var sy = 50 + sh * 10
+		R(4, sy + 7, 54, 1, C("#2a2e3e"))
+		if N.snacks:
+			for k in 9:
+				var cc = [C("#ff8a3d"), C("#ffd24f"), C("#ff4fd8"), C("#c6ff4f"), C("#4ff3ff"), C("#e8e4dc")][(k + sh * 2) % 6]
+				R(6 + k * 6, sy + 1 + (k % 2), 4, 6 - (k % 2), cc)
+		else:
+			for k in 3:
+				R(8 + k * 16, sy + 3, 4, 4, C("#3a3e4e"))
+	# the neon drinks fridge
+	R(46, 46, 12, 28, C("#c8d0dc")); R(47, 47, 10, 26, Color(0.31, 0.95, 1.0, 0.22) if N.snacks else C("#1a2232"))
+	if N.snacks:
+		for sh in 4:
+			for k in 2:
+				R(48 + k * 4, 49 + sh * 6, 3, 4, C(["#c6ff4f", "#ff4fd8", "#4ff3ff", "#ffb24f"][(sh + k) % 4]))
+		glow(52, 60, 10, C("#4ff3ff"), 0.15)
+	# the staff member behind the counter
+	folk(1717 if (N.owned and N.mgr) else 1999, 26, 92, 1, false, false, {"S": "#1a2a5a", "J": "#1a2a5a", "A": "#4ff3ff"})
+	# the counter itself, with a lit edge, the till screen and steaming noodle cups
+	R(4, 86, 56, 18, C("#1c2030")); R(4, 86, 56, 2, C("#2e3448"))
+	R(4, 88, 56, 1, Color.from_hsv(fmod(tp * 0.08 + 0.5, 1.0), 0.7, 0.9))
+	R(10, 80, 10, 6, C("#0a0a10")); R(11, 81, 8, 4, C("#14324a")); R(12, 82, 4, 1, C("#c6ff4f"))
+	if N.snacks:
+		for k in 2:
+			var cx = 40 + k * 7
+			R(cx, 82, 4, 4, C("#e8e4dc")); R(cx, 82, 4, 1, C("#c8102e"))
+			for q in 2:
+				var sy2 = 80 - fmod(tp * 6.0 + k * 3.0 + q * 4.0, 8.0)
+				R(cx + 1 + q * 2 + sin(tp * 2.0 + q) * 0.6, sy2, 1, 1, Color(1, 1, 1, 0.35 * (sy2 - 72.0) / 8.0))
+	if not N.owned:
+		R(30, 64, 26, 14, C("#e8e4dc")); R(31, 65, 24, 12, C("#c8102e")); text(43, 70, "TE KOOP", 2, C("#ffffff")); text(43, 75, "FOR SALE", 1, C("#ffffff"))
+
+
+## One gamer seen from behind at their PC: hair or a robot dome, a glowing headset, shoulders,
+## and the chair back. Racing chairs (an upgrade) are tall and striped; the basic ones are low.
+func _gamer(c: Dictionary, desk: float, base: float, dim: float, racing: bool) -> void:
+	var x = c.x
+	var r = int(c.seed)
+	var chair = C("#c8102e") if racing else C("#2a2c36")
+	if c.occ:
+		var lean = 1.0 if fmod(tp * 2.0 + c.ph, 5.0) < 0.3 else 0.0
+		var win = fmod(tp * 0.3 + c.ph, 9.0) < 0.6
+		var hy = desk - 4 + lean      # top of the head, just overlapping the screen's lower edge
+		var top = [C("#2a1a10"), C("#d8b070"), C("#1a1a1a"), C("#8a3a1a"), C("#e8e4dc"), C("#ff4fd8"), C("#3a2a5a")][r % 7]
+		var shirt = [C("#1a2a5a"), C("#3a1a3a"), C("#1a3a2a"), C("#4a4a52"), C("#5a1a1a"), C("#1a1a24")][(r / 7) % 6]
+		# shoulders and back
+		R(x - 5, hy + 5, 10, base - hy - 5, shirt.darkened(1.0 - dim))
+		if win:
+			R(x + 5, hy - 3, 2, 8, shirt.darkened(1.0 - dim)); R(x + 5, hy - 5, 2, 2, C("#f1c27d"))
+		if c.robot:
+			R(x - 3, hy, 6, 6, C("#a8b4c8").darkened(1.0 - dim)); R(x - 3, hy, 6, 1, C("#d8e0ec"))
+			R(x, hy - 2, 1, 2, C("#6a7488")); R(x, hy - 3, 1, 1, C("#ff3a3a") if fmod(tp + c.ph, 1.0) < 0.5 else C("#5a1a1a"))
+		else:
+			R(x - 3, hy, 6, 6, top.darkened(1.0 - dim)); R(x - 3, hy + 4, 6, 2, C("#c89a70").darkened(1.0 - dim))
+		# the headset: band over the top, glowing ear cups
+		var hc = [C("#ff4fd8"), C("#4ff3ff"), C("#c6ff4f"), C("#ffb24f")][r % 4]
+		R(x - 3, hy - 1, 6, 1, C("#1a1a20"))
+		R(x - 4, hy + 1, 1, 3, hc); R(x + 3, hy + 1, 1, 3, hc)
+		glow(x - 4, hy + 2, 2, hc, 0.16 * dim); glow(x + 4, hy + 2, 2, hc, 0.16 * dim)
+	# the chair back, in front of the gamer
+	if racing:
+		# a racing seat back: shaped shoulders, black side bolsters, a red centre and a logo
+		var cy = desk + 1
+		var ch = base - cy
+		var d = 1.0 - dim
+		R(x - 4, cy, 8, ch, C("#14141a").darkened(d))
+		R(x - 5, cy + 2, 10, ch - 2, C("#14141a").darkened(d))
+		R(x - 2, cy, 4, ch, chair.darkened(d))
+		R(x - 2, cy, 4, 1, chair.lightened(0.35).darkened(d))
+		R(x - 4, cy + 3, 1, ch - 4, chair.darkened(0.35 + d))
+		R(x + 3, cy + 3, 1, ch - 4, chair.darkened(0.35 + d))
+		R(x - 1, cy + 2, 2, 1, C("#e8e4dc").darkened(d))
+	else:
+		var cy = desk + 4
+		R(x - 4, cy, 8, base - cy, chair.darkened(1.0 - dim))
+		R(x - 4, cy, 8, 1, chair.lightened(0.2).darkened(1.0 - dim))
+	R(x - 1, base, 2, 2, C("#14141a"))
 
 
 ## A tiny animated game on a monitor. ph < 0 is a screensaver (nobody playing).
@@ -1234,6 +1436,138 @@ func _lobby() -> void:
 		it[1].call()
 
 
+# ---------- the dome plaza at your Moon or Mars branch ----------
+func _dome() -> void:
+	var moon = kind == "luna"
+	var lv = maxi(1, int(Game.s.br.get(kind, 1)))
+	# the sky through the dome glass
+	if moon:
+		R(0, 0, 256, 84, C("#03040a"))
+		for i in 70:
+			var tw = 0.4 + 0.6 * absf(sin(tp * 1.1 + i))
+			R(_h(i) * 256, _h(i + 99) * 76, 1, 1, Color(1, 1, 1, tw))
+		# Earth hanging over the dome, slowly turning
+		var ec = Vector2(200, 30)
+		draw_circle(ec, 15, C("#2e6ad0"))
+		for k in 4:
+			var a = k * 1.4 + tp * 0.05
+			draw_circle(ec + Vector2(cos(a) * 6, sin(a * 1.6) * 5), 3.0 + _h(k) * 2.0, C("#3fa04e"))
+		for k in 3:
+			draw_circle(ec + Vector2(cos(k * 2.0 - tp * 0.07) * 8, sin(k * 2.0 - tp * 0.07) * 7), 1.8, Color(1, 1, 1, 0.6))
+		draw_arc(ec, 16, 0, TAU, 32, Color(0.5, 0.8, 1.0, 0.45), 1.0)
+		glow(200, 30, 26, C("#7ab0ff"), 0.15)
+		# the grey plain and craters outside
+		R(0, 66, 256, 20, C("#7a7a84"))
+		for k in 8:
+			var cx = _h(k + 20) * 256
+			var cy = 70 + _h(k + 30) * 12
+			draw_circle(Vector2(cx, cy), 2.0 + _h(k + 40) * 4.0, C("#62626c"))
+			draw_arc(Vector2(cx, cy), 2.5 + _h(k + 40) * 4.0, PI, TAU, 10, C("#9a9aa4"), 1.0)
+	else:
+		for b in 20:
+			R(0, b * 4.2, 256, 5, C("#c86a4a").lerp(C("#f0b08a"), b / 19.0))
+		draw_circle(Vector2(56, 22), 5, C("#fff0d8"))
+		glow(56, 22, 18, C("#ffe0c0"), 0.25)
+		draw_circle(Vector2(186, 16), 2, C("#c8b0a0"))  # Phobos
+		for k in 3:
+			var pts = PackedVector2Array([Vector2(0, 86)])
+			for x in range(0, 264, 8):
+				pts.append(Vector2(x, 64 + k * 6 + sin(x * 0.04 + k * 2.0) * 4))
+			pts.append(Vector2(256, 86))
+			draw_colored_polygon(pts, [C("#b05a34"), C("#9a4a2a"), C("#843c22")][k])
+		# a rover crawling over the dunes
+		var rx = fposmod(tp * 6.0, 320.0) - 30.0
+		R(rx, 74, 12, 4, C("#e8e4dc")); R(rx + 2, 78, 2, 2, C("#2a2a32")); R(rx + 8, 78, 2, 2, C("#2a2a32")); R(rx + 9, 70, 1, 4, C("#9aa6b8"))
+	# the dome's glass and ribs
+	R(0, 0, 256, 86, Color(0.6, 0.85, 1.0, 0.05))
+	for k in 9:
+		var bx = -40.0 + k * 42.0
+		var pts2 = PackedVector2Array()
+		for q in 13:
+			var u = q / 12.0
+			pts2.append(Vector2(lerpf(bx, 128.0, u * 0.55), 86.0 - u * 90.0))
+		draw_polyline(pts2, Color(0.75, 0.85, 0.95, 0.35), 1.0)
+	for k in 3:
+		R(0, 22 + k * 22, 256, 1, Color(0.75, 0.85, 0.95, 0.18))
+	# the plaza floor
+	var floor_a = C("#c8ccd8") if moon else C("#b8744a")
+	var floor_b = C("#b0b4c2") if moon else C("#a0623c")
+	R(0, 86, 256, 58, floor_a)
+	for x in range(0, 256, 16):
+		for y in range(88, 144, 8):
+			if (x / 16 + y / 8) % 2 == 0:
+				R(x, y, 16, 8, floor_b)
+	R(0, 86, 256, 2, C("#8a8e9a") if moon else C("#7a4a2a"))
+	# hydroponic planters with glowing green leaves
+	for px in [86.0, 190.0]:
+		R(px - 8, 94, 16, 8, C("#3a3e4a")); R(px - 8, 94, 16, 1, C("#5a6070"))
+		for k in 5:
+			R(px - 6 + k * 3, 88 - (k % 2) * 2, 2, 6 + (k % 2) * 2, C("#5dff9a"))
+		glow(px, 92, 10, C("#5dff9a"), 0.15)
+	# the shuttle gate on the left
+	R(0, 52, 22, 52, C("#2a2e3a")); R(2, 56, 18, 48, C("#141824"))
+	for k in 5:
+		R(4, 60 + k * 8, 14, 3, C("#ffd24f") if (k + int(tp * 2.0)) % 2 == 0 else C("#3a3420"))
+	text(11, 50, "SHUTTLE", 1, C("#4ff3ff"), true)
+	text(11, 108, "EARTH", 1, C("#5dff9a"), true)
+	# your branch: GROOVE RECORDS under the dome, bigger at higher levels
+	var w = 54.0 + lv * 10.0
+	var h = 34.0 + lv * 8.0
+	var x0 = 150.0 - w / 2.0
+	var y0 = 102.0 - h
+	var body = C("#2a3446") if moon else C("#3a2a28")
+	var accent = C("#c8d0dc") if moon else C("#ffb24f")
+	R(x0, y0, w, h, body)
+	R(x0, y0, w, 2, accent)
+	var gl = 0.7 + 0.3 * sin(tp * 3.0)
+	R(x0 + 3, y0 + 4, w - 6, 9, C("#05060c"))
+	glow(150, y0 + 8, w * 0.5, C("#ff4fd8"), 0.12 * gl)
+	text(150, y0 + 10.5, "GROOVE RECORDS", 2 + mini(lv, 2), C("#ff9ae8").lerp(Color.WHITE, 0.2 * gl), true, w - 8, C("#ff4fd8"))
+	for f in lv - 1:
+		for k in int((w - 8) / 10.0):
+			R(x0 + 5 + k * 10, y0 + 16 + f * 9, 6, 5, C("#ffd27a") if _h(k + f * 7) > 0.35 else C("#2a3446"))
+	var wy = 102.0 - 20.0
+	R(x0 + 4, wy, w / 2.0 - 12, 16, C("#2a3a5a"))
+	R(158, wy, w / 2.0 - 12, 16, C("#2a3a5a"))
+	var cols = [C("#ff4fd8"), C("#4ff3ff"), C("#c6ff4f"), C("#ffb24f")]
+	for k in 3:
+		R(x0 + 6 + k * 6, wy + 5, 5, 5, cols[k % 4])
+		R(160 + k * 6, wy + 5, 5, 5, cols[(k + 2) % 4])
+	R(144, wy - 2, 12, 22, C("#0a0a12")); R(145, wy - 1, 10, 21, Color(accent, 0.3))
+	text(150, y0 - 3, Settings.T("Lunar City") if moon else Settings.T("Mars Colony One"), 1, C("#93a8cc"), true)
+	# the robot DJ's little booth, with notes floating up
+	R(208, 84, 30, 18, C("#1a1e2e")); R(208, 84, 30, 2, C("#ff4fd8") if moon else C("#4ff3ff"))
+	for k in 2:
+		draw_circle(Vector2(215 + k * 16, 89), 3, C("#05060c"))
+		draw_line(Vector2(215 + k * 16, 89), Vector2(215 + k * 16, 89) + Vector2(cos(tp * 4.0 + k), sin(tp * 4.0 + k)) * 3, C("#e8e4dc"), 1.0)
+	robo(3141 if moon else 2718, 223, 84 - (1.0 if fmod(tp * 2.0, 1.0) < 0.5 else 0.0), 1, false, false)
+	R(204, 76, 4, 26, C("#14141a")); R(238, 76, 4, 26, C("#14141a"))
+	for k in 3:
+		var q = fmod(tp * 0.6 + k * 0.33, 1.0)
+		text(222 + sin(q * 6.0 + k) * 6.0, 74 - q * 22.0, "♪", 2, Color(1.0, 0.6, 0.9, 1.0 - q), true)
+	# colonists in jumpsuits, hopping slowly in the low gravity
+	var order = crowd.duplicate()
+	order.sort_custom(func(a, b): return a.y < b.y)
+	var you_drawn = false
+	for c in order:
+		if not you_drawn and pl.walk_on and pl.pos.y < c.y:
+			_space_hero()
+			you_drawn = true
+		var hop = absf(sin(tp * 2.2 + c.ph)) * 4.0
+		if c.robot:
+			robo(int(c.seed), c.x, c.y - hop, int(c.dir), false)
+		else:
+			folk(int(c.seed), c.x, c.y - hop, int(c.dir), false, false, {"S": "#e8e4dc", "J": "#e8e4dc", "A": "#ff4fd8" if moon else "#ffb24f"})
+	if not you_drawn and pl.walk_on:
+		_space_hero()
+
+
+## You, bouncing along in the low gravity.
+func _space_hero() -> void:
+	var hop = absf(sin(tp * 5.0)) * 3.0 if pl.moving else 0.0
+	hero(pl, pl.pos.x, pl.pos.y - hop, pl.face if pl.moving else 0)
+
+
 func lights() -> Array:
 	match kind:
 		"lecture": return [[128, 30, 60, C("#e8e4dc"), 0.5], [44, 60, 20, C("#ffd27a"), 0.4]]
@@ -1245,11 +1579,13 @@ func lights() -> Array:
 		"neuro": return [[128, 30, 80, C("#4ff3ff"), 0.4]]
 		"comedy": return [[128, 60, 40, C("#fff4d8"), 0.7], [128, 18, 50, C("#ff4fd8"), 0.4], [240, 90, 20, C("#ffb24f"), 0.4]]
 		"netcafe":
-			var L = [[150, 14, 50, C("#4ff3ff"), 0.5], [208, 42, 30, C("#4f8aff"), 0.4], [11, 64, 16, C("#c6ff4f"), 0.4]]
+			var L = [[112, 32, 50, C("#4ff3ff"), 0.45], [202, 43, 34, C("#4f8aff"), 0.4], [29, 34, 20, C("#ffb24f"), 0.3], [245, 46, 16, C("#b48cff"), 0.25]]
 			for row in 3:
-				L.append([156, 82 + row * 17, 70, C("#4ff3ff"), 0.25])
+				L.append([150, 78 + row * 17, 80, C("#4ff3ff"), 0.2])
 			return L
 		"bodega": return [[128, 40, 70, C("#fff0c8"), 0.25], [220, 60, 24, C("#d8f0ff"), 0.2], [121, 20, 16, C("#ff3a5a"), 0.3]]
+		"luna": return [[150, 60, 46, C("#c8d0dc"), 0.35], [222, 80, 24, C("#ff4fd8"), 0.35], [200, 26, 30, C("#7ab0ff"), 0.3]]
+		"mars": return [[150, 60, 46, C("#ffb24f"), 0.35], [222, 80, 24, C("#4ff3ff"), 0.35], [60, 20, 40, C("#ffd2b0"), 0.25]]
 	return []
 
 
@@ -1260,6 +1596,8 @@ func ambient() -> Color:
 		"comedy": return Color(0.5, 0.42, 0.5)
 		"netcafe": return Color(0.62, 0.64, 0.78)
 		"bodega": return Color(0.72, 0.68, 0.62)
+		"luna": return Color(0.66, 0.7, 0.82)
+		"mars": return Color(0.86, 0.7, 0.62)
 	return Color(0.75, 0.85, 1.0)
 
 

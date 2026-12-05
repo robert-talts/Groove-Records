@@ -18,6 +18,7 @@ const ClubView := preload("res://scripts/club_view.gd")
 const HboatView := preload("res://scripts/hboat_view.gd")
 const Rooms := preload("res://scripts/rooms.gd")
 const GigCut := preload("res://scripts/gig_cut.gd")
+const Launch := preload("res://scripts/launch.gd")
 const Activities := preload("res://scripts/activities.gd")
 const Lighting := preload("res://scripts/lighting.gd")
 const Cutscene := preload("res://scripts/cutscene.gd")
@@ -238,6 +239,8 @@ func _ready() -> void:
 	room = Rooms.new(); room.pl = pl; room.visible = false; world.add_child(room)
 	cutscene = Cutscene.new(); cutscene.visible = false; world.add_child(cutscene)
 	gig = GigCut.new(); gig.visible = false; world.add_child(gig)
+	launch = Launch.new(); launch.visible = false; world.add_child(launch)
+	launch.done.connect(_launch_done)
 	lighting = Lighting.new()
 	world.add_child(lighting)
 	fx_layer = Node2D.new()
@@ -451,7 +454,7 @@ func _process(dt: float) -> void:
 	cutscene.visible = story != null and cutscene.art != "open"
 	if gig.visible:
 		club.visible = false
-	if cutscene.visible:
+	if cutscene.visible or launch.visible:
 		shop.visible = false; street.visible = false; casino.visible = false; hboat.visible = false; club.visible = false; park.visible = false; room.visible = false
 	if pl.scene == "out" and not title_mode and cine == null:
 		var dd = absf(pl.pos.x - street.CLUBDOOR)
@@ -498,13 +501,13 @@ func _process(dt: float) -> void:
 	var win = get_window().size
 	post_rect.material.set_shader_parameter("cell", SCALE * minf(win.x / 1280.0, win.y / 720.0))
 	water_rect.visible = S.reflections and pl.scene == "out"
-	var view = gig if gig.visible else cutscene if cutscene.visible else {"in": shop, "out": street, "casino": casino, "hboat": hboat, "club": club, "park": park, "room": room}[pl.scene]
-	var room_off = Vector2(0 if pl.scene == "out" and not cutscene.visible else Pix.ROOM_OX, 0)
-	for v in [shop, casino, club, hboat, park, room, cutscene, gig]:
+	var view = launch if launch.visible else gig if gig.visible else cutscene if cutscene.visible else {"in": shop, "out": street, "casino": casino, "hboat": hboat, "club": club, "park": park, "room": room}[pl.scene]
+	var room_off = Vector2(0 if pl.scene == "out" and not cutscene.visible and not launch.visible else Pix.ROOM_OX, 0)
+	for v in [shop, casino, club, hboat, park, room, cutscene, gig, launch]:
 		v.position.x = Pix.ROOM_OX
 	fx_layer.position = room_off
 	side.visible = room_off.x > 0
-	lighting.sync(view.lights(), Vector2(-street.cam_x, 0) if pl.scene == "out" and not cutscene.visible else room_off, view.ambient(), S.lights)
+	lighting.sync(view.lights(), Vector2(-street.cam_x, 0) if pl.scene == "out" and not cutscene.visible and not launch.visible else room_off, view.ambient(), S.lights)
 	if pl.scene != last_scene:
 		if last_scene != "":
 			fade_rect.color.a = 1.0
@@ -881,6 +884,9 @@ func _arrive_with(a: Dictionary) -> void:
 		"netdesk": NetCafe.counter(self)
 		"mo": _mo_talk()
 		"bcat": _pet_sjaak()
+		"branch": _space_branch()
+		"spacedj": _space_dj()
+		"skyview": Game.say("Earth hangs over the dome, small enough to cover with your thumb. Somewhere down there, the canal." if room.kind == "luna" else "A pink sky, a small cold sun, and Phobos racing overhead. It's a long way to the nearest record shop. Except yours.", false)
 		"fridge": Game.say("The fridges hum. Fizz, VOLT, iced coffee. Mo sells it by the case for your machines: ask at the counter.", false)
 		"joke": room.advance()
 		"docent": _docent()
@@ -1295,6 +1301,74 @@ func enter_hboat() -> void:
 	Game.say("You step aboard. Home sweet home.", false)
 
 
+## The space trip to your Moon or Mars branch: a ticket, a launch scene, the dome, and home again.
+var launch
+var trip := {}
+const TRIP_REP := 70.0
+
+
+static func trip_cost(dest: String) -> float:
+	return roundf((40000.0 if dest == "luna" else 90000.0) * Game.K())
+
+
+func fly_to(dest: String) -> void:
+	var c = trip_cost(dest)
+	if Game.s.cash < c or Game.s.rep < TRIP_REP or int(Game.s.br.get(dest, 0)) <= 0:
+		return
+	Game.s.cash -= c
+	close_popup()
+	_dismount()
+	trip = {"scene": pl.scene, "pos": pl.pos, "district": street.district, "dest": dest}
+	launch.play(dest, "out")
+
+
+func _launch_done(dest: String, way: String) -> void:
+	if way == "out":
+		enter_room(dest)
+		var key = "trip_%s_%d" % [dest, int(Game.year())]
+		if not Game.s.flags.has(key):
+			# your first visit this year: the branch staff are thrilled, and the news reaches home
+			Game.s.flags[key] = 1
+			Game.s.rep = minf(100.0, Game.s.rep + 3.0)
+			Game.say(Settings.T("The airlock hisses open. Your %s branch staff line up to shake your hand (+3 rep).") % (Settings.T("Lunar City") if dest == "luna" else Settings.T("Mars Colony One")), false)
+		else:
+			Game.say("The airlock hisses open. The dome smells of plants and warm electronics.", false)
+		return
+	# home again: back where you left from
+	var t0 = trip
+	trip = {}
+	if room_sub != null:
+		room_sub.visible = false
+	var sc = String(t0.get("scene", "out"))
+	if sc == "room" or sc == "":
+		sc = "out"
+	if sc == "out":
+		_district_now(String(t0.get("district", "canal")))
+	pl.scene = sc
+	pl.pos = t0.get("pos", Vector2(120, 113)) if sc == String(t0.get("scene", "")) else Vector2(120, 113)
+	pl.path = []
+	Game.say("Back on solid ground. Amsterdam smells of rain and frying stroopwafels.", false)
+
+
+func _space_branch() -> void:
+	var k = room.kind
+	var lv = int(Game.s.br.get(k, 0))
+	var mgr = Game.s.mgr.has(k)
+	talk([[Settings.T("Branch manager") if mgr else Settings.T("Shop bot"),
+		Settings.T("Welcome to Groove Records %s! Last month we made %s. %s") % [Settings.T("Lunar City") if k == "luna" else Settings.T("Mars Colony One"),
+			Game.money(Game.s.br_last.get(k, 0)),
+			Settings.T(["", "The colonists can't get enough of anything with real grooves in it.", "The megastore's busiest on shuttle days, when the miners come in.", "Flagship of the colonies. People fly in from the other domes just to dig in our crates."][clampi(lv, 0, 3)])]]])
+
+
+const SPACE_DJ := ["Low gravity, low end. The bass carries further up here.", "I play everything a little slower on the Moon. Nobody can dance fast in these boots.",
+	"Request from dome three: anything with rain in it. They miss rain.", "Earthrise set tonight. I time the drop to the moment it clears the horizon.",
+	"They asked me to play the Neuro Tune feed. I said the dust gets in the cables. It doesn't. I just like vinyl."]
+
+
+func _space_dj() -> void:
+	talk([[Settings.T("Robot DJ"), SPACE_DJ.pick_random()]])
+
+
 ## Step into one of the walk-in rooms: "lecture", "vgm" or "neuro".
 func enter_room(k: String) -> void:
 	_dismount()
@@ -1326,6 +1400,10 @@ func leave_room(early := false) -> void:
 	if pl.scene != "room":
 		return
 	var k = room.kind
+	if k == "luna" or k == "mars":
+		if not launch.visible:
+			launch.play(k, "home")
+		return
 	if room_sub != null:
 		room_sub.visible = false
 	if k == "lecture":
@@ -1760,6 +1838,11 @@ func _unhandled_input(e: InputEvent) -> void:
 	if gig.visible:
 		if press and gig.t > 0.4:
 			gig.visible = false
+		get_viewport().set_input_as_handled()
+		return
+	if launch.visible:
+		if press and launch.t > 0.6:
+			launch.finish()
 		get_viewport().set_input_as_handled()
 		return
 	if story != null and overlay == null:
@@ -2384,6 +2467,15 @@ func _globe_info() -> void:
 			globe_info.add_child(label(Settings.T("Needs rep %d.") % need, 14, Color("#ff8a6a")))
 	if lv > 0 and not Game.s.mgr.has(city.id):
 		globe_info.add_child(btn(Settings.T("Hire a manager (%s a month)") % Game.money(Game.MGR_WAGE * k * Game.BILL), func(): Game.hire_mgr(city.id); _globe_info()))
+	if city.id == "luna" or city.id == "mars":
+		var fc = trip_cost(city.id)
+		var fb = btn(Settings.T("Fly there (%s)") % Game.money(fc), fly_to.bind(city.id))
+		fb.disabled = lv == 0 or Game.s.cash < fc or Game.s.rep < TRIP_REP
+		globe_info.add_child(fb)
+		if lv == 0:
+			globe_info.add_child(label("Open a branch first: then there's somewhere to land.", 14, Color("#93a8cc")))
+		elif Game.s.rep < TRIP_REP:
+			globe_info.add_child(label(Settings.T("The space line only sells tickets to well-known people (needs %d rep).") % int(TRIP_REP), 14, Color("#ff8a6a")))
 
 
 ## A special visitor at the counter: their lines in the dialogue box, then what the visit does.
