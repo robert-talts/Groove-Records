@@ -347,10 +347,37 @@ func _draw_side() -> void:
 
 
 # ---------- loop ----------
+const AUTOSAVE_EVERY := 180.0
+var autosave_t := 0.0
+
+
+## A small "Saved" note that fades in the corner, so autosaves don't interrupt.
+func _autosave_flash() -> void:
+	var l = label("Autosaved", 14, Color("#5dff9a"))
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	l.position = get_viewport().get_visible_rect().size - Vector2(130, 34)
+	var lay = CanvasLayer.new()
+	lay.layer = 6
+	add_child(lay)
+	lay.add_child(l)
+	var tw = create_tween()
+	tw.tween_interval(1.6)
+	tw.tween_property(l, "modulate:a", 0.0, 0.8)
+	tw.tween_callback(lay.queue_free)
+
+
 func _process(dt: float) -> void:
 	# time played: real time with a game open (not on the title screen), saved with the game
 	if not title_mode and not Game.s.is_empty():
 		Game.s.played = float(Game.s.get("played", 0.0)) + minf(dt, 1.0)
+		# autosave every 3 minutes of actual play (not while paused or in a story scene)
+		if not paused and story == null and cine == null:
+			autosave_t += minf(dt, 1.0)
+			if autosave_t >= AUTOSAVE_EVERY:
+				autosave_t = 0.0
+				Game.save_game()
+				_autosave_flash()
 	dt = minf(dt, 0.05)
 	if title_mode:
 		title_t += dt

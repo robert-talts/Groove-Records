@@ -326,7 +326,7 @@ Several buildings open into their own scene, which you walk around in and leave 
 | `scripts/story.gd`, `quests.gd`, `activities.gd` | Story, side quests, pop-up activities |
 | `scripts/settings.gd` | Options, languages, fonts |
 
-- **Saves:** JSON, autosaved every month, with a backup copy. Old saves are migrated on load (missing keys are filled in).
+- **Saves:** JSON, autosaved every 3 minutes of play (not while paused or in a story scene, with a small "Autosaved" note in the corner) and at every month end, with a backup copy. Old saves are migrated on load (missing keys are filled in).
 - **Builds:** `.github/workflows/release-windows.yml` ("Build game release" in the Actions tab) builds Windows, macOS and Linux and publishes them as one GitHub Release. `tools/build_all.sh` builds locally.
 - **Testing:** a scripted sweep visits every scene and pop-up, and a 20-year balance bot plays a whole game.
 
@@ -356,6 +356,7 @@ Several buildings open into their own scene, which you walk around in and leave 
 
 | Date | Change |
 |---|---|
+| 2026-12-05 | Autosave every 3 minutes of play. |
 | 2026-12-05 | Guided group tours at the Van Gogh Museum. |
 | 2026-12-05 | Real two-tone car horn. Canal.net internet cafe (walk-in, buyable business). The avondwinkel is a walk-in bodega with Mo and Sjaak the cat. Release builds include the synthwave pack (encrypted in the repo). Fonts and language list for French, Polish, Turkish, Russian, Korean; Portuguese is now Brazilian Portuguese. |
 | 2026-12-05 | Smoking in the car opens the window; smoke trails out of it behind the car. |
