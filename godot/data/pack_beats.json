@@ -1,0 +1,52 @@
+{
+ "Arcade Dreams [84 BPM].ogg": {
+  "bpm": 84.0,
+  "t0": 1.343,
+  "len": 130.6
+ },
+ "Cosmic Horizon [103 BPM].ogg": {
+  "bpm": 103.0,
+  "t0": 1.948,
+  "len": 137.9
+ },
+ "Cyber Dream [125 BPM].ogg": {
+  "bpm": 125.0,
+  "t0": 1.052,
+  "len": 215.4
+ },
+ "Elon On The Moon [115 BPM].ogg": {
+  "bpm": 115.0,
+  "t0": 2.014,
+  "len": 133.6
+ },
+ "Intergalactic [115 BPM].ogg": {
+  "bpm": 115.25,
+  "t0": 0.486,
+  "len": 168.2
+ },
+ "Neon Night [98 BPM].ogg": {
+  "bpm": 98.0,
+  "t0": 0.011,
+  "len": 134.7
+ },
+ "Radio Sound [125 BPM].ogg": {
+  "bpm": 125.0,
+  "t0": 0.115,
+  "len": 153.7
+ },
+ "Retro Wave [116 BPM].ogg": {
+  "bpm": 116.0,
+  "t0": 0.019,
+  "len": 219.3
+ },
+ "Synth City [116 BPM].ogg": {
+  "bpm": 116.0,
+  "t0": 0.395,
+  "len": 127.3
+ },
+ "Synthwave [85 BPM].ogg": {
+  "bpm": 84.95,
+  "t0": 1.473,
+  "len": 197.6
+ }
+}

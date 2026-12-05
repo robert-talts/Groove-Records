@@ -9,6 +9,39 @@ const RANKS := [[0, "Bedroom DJ"], [180, "Warm-up DJ"], [540, "Club Resident"], 
 	[2250, "Festival Act"], [3900, "Superstar DJ"], [6300, "Legend of De Wallen"]]
 const SONG_BARS := 16
 const GRADES := [[90, "PERFECT", "#c6ff4f"], [75, "SMOOTH", "#4ff3ff"], [55, "DECENT", "#ffd27a"], [35, "ROUGH", "#ffb24f"], [0, "TRAINWRECK", "#ff4a5a"]]
+## Beat grid of the synthwave pack (made offline by tools/beatgrid.py): BPM and first downbeat per file.
+const PACK_BEATS := "res://data/pack_beats.json"
+## The 3-band EQ: which bands of the 6-band EQ each knob moves (32/100 Hz, 320 Hz/1 kHz, 3.2/10 kHz).
+const EQ_BANDS := [[0, 1], [2, 3], [4, 5]]
+static var _beats = null
+
+
+static func pack_beats() -> Dictionary:
+	if _beats == null:
+		_beats = {}
+		var f = FileAccess.open(PACK_BEATS, FileAccess.READ)
+		if f:
+			var d = JSON.parse_string(f.get_as_text())
+			if d is Dictionary:
+				_beats = d
+	return _beats
+
+
+## Each deck plays through its own bus with a 6-band EQ, sent to the music bus.
+static func eq_bus(i: int) -> String:
+	var n = "DJ A" if i == 0 else "DJ B"
+	if AudioServer.get_bus_index(n) == -1:
+		AudioServer.add_bus()
+		var bi = AudioServer.bus_count - 1
+		AudioServer.set_bus_name(bi, n)
+		AudioServer.set_bus_send(bi, "Music" if AudioServer.get_bus_index("Music") != -1 else "Master")
+		AudioServer.add_bus_effect(bi, AudioEffectEQ6.new())
+	return n
+
+
+## Knob value (-1 kill .. 0 flat .. +1 boost) to decibels.
+static func eq_db(k: float) -> float:
+	return k * 6.0 if k >= 0.0 else -42.0 * pow(-k, 1.4)
 
 
 static func dj() -> Dictionary:
@@ -53,8 +86,12 @@ static func level() -> Dictionary:
 		"tol_t": maxf(1.4, 3.0 - r * 0.25), "tol_p": maxf(0.14, 0.25 - r * 0.018), "mix": r >= 2, "wild": r >= 4}
 
 
-## Tonight's songs: [station, seed, bpm] for each one.
-static func playlist(L: Dictionary) -> Array:
+## Tonight's songs: [station, seed, bpm] for each generated one, ["pack", path, bpm, t0] for a
+## song from the synthwave pack. With the pack crate, about half the set comes from the pack,
+## picked so each tempo can be reached from the last one.
+static func playlist(L: Dictionary, use_pack := false) -> Array:
+	if use_pack:
+		return _pack_playlist(L)
 	var pools = [[0], [1], [3]]
 	if L.mix:
 		pools = [[0, 1], [1, 3], [0, 3]]
@@ -75,6 +112,47 @@ static func playlist(L: Dictionary) -> Array:
 				nb = bpm + (1.5 + randf() * 2.0) * (1.0 if randf() < 0.5 else -1.0)
 		bpm = snappedf(nb, 0.1)
 		out.append([si, randi(), bpm])
+	return out
+
+
+static func _pack_playlist(L: Dictionary) -> Array:
+	var files = Music.pack_files.duplicate()
+	files.shuffle()
+	var grid = pack_beats()
+	var out = []
+	var bpm = 0.0
+	for i in int(L.trans) + 1:
+		var pick = ""
+		if i % 2 == 0 or randf() < 0.3:
+			for f in files:
+				var g = grid.get(String(f).get_file(), {})
+				var fb = float(g.get("bpm", Music.file_info(f).bpm))
+				if i == 0 or absf(fb - bpm) <= minf(bpm * 0.12, 4.0 + L.spread * 1.5):
+					pick = f
+					break
+		if pick != "":
+			files.erase(pick)
+			var g2 = grid.get(String(pick).get_file(), {})
+			bpm = float(g2.get("bpm", Music.file_info(pick).bpm))
+			out.append(["pack", pick, bpm, float(g2.get("t0", 0.0))])
+			continue
+		# a generated record from a station that can reach the tempo
+		var ok = []
+		for si in Music.STATIONS.size():
+			var S = Music.STATIONS[si]
+			if i == 0 or (float(S.bpm[0]) - 4.0 <= bpm * 1.1 and float(S.bpm[1]) + 4.0 >= bpm * 0.9):
+				ok.append(si)
+		if ok.is_empty():
+			ok = [0]
+		var si2: int = ok.pick_random()
+		var S2 = Music.STATIONS[si2]
+		var lo = float(S2.bpm[0]) - 4.0
+		var hi = float(S2.bpm[1]) + 4.0
+		var nb = randf_range(lo, hi) if i == 0 else clampf(bpm + randf_range(-L.spread, L.spread), lo, hi)
+		if i > 0 and absf(nb - bpm) < 1.5:
+			nb = bpm + (1.5 + randf() * 2.0) * (1.0 if randf() < 0.5 else -1.0)
+		bpm = snappedf(nb, 0.1)
+		out.append([si2, randi(), bpm])
 	return out
 
 
@@ -104,6 +182,7 @@ static func open(m) -> void:
 			var pad = m.label("Controller: A play · d-pad left/right nudge, up/down tempo · right stick tempo · left stick or triggers crossfader · X kill the cued bass · Y kill the live bass · LB/RB scratch · B leave", 14, Color("#93a8cc"))
 			pad.custom_minimum_size = Vector2(900, 0)
 			v.add_child(pad)
+		_crate_toggle(m, v)
 		var row = HBoxContainer.new()
 		row.add_theme_constant_override("separation", 12)
 		row.add_child(m.btn("Start the set", func(): _start(m, L)))
@@ -111,10 +190,25 @@ static func open(m) -> void:
 		v.add_child(row))
 
 
-static func _start(m, L: Dictionary) -> void:
+## With the synthwave pack installed (and streamer mode off), you can bring its records along.
+static func _crate_toggle(m, v: VBoxContainer) -> void:
+	if not Music.pack_ok():
+		return
+	var D = dj()
+	if not D.has("pack"):
+		D.pack = true
+	var cb = CheckBox.new()
+	cb.text = Settings.T("Bring the Neon Nights crate (songs from the synthwave pack in your set)")
+	cb.button_pressed = bool(D.pack)
+	cb.toggled.connect(func(on): dj().pack = on)
+	v.add_child(cb)
+
+
+static func _start(m, L: Dictionary, venue := "") -> void:
 	dj().last = tonight()
-	var songs = playlist(L)
-	m.popup(Settings.T("DJ booth · %s · %s") % [String(Game.s.club.name), Settings.T(rank_name())], func(v):
+	var songs = playlist(L, Music.pack_ok() and bool(dj().get("pack", true)))
+	var where = venue if venue != "" else String(Game.s.club.name)
+	m.popup(Settings.T("DJ booth · %s · %s") % [where, Settings.T(rank_name())], func(v):
 		var b = Booth.new()
 		b.host = load("res://scripts/dj.gd")
 		b.m = m
@@ -149,6 +243,12 @@ static func finish(m, results: Array, energy: float) -> void:
 	if after > before:
 		Game.s.rep = minf(100.0, Game.s.rep + 2.0)
 		Sfx.play("achievement", -4)
+	# your own set at a Loods 7 rave: the warehouse crowd remembers it, good or bad
+	var rave_rep = 0.0
+	if bool(D.get("rave", false)):
+		D.rave = false
+		rave_rep = (avg - 50.0) / 12.0
+		Game.s.rep = clampf(Game.s.rep + rave_rep, 0.0, 100.0)
 	m.popup("Set over", func(v):
 		var g = grade(avg)
 		v.add_child(m.label(Settings.T("Average transition: %d · %s") % [roundi(avg), Settings.T(g[1])], 20, Color(g[2])))
@@ -162,7 +262,15 @@ static func finish(m, results: Array, energy: float) -> void:
 		v.add_child(m.label(Settings.T("+%d DJ XP · fee %s · rep %+.1f") % [xp, Game.money(fee), rep], 16, Color("#c6ff4f") if rep >= 0 else Color("#ff8a8a")))
 		if after > before:
 			v.add_child(m.label(Settings.T("NEW DJ RANK: %s! Bigger sets and trickier tempos from now on.") % Settings.T(rank_name(after)), 18, Color("#ff4fd8")))
+		if rave_rep != 0.0:
+			v.add_child(m.label(Settings.T("The warehouse crowd on your closing set: rep %+.1f") % rave_rep, 16, Color("#c6ff4f") if rave_rep >= 0 else Color("#ff8a8a")))
 		v.add_child(m.btn("Done", m.close_popup)))
+
+
+## Start a set somewhere other than the club (your own Loods 7 rave), skipping the booth intro.
+static func play_at(m, venue: String) -> void:
+	dj().rave = true
+	_start(m, level(), venue)
 
 
 ## The decks, the mixer and the scoring.
@@ -199,6 +307,14 @@ class Booth extends Control:
 	var scr_t := 0.0              # key scratches hold their pitch this long
 	var scr_hits := 0
 	var scr_good := 0
+	# songs from the synthwave pack play on a file player instead of the synth
+	var pk := [false, false]
+	var ogg: Array = []
+	var t0 := [0.0, 0.0]          # where the first downbeat sits in the file (seconds)
+	# 3-band EQ per deck: low, mid, high knobs from -1 (kill) to +1 (boost)
+	var eq := [[0.0, 0.0, 0.0], [0.0, 0.0, 0.0]]
+	var eq_fx: Array = []
+	var eq_sl := {}
 
 	func _ready() -> void:
 		music_was = Music.on
@@ -210,6 +326,15 @@ class Booth extends Control:
 			d.dj_mode = true
 			d.song_bars = SONG_BARS
 			decks.append(d)
+			var bus = host.eq_bus(i)
+			d.player.bus = bus
+			var o = AudioStreamPlayer.new()
+			o.bus = bus
+			add_child(o)
+			ogg.append(o)
+			eq_fx.append(AudioServer.get_bus_effect(AudioServer.get_bus_index(bus), 0))
+			for band in 3:
+				_set_eq(i, band, 0.0)
 		_load(0)
 		_load(1)
 		_play(0)
@@ -219,6 +344,8 @@ class Booth extends Control:
 		for d in decks:
 			d.on = false
 			d.player.stop()
+		for o in ogg:
+			o.stop()
 		if music_was:
 			Music.set_on(true)
 
@@ -236,6 +363,19 @@ class Booth extends Control:
 			row.add_child(m.btn("Nudge >", func(): _nudge(i, 1)))
 			btns["bass%d" % i] = m.btn("Bass: on", func(): _bass(i))
 			row.add_child(btns["bass%d" % i])
+			for band in 3:
+				row.add_child(m.label(["LOW", "MID", "HI"][band], 13, Color("#93a8cc")))
+				var k = HSlider.new()
+				k.min_value = -1.0; k.max_value = 1.0; k.step = 0.01; k.value = 0.0
+				k.custom_minimum_size = Vector2(62, 30)
+				k.focus_mode = Control.FOCUS_NONE
+				k.tooltip_text = Settings.T("EQ: left cuts, right boosts. Right-click resets.")
+				k.value_changed.connect(func(x): _set_eq(i, band, x))
+				k.gui_input.connect(func(e):
+					if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT:
+						k.value = 0.0)
+				eq_sl["%d_%d" % [i, band]] = k
+				row.add_child(k)
 			v.add_child(row)
 		var xrow = HBoxContainer.new()
 		xrow.add_theme_constant_override("separation", 10)
@@ -263,13 +403,28 @@ class Booth extends Control:
 		d.player.stop()
 		d.pb = null
 		d.mute = {}
-		if btns.has("bass%d" % i):
-			btns["bass%d" % i].text = "Bass: on"
+		ogg[i].stop()
+		pk[i] = false
+		for band in 3:
+			_set_eq(i, band, 0.0)
 		if next_song >= songs.size():
 			names[i] = ""
 			return
 		var sg = songs[next_song]
 		next_song += 1
+		if typeof(sg[0]) == TYPE_STRING and sg[0] == "pack":
+			var st = load(String(sg[1]))
+			if st != null:
+				if "loop" in st:
+					st.loop = false
+				pk[i] = true
+				ogg[i].stream = st
+				t0[i] = float(sg[3])
+				native[i] = float(sg[2])
+				d.trk = {"bpm": float(sg[2]), "name": Music.file_info(String(sg[1])).name, "pack": true}
+				names[i] = String(d.trk.name)
+				return
+			sg = [0, randi(), float(sg[2])]  # the file is missing: fall back to a generated record
 		d.station = int(sg[0])
 		d.trk = d.make_track(int(sg[0]), int(sg[1]))
 		d.trk.bpm = float(sg[2])
@@ -281,9 +436,13 @@ class Booth extends Control:
 		if over or playing[i] or names[i] == "":
 			return
 		var d = decks[i]
-		d.on = true
-		d.player.play()
-		d.pb = d.player.get_stream_playback()
+		if pk[i]:
+			ogg[i].pitch_scale = base_pitch(i)
+			ogg[i].play(t0[i])
+		else:
+			d.on = true
+			d.player.play()
+			d.pb = d.player.get_stream_playback()
 		playing[i] = true
 		if i != live and playing[live]:
 			# a transition starts: how close to the top of a bar did it come in?
@@ -303,15 +462,51 @@ class Booth extends Control:
 		if not playing[i]:
 			return
 		# -1 holds the record back a touch, +1 pushes it on
+		if pk[i]:
+			ogg[i].seek(maxf(0.0, ogg[i].get_playback_position() + d * 60.0 / native[i] / 4.0 * 0.3))
+			return
 		k.to_next -= d * step_len(i) * 0.3
 
 	func _bass(i: int) -> void:
 		var k = decks[i]
-		if k.mute.has("bass"):
+		if bass_off(i):
 			k.mute.erase("bass")
+			_set_eq(i, 0, 0.0)
 		else:
 			k.mute["bass"] = true
-		btns["bass%d" % i].text = "Bass: killed" if k.mute.has("bass") else "Bass: on"
+			_set_eq(i, 0, -1.0)
+		_bass_label(i)
+
+	func _bass_label(i: int) -> void:
+		if btns.has("bass%d" % i):
+			btns["bass%d" % i].text = "Bass: killed" if bass_off(i) else "Bass: on"
+
+	## A deck's bass counts as gone when it's killed or the low knob is turned well down.
+	func bass_off(i: int) -> bool:
+		return decks[i].mute.has("bass") or float(eq[i][0]) <= -0.6
+
+	func _set_eq(i: int, band: int, k: float) -> void:
+		eq[i][band] = k
+		if i < eq_fx.size() and eq_fx[i] != null:
+			for b in host.EQ_BANDS[band]:
+				eq_fx[i].set_band_gain_db(b, host.eq_db(k))
+		var key = "%d_%d" % [i, band]
+		if eq_sl.has(key) and absf(eq_sl[key].value - k) > 0.001:
+			eq_sl[key].set_value_no_signal(k)
+		if band == 0:
+			if k > -0.6 and decks.size() > i:
+				decks[i].mute.erase("bass")
+			_bass_label(i)
+
+	## The audio player a deck is heard through, and its playback speed for the tempo.
+	func _pl(i: int) -> AudioStreamPlayer:
+		return ogg[i] if pk[i] else decks[i].player
+
+	func base_pitch(i: int) -> float:
+		return float(decks[i].trk.bpm) / native[i] if pk[i] and native[i] > 0.0 else 1.0
+
+	func bar_of(i: int) -> int:
+		return int(pos_beats(i) / 4.0) if pk[i] else int(decks[i].bar)
 
 	func step_len(i: int) -> float:
 		var k = decks[i]
@@ -331,6 +526,9 @@ class Booth extends Control:
 		var k = decks[i]
 		if not playing[i]:
 			return 0.0
+		if pk[i]:
+			var pos = ogg[i].get_playback_position() + AudioServer.get_time_since_last_mix() - AudioServer.get_output_latency()
+			return maxf(0.0, pos - t0[i]) * native[i] / 60.0
 		return maxf(0.0, float(k.step) - float(k.to_next) / step_len(i) - lag_steps(i)) / 4.0
 
 	func ended(i: int) -> bool:
@@ -386,7 +584,7 @@ class Booth extends Control:
 						accept_event()
 			elif scr_on:
 				scr_on = false
-				decks[scr_deck].player.pitch_scale = 1.0
+				_pl(scr_deck).pitch_scale = base_pitch(scr_deck)
 				scr_dir = 0
 				accept_event()
 		elif e is InputEventMouseMotion and scr_on:
@@ -397,7 +595,7 @@ class Booth extends Control:
 			if absf(da) > 0.02:
 				if scr_deck == live:
 					_scratch_dir(1 if da > 0 else -1)
-				decks[scr_deck].player.pitch_scale = clampf(1.0 + da * 6.0, 0.25, 2.4)
+				_pl(scr_deck).pitch_scale = clampf(base_pitch(scr_deck) * (1.0 + da * 6.0), 0.25, 2.4)
 			accept_event()
 
 	# ---------- the set ----------
@@ -457,13 +655,17 @@ class Booth extends Control:
 		var inc = 1 - live
 		if scr_t > 0.0:
 			scr_t -= dt
-			decks[live].player.pitch_scale = 0.35 if scr_dir < 0 else 1.9
+			_pl(live).pitch_scale = base_pitch(live) * (0.35 if scr_dir < 0 else 1.9)
 			if scr_t <= 0.0:
-				decks[live].player.pitch_scale = 1.0
+				_pl(live).pitch_scale = base_pitch(live)
 				scr_dir = 0
 		elif scr_on:
 			# a held record with no movement just slows right down
-			decks[scr_deck].player.pitch_scale = move_toward(decks[scr_deck].player.pitch_scale, 0.3, dt * 4.0)
+			_pl(scr_deck).pitch_scale = move_toward(_pl(scr_deck).pitch_scale, 0.3 * base_pitch(scr_deck), dt * 4.0)
+		for i in 2:
+			# a pack record's speed follows its tempo, like a turntable's pitch fader
+			if pk[i] and playing[i] and not (scr_on and scr_deck == i) and not (scr_t > 0.0 and i == live):
+				ogg[i].pitch_scale = base_pitch(i)
 		var pad = _pad_axes()
 		var dx = clampf((1.0 if Input.is_key_pressed(KEY_D) else 0.0) - (1.0 if Input.is_key_pressed(KEY_A) else 0.0) + pad.x, -1.0, 1.0)
 		if dx != 0.0 and slider:
@@ -472,7 +674,8 @@ class Booth extends Control:
 		if dtp != 0.0:
 			_tempo(inc, dtp * dt * (6.0 if Input.is_key_pressed(KEY_SHIFT) else 1.5))
 		for i in 2:
-			decks[i].player.volume_db = linear_to_db(maxf(gain(i), 0.0005)) - 2.0
+			var fade = clampf(SONG_BARS - pos_beats(i) / 4.0, 0.0, 1.0) if pk[i] and playing[i] else 1.0
+			_pl(i).volume_db = linear_to_db(maxf(gain(i) * fade, 0.0005)) - (5.0 if pk[i] else 2.0)
 		var l_end = ended(live)
 		var aud = (gain(live) if playing[live] and not l_end else 0.0) + (gain(inc) if playing[inc] and not ended(inc) else 0.0)
 		if aud < 0.2:
@@ -489,12 +692,12 @@ class Booth extends Control:
 				cur.ov += dt
 				cur.terr += absf(float(decks[live].trk.bpm) - float(decks[inc].trk.bpm)) * dt
 				cur.perr += absf(phase_diff()) * dt
-				var bl = not decks[live].mute.has("bass") and decks[live].bar < SONG_BARS - 2
-				var bi = not decks[inc].mute.has("bass") and decks[inc].bar >= 4
+				var bl = not bass_off(live) and bar_of(live) < SONG_BARS - 2
+				var bi = not bass_off(inc) and bar_of(inc) >= 4
 				if bl and bi and gl > 0.45 and gi > 0.45:
 					cur.clash += dt
 			var at_inc = absf(xf - float(inc)) < 0.03
-			if l_end or (at_inc and decks[inc].bar >= 1):
+			if l_end or (at_inc and bar_of(inc) >= 1):
 				if l_end and absf(xf - float(inc)) > 0.5:
 					cur.ran_out = true
 					slider.value = float(inc)
@@ -553,6 +756,8 @@ class Booth extends Control:
 		for d in decks:
 			d.on = false
 			d.player.stop()
+		for o in ogg:
+			o.stop()
 		var res = results.duplicate()
 		var en = energy
 		var mm = m
@@ -626,6 +831,16 @@ class Booth extends Control:
 		draw_string(f, r.position + Vector2(12, 48), names[i] if names[i] != "" else "-", HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 24, 15, Color.WHITE)
 		if names[i] == "":
 			return
+		if pk[i]:
+			draw_string(f, r.position + Vector2(12, 66), Settings.T("NEON NIGHTS CRATE"), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#ff9ae8"))
+		# EQ: three little meters under the platter (centre line = flat)
+		for band in 3:
+			var ex = r.position.x + 30 + band * 40
+			var ey = r.position.y + 226
+			var ev = float(eq[i][band])
+			draw_rect(Rect2(ex, ey, 30, 6), Color("#1a1d30"))
+			draw_rect(Rect2(ex + 15, ey, 15.0 * ev, 6) if ev >= 0 else Rect2(ex + 15 + 15.0 * ev, ey, -15.0 * ev, 6), Color("#c6ff4f") if ev > 0 else Color("#ff4a5a"))
+			draw_string(f, Vector2(ex, ey + 18), ["LOW", "MID", "HI"][band], HORIZONTAL_ALIGNMENT_CENTER, 30, 10, Color("#5a6a8a"))
 		var bpm = float(k.trk.bpm)
 		draw_string(f, r.position + Vector2(r.size.x - 150, 24), "%.1f BPM" % bpm, HORIZONTAL_ALIGNMENT_RIGHT, 138, 18, Color("#c6ff4f") if absf(bpm - native[i]) < 0.05 else Color("#ffd27a"))
 		# the platter: spins with the music
@@ -641,7 +856,7 @@ class Booth extends Control:
 			draw_circle(pc + Vector2(cos(ang), sin(ang)) * 44, 9, Color("#e8b88a"))
 			for q in 3:
 				draw_arc(pc, 66 + q * 5, ang - 0.5, ang + 0.5, 8, Color(col, 0.6 - q * 0.18), 2.0)
-		if k.mute.has("bass"):
+		if bass_off(i):
 			draw_string(f, pc + Vector2(-50, 84), Settings.T("BASS KILLED"), HORIZONTAL_ALIGNMENT_CENTER, 100, 12, Color("#ff4a5a"))
 		# beat lights: the big one is the first beat of the bar
 		var pb = pos_beats(i)

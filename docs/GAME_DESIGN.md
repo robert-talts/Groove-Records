@@ -93,7 +93,7 @@ The street is a **ring of four districts**, Stardew-style. Walk off either end o
 | **The canal** (home) | Your shop, the robot chess park, houseboats, cheese shop, souvenir shop, automat, the avondwinkel (walk-in bodega), the Canal.net internet café (walk-in, buyable) |
 | **De Wallen** | The coffeeshop, the Huis van Geluk casino (an armed bouncer at the door), **The Laughing Circuit** robot comedy club, the club (the old printing house) with a parking bay, dealers, red neon |
 | **Museumplein** | The Van Gogh Museum (walk-in gallery), the University of Amsterdam (walk-in lecture hall), and the market: two Albert Cuyp-style rows of 16 stalls |
-| **Edge of town** | Tulip Turf racetrack, Loods 7 and 8 warehouse raves (rent one at 40 rep), the Neuro Tune tower (walk-in lobby), a scrap dealer selling bulk lots, Garage Pistons |
+| **Edge of town** | Tulip Turf racetrack, Loods 7 and 8 warehouse raves (rent one at 40 rep and book guest DJs), the Neuro Tune tower (walk-in lobby), a scrap dealer selling bulk lots, Garage Pistons |
 
 ### Walk-in rooms
 Several buildings open into their own scene, which you walk around in and leave through the exit (or, when seated, with any movement key).
@@ -164,10 +164,13 @@ Several buildings open into their own scene, which you walk around in and leave 
 | Crossfader | A / D | Slider |
 | Kill the cued deck's bass | B | Bass button |
 | Kill the live deck's bass | V | Bass button |
+| EQ (low, mid, high per deck) | – | Three knobs per deck; right-click resets |
 | Scratch the live record | Z (pull back) / X (push on), or drag the platter | LB / RB on a pad |
 
 - **Aids on screen:** BPM readouts, the BPM gap, four beat lights per deck (the big one is the downbeat), a 16-bar song map with intro and outro marked, a **phase meter** that shows how far apart the beats are, a crowd-energy bar, and a hint line.
 - **Scratching:** each change of direction is a scratch. On the beat (to the nearest 8th) it lifts crowd energy, with a SCRATCH COMBO every 4; off the beat it costs a little. The platter shows a hand and the record pitch-bends with the motion.
+- **EQ:** each deck plays through its own bus with a 6-band EQ, driven by three knobs (low = 32/100 Hz, mid = 320 Hz/1 kHz, high = 3.2/10 kHz) from kill (−42 dB) through flat to +6 dB. The bass button turns the low knob all the way down. A deck's bass counts as gone for the clash score when the low knob is below −0.6, so an EQ swap is as good as a bass kill. Each newly loaded record starts with a flat EQ.
+- **The Neon Nights crate:** with the synthwave pack installed (and streamer mode off), a tick box brings its songs into the set: about half the records come from the pack, chosen so each tempo can be reached from the last one. Pack songs play the 16 bars from their first downbeat, fading over the last bar. Tempo changes their speed like a turntable's pitch fader (so the pitch moves too), nudges seek a fraction of a step, and scratches bend the speed. Their beat grid (BPM and first downbeat) comes from `data/pack_beats.json`, made offline by `tools/beatgrid.py`: the BPM in the file name is trusted unless the beat is strong and clearly says otherwise.
 - **Timing follows what you hear:** positions subtract the audio buffer and output latency, so the lights flash with the sound.
 
 ### Scoring: the quality of each transition (0–100)
@@ -201,9 +204,27 @@ Several buildings open into their own scene, which you walk around in and leave 
 - **Rewards per set:** a fee of (30 + 45 × rank) × inflation × average score / 100, rep of (average − 50) / 25 scaled up by rank, and +2 rep on a rank up. A bad set costs rep.
 
 ### Planned
-- Mixing songs from the synthwave pack in sets (the tempo comes from the file name; they would need time-stretching or vinyl-style pitch).
-- A DJ rank shown on the club poster, and guest bookings at the warehouses.
-- EQ knobs (low, mid, high) instead of a single bass kill, and loops and effects at higher ranks.
+- A DJ rank shown on the club poster.
+- Loops and effects at higher ranks.
+
+### Your own rave at Loods 7
+Renting Loods 7 (40 rep, once every 3 months, €1,500 × inflation) opens a booking screen for up to **3 acts**:
+
+| Act | Genre | Fee | Draw | Needs | No-show |
+|---|---|---|---|---|---|
+| DJ Fox | Synthwave | free | 70 | on your staff | 0% |
+| Static Pete | Gridpunk | €350 | 70 | 40 rep | 6% |
+| DJ Kosmo | Lunar Dub | €800 | 120 | 50 rep | 8% |
+| Hardcore Henk | Canal Hardstyle | €1,000 | 150 | 55 rep | 20% |
+| Selector Moonbeam | Orbital Ambient | €1,300 | 160 | 60 rep | 10% |
+| Funkatron 5000 | Chrome Funk | €2,100 | 220 | 70 rep | 12% |
+| AURA-9 | Bot-Pop | €3,400 | 330 | 85 rep | 15% |
+
+- Each act's draw is scaled by how hot their genre is (× 0.5 to 1.6). Crowd = (110 + draws + your own set) × (0.6 + rep × 0.006), ±15% on the night, at most 1,400.
+- **Close the night yourself:** your draw is 25 + 40 × DJ rank. After the rave you play the closing set in the DJ booth (it counts as tonight's set), and the warehouse adds (average − 50) / 12 rep.
+- Fees are paid up front; an act that doesn't show refunds half. Takings are €10 × inflation per raver (door and bar).
+- Payoff: rep +2 + crowd / 90 (at most +10), shoppers × (1 + crowd / 2,500, at most +30%) for a month, and every act with a draw of 100 or more heats their genre (× 1.2) for two months.
+- The money is tight on purpose: a small line-up at modest rep loses money, and a big one only pays when the genres are hot and nobody flakes.
 
 ---
 
@@ -278,7 +299,7 @@ Several buildings open into their own scene, which you walk around in and leave 
 - **Menu screen:** click **Menu** (or press **Tab**, or a number key for a page) to open a full screen with the stats header, the Walkman radio, and the pages: Stock, Shop, Staff, Pets, Party, Chain, Goals, Research, Charts, Club and Houseboat. Settings, Save, Title screen and Close sit in its header. Esc or right-click closes it.
 - **Pop-ups:** centred panels. Esc, controller B or right-click backs out.
 - **Dialogue:** a portrait box at the bottom with typewriter text.
-- **Input:** mouse, keyboard (arrows or WASD) and controller/Steam Deck. On a pad, Start opens the menu (LB/RB switch pages, the D-pad moves between buttons and B closes it), R3 pauses and Select opens Settings. The DJ booth, chess, vending machines, world map and Neon Snake all have pad controls. The Deck's 1280x800 screen shows the full game with thin bands top and bottom.
+- **Input:** mouse, keyboard (arrows or WASD) and controller/Steam Deck. On a pad, Start opens the menu (LB/RB switch pages, the D-pad moves between buttons and B closes it), R3 pauses and Select opens Settings. The DJ booth, chess, vending machines, world map and Neon Snake all have pad controls. **Typing on a pad:** when a text field gets focus while you're using a controller (or on a Steam Deck), a keyboard comes up: Steam's floating keyboard when GodotSteam is running (`showFloatingGamepadTextInput`), otherwise the game's own on-screen keyboard (D-pad to move, A types, B deletes, Y switches case, Start finishes; it starts in capitals at the beginning of a word). It covers the shop name, club name and chess wager. The Deck's 1280x800 screen shows the full game with thin bands top and bottom.
 
 ---
 
@@ -343,10 +364,11 @@ Several buildings open into their own scene, which you walk around in and leave 
 - [ ] Artist portraits and cutscene paintings.
 
 **Later**
-- [ ] DJ: EQ knobs, pack songs in sets, warehouse guest bookings.
+- [x] DJ: EQ knobs, pack songs in sets, warehouse guest bookings.
+- [ ] DJ: loops and effects at higher ranks; DJ rank on the club poster.
 - [ ] Steam release: achievements (already wired), trailer. Store page texts in fourteen languages, tags, system requirements and content-survey drafts are ready in [docs/steam/](steam/README.md).
 - [x] Controller and Steam Deck support (menu, DJ booth, chess, vending, world map, Neon Snake).
-- [ ] On-screen keyboard for naming the shop on Steam Deck (Steam's text input API, via GodotSteam).
+- [x] On-screen keyboard for naming the shop on Steam Deck (Steam's floating keyboard via GodotSteam, with the game's own pad keyboard as a fallback).
 
 **Open questions**
 - Should the menu screen pause the game? It doesn't today, so managing the shop still costs time.
@@ -358,6 +380,7 @@ Several buildings open into their own scene, which you walk around in and leave 
 
 | Date | Change |
 |---|---|
+| 2026-12-05 | DJ booth: 3-band EQ per deck, and the Neon Nights crate mixes synthwave pack songs into sets (beat grid in `data/pack_beats.json`). Loods 7: book up to three guest DJs for your own rave, close the night with your own set. On-screen keyboard for text fields on a controller, using Steam's floating keyboard on Steam Deck. |
 | 2026-12-05 | Full translations for French, Polish, Turkish, Russian, Korean and Indonesian, with localised comedy-club jokes. New café, bodega, DJ Fox, tour, radio and casino strings translated in all languages. Steam store texts in fourteen languages. Fix: the radio strip now switches language straight away. |
 | 2026-12-05 | Radio strip in the play view; DJ Fox plays live when the radio is off in the shop, and you can talk to him. Fix: crash/lag from an unreadable Korean font. |
 | 2026-12-05 | Autosave every 3 minutes of play. |

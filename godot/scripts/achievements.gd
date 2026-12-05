@@ -47,6 +47,20 @@ func _ready() -> void:
 			steam = null
 
 
+## Running on a Steam Deck (only known when Steam is up)?
+func on_deck() -> bool:
+	return steam != null and bool(steam.call("isSteamRunningOnSteamDeck"))
+
+
+## Steam's floating keyboard (Steam Deck, Big Picture): it types straight into whatever text
+## field has focus. r is the field's rectangle in window pixels, so the keyboard can avoid it.
+## Returns false when Steam can't show it (then the game's own keyboard is used).
+func steam_keyboard(r: Rect2) -> bool:
+	if steam == null or not steam.has_method("showFloatingGamepadTextInput"):
+		return false
+	return bool(steam.call("showFloatingGamepadTextInput", 0, int(r.position.x), int(r.position.y), int(r.size.x), int(r.size.y)))
+
+
 func _process(dt: float) -> void:
 	if steam:
 		steam.call("run_callbacks")

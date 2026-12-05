@@ -565,6 +565,7 @@ func open_chess(i: int) -> void:
 			var le = LineEdit.new()
 			le.placeholder_text = "any amount"
 			le.custom_minimum_size = Vector2(220, 0)
+			m.pad_text(le)
 			row.add_child(le)
 			var go = func():
 				var a = roundf(float(le.text.replace(",", "").replace("€", "").strip_edges()))

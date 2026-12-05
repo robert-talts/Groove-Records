@@ -1137,6 +1137,37 @@ func _club_offer() -> void:
 			v.add_child(label(Settings.T("You need %s more. The FOR SALE sign stays up; tap it any time.") % Game.money(price - Game.s.cash), 14, Color("#ff8a8a"))))
 
 
+## Text fields and controllers: when a field gets focus while you're playing with a pad (or on a
+## Steam Deck), a keyboard comes up: Steam's floating one if it's there, else the game's own.
+const Osk := preload("res://scripts/osk.gd")
+var osk = null
+var pad_last := false
+
+
+func _input(e: InputEvent) -> void:
+	if e is InputEventJoypadButton or (e is InputEventJoypadMotion and absf(e.axis_value) > 0.5):
+		pad_last = true
+	elif e is InputEventMouseButton or e is InputEventKey:
+		pad_last = false
+
+
+func pad_text(le: LineEdit) -> void:
+	le.focus_entered.connect(func():
+		if osk != null or not (pad_last or Achievements.on_deck()):
+			return
+		var xf = le.get_viewport().get_screen_transform() * le.get_global_transform_with_canvas()
+		if Achievements.steam_keyboard(Rect2(xf.origin, xf.basis_xform(le.size))):
+			return
+		osk = Osk.open(ui, le, theme)
+		osk.closed.connect(func():
+			osk = null
+			# hand focus to the next control, so the keyboard doesn't pop straight back up
+			if is_instance_valid(le):
+				var nx = le.find_next_valid_focus()
+				if nx and nx != le:
+					nx.grab_focus()))
+
+
 func _club_rename(first := false) -> void:
 	popup("Name your club" if first else "Rename your club", func(v):
 		if first:
@@ -1145,6 +1176,7 @@ func _club_rename(first := false) -> void:
 		le.text = "De Pers" if first else String(Game.s.club.name)
 		le.max_length = 16
 		le.custom_minimum_size = Vector2(320, 40)
+		pad_text(le)
 		v.add_child(le)
 		v.add_child(btn("Save name", func():
 			var nm = le.text.strip_edges()
@@ -2058,6 +2090,9 @@ func label(t: String, size := 18, color := Color("#e8f4ff")) -> Label:
 
 
 func popup(title: String, build: Callable) -> void:
+	if osk != null:
+		osk.queue_free()
+		osk = null
 	if overlay:
 		overlay.queue_free()
 		overlay.visible = false
@@ -2097,6 +2132,9 @@ func popup(title: String, build: Callable) -> void:
 
 
 func close_popup() -> void:
+	if osk != null:
+		osk.queue_free()
+		osk = null
 	if overlay:
 		overlay.queue_free()
 		overlay = null
@@ -3335,6 +3373,7 @@ func _new_game() -> void:
 		le.text = "Groove Records"
 		le.max_length = 14
 		le.custom_minimum_size = Vector2(300, 40)
+		pad_text(le)
 		name_row.add_child(le)
 		v.add_child(name_row)
 		var story = CheckBox.new()
