@@ -108,6 +108,8 @@ func _ready() -> void:
 
 ## Move the street to another district: new bounds, new buildings, fresh crowds.
 func set_district(d: String) -> void:
+	if tow != null:
+		_tow_finish()  # you walked off: the truck gets there without you watching
 	if not DIST.has(d):
 		d = "canal"
 	district = d
@@ -208,6 +210,7 @@ func sim(dt: float) -> void:
 			b.x += b.d * b.v * dt
 	bikes = bikes.filter(func(b): return b.x > PX0 - 14 and b.x < SW + 14 and not (b.crash and b.ct > 3.6))
 	_traffic(dt)
+	_tow_tick(dt)
 	if district == "canal":
 		_park_strollers(dt)
 	_taggers(dt)
@@ -594,6 +597,101 @@ func draw_car(x: float, y: float, d: float, body: Color, accent: Color, glow: Co
 			R(x + wx * d + cos(a) * 1.6, y - 2 + sin(a) * 1.6, 1, 1, C("#5a5a64"))
 
 
+# ---------- the tow truck ----------
+## A flatbed from Garage Pistons: drives in, tilts its bed, winches the wreck up and drives off
+## with it. done is called when it's gone (the car then waits, fixed, outside the garage).
+var tow = null
+const GARAGE_PARK := 1530.0  # where the fixed car is left, in front of the garage
+
+
+func start_tow(done: Callable) -> void:
+	tow = {"ph": "arrive", "car": float(park.car), "x": minf(cam_x - 60.0, float(park.car) - 120.0), "t": 0.0, "lift": 0.0, "done": done}
+	Sfx.play("honk", -4, 0.75)
+
+
+func _tow_tick(dt: float) -> void:
+	if tow == null:
+		return
+	tow.t += dt
+	match tow.ph:
+		"arrive":
+			var target = tow.car + 5.0
+			tow.x = move_toward(tow.x, target, dt * clampf((target - tow.x) * 1.4, 14.0, 70.0))
+			if absf(tow.x - target) < 0.5:
+				tow.ph = "load"; tow.t = 0.0
+				Sfx.play("thump", -8, 1.4)
+		"load":
+			# the bed tilts down, the winch drags the car up, the bed levels out again
+			tow.lift = clampf((tow.t - 0.8) / 2.0, 0.0, 1.0)
+			if fmod(tow.t, 0.22) < dt and tow.t > 0.8 and tow.t < 2.8:
+				Sfx.play("tick", -10, 0.6)
+			if tow.t > 3.6:
+				tow.ph = "leave"; tow.t = 0.0
+				Sfx.play("moto", -6, 0.55)
+		"leave":
+			tow.x += dt * minf(10.0 + tow.t * 30.0, 90.0)
+			if tow.x > cam_x + VW + 80.0 or tow.x > SW + 60.0:
+				_tow_finish()
+
+
+func _tow_finish() -> void:
+	var cb: Callable = tow.done
+	tow = null
+	park.car = GARAGE_PARK
+	park_d.car = "edge"
+	if cb.is_valid():
+		cb.call()
+
+
+## The bed's tilt now (0 level, negative = rear end down, like a ramp).
+func _tow_tilt() -> float:
+	if tow.ph != "load":
+		return 0.0
+	var t = tow.t
+	return -0.16 * (clampf(t / 0.8, 0.0, 1.0) if t < 2.8 else clampf(1.0 - (t - 2.8) / 0.8, 0.0, 1.0))
+
+
+func _tow_draw() -> void:
+	var x = roundf(tow.x)
+	var y = 116.0
+	var base: Vector2 = get_meta("tx", Vector2.ZERO)
+	var tilt = _tow_tilt()
+	var night = Game.dayf() > 0.7 or Game.dayf() < 0.22
+	# the wreck: on the ground, sliding up the tilted bed, then riding on top
+	var mc = my_car()
+	if mc != null and tow.ph != "arrive":
+		var k = tow.lift if tow.ph == "load" else 1.0
+		var cx = lerpf(tow.car, x - 7.0, k) if tow.ph == "load" else x - 7.0
+		var cy = lerpf(115.5, 107.5, k)
+		var ang = tilt * (1.0 if k > 0.05 and k < 0.98 else 0.0)
+		draw_set_transform(base + Vector2(cx, cy), ang)
+		draw_car(0, 0, 1.0, C(mc[2]).darkened(0.25), C(mc[3]).darkened(0.3), C("#000000"), mc[5], false)
+		draw_set_transform(base)
+		if tow.ph == "load" and tow.t > 0.8 and tow.t < 3.0:
+			draw_line(Vector2(x + 11, 101), Vector2(cx + 12, cy - 4), C("#2a2a30"), 1.0)  # the winch cable
+	# the bed (tilting around its front, behind the cab)
+	draw_set_transform(base + Vector2(x + 10, y - 7), tilt)
+	R(-34, -2, 34, 3, C("#3a3a42")); R(-34, -2, 34, 1, C("#6a6a72"))
+	for k in 8:
+		Rf(-33 + k * 4, 1, 2, 1, C("#ffd24f") if k % 2 == 0 else C("#1a1a1e"))
+	R(-35, -4, 1, 5, C("#3a3a42"))
+	draw_set_transform(base)
+	# chassis, cab, wheels and the orange beacon
+	R(x - 22, y - 5, 40, 3, C("#1a1a20"))
+	R(x + 10, y - 16, 12, 11, C("#ff8a3d")); R(x + 10, y - 16, 12, 1, C("#ffb070"))
+	R(x + 15, y - 14, 6, 4, C("#9ac8e8")); R(x + 15, y - 14, 6, 1, C("#d8f0ff"))
+	R(x + 21, y - 8, 2, 3, C("#c8c8d0")); R(x + 10, y - 8, 12, 1, C("#c85a1a"))
+	text(x + 14, y - 6.5, "PISTONS", 1, C("#1a1a20"), true, 8.0)
+	R(x + 12, y - 19, 3, 3, C("#ff6a00") if int(tp * 6.0) % 2 == 0 else C("#7a3a10"))
+	if int(tp * 6.0) % 2 == 0:
+		glow(x + 13, y - 18, 10, C("#ff8a3d"), 0.4)
+	if night:
+		draw_colored_polygon(PackedVector2Array([Vector2(x + 22, y - 9), Vector2(x + 50, y - 13), Vector2(x + 50, y - 3)]), Color(1, 0.95, 0.75, 0.12))
+	for wx in [x - 16, x - 6, x + 16]:
+		draw_circle(Vector2(wx, y - 2), 2.6, C("#0e0e14")); draw_circle(Vector2(wx, y - 2), 1.0, C("#9aa0b0"))
+	Rf(x - 22, y, 44, 1, Color(0, 0, 0, 0.35))
+
+
 ## Would the player's car at p run into traffic? (cars are 26 px long)
 func car_blocked(p: Vector2) -> bool:
 	for c in cars:
@@ -719,7 +817,7 @@ func click(p: Vector2) -> Dictionary:
 	for k in ["bike", "moto", "skate"]:
 		if Game.up(k) > 0 and park_d[k] == district and absf(wx - park[k]) < 9 and p.y >= 104 and p.y <= 118:
 			return {"to": Vector2(park[k], 113), "act": "mount", "v": k}
-	if my_car() != null and pl.ride != "car" and park_d.car == district and absf(wx - park.car) < 14 and p.y >= 104 and p.y <= 118:
+	if my_car() != null and pl.ride != "car" and park_d.car == district and tow == null and absf(wx - park.car) < 14 and p.y >= 104 and p.y <= 118:
 		return {"to": Vector2(park.car, 112), "act": "mount", "v": "car"}
 	for s in spots():
 		if absf(s.x - wx) < (8 if s.id.begins_with("vend") else 12) and p.y >= s.y0 and p.y <= s.y1:
@@ -941,7 +1039,9 @@ func _draw() -> void:
 		if Game.up(k) > 0 and pl.ride != k and park_d[k] == district:
 			items.append([115, _vehicle.bind(k, park[k], 115.0, 1, false)])
 	var mc = my_car()
-	if mc != null and pl.ride != "car" and park_d.car == district:
+	if tow != null:
+		items.append([116.0, _tow_draw])
+	if mc != null and pl.ride != "car" and park_d.car == district and (tow == null or tow.ph == "arrive"):
 		items.append([115.5, func():
 			draw_car(park.car, 115.5, 1.0, C(mc[2]), C(mc[3]), C(mc[4]), mc[5], false)
 			car_smoke(park.car, 115.5)])

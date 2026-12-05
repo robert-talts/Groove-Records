@@ -1437,6 +1437,8 @@ func _stop_drive() -> void:
 
 
 func _mount(k: String) -> void:
+	if k == "car" and street.tow != null:
+		return
 	if k == "car" and float(Game.s.get("car_dmg", 0.0)) >= 100.0:
 		Districts.tow_offer(self)
 		return
@@ -1695,6 +1697,7 @@ func _car_crash(at: Vector2) -> void:
 	if float(Game.s.car_dmg) >= 100.0:
 		_dismount()
 		Game.say("CRUNCH. Steam pours out of the bonnet and the dashboard goes dark. The car won't start. Call a tow to the Pistons garage at the edge of town.", false)
+		Districts.tow_offer.call_deferred(self)
 	else:
 		Game.say(Settings.T("CRUNCH! You rear-end the car in front. Damage: %d%%. The Pistons garage at the edge of town can fix it.") % int(Game.s.car_dmg), false)
 

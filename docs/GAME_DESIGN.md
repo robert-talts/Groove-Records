@@ -108,7 +108,7 @@ Several buildings open into their own scene, which you walk around in and leave 
 ### Cars
 - **Parking:** drive up to the club and the car pulls into the parking bay right of the De Pers door.
 - **Horn:** Space (LB on a pad) honks. Walkers startle.
-- **Damage:** rear-ending another car dents yours (damage %), and a dented car loses top speed. At 100% it's wrecked: steam, a dead dashboard, and a tow offer.
+- **Damage:** rear-ending another car dents yours (damage %), and a dented car loses top speed. At 100% it's wrecked: steam, a dead dashboard, and a tow offer straight away. Accept it and a Garage Pistons flatbed drives in with its orange beacon spinning, tilts its bed, winches the car up and drives off with it. The car comes back repaired, parked outside the garage at the edge of town. (If you leave the district before the truck has gone, it finishes on its own.)
 - **Garage Pistons** (edge of town): a robot mechanic repairs damage for a price that scales with it; a tow plus repair costs more. The building is a two-storey Dutch repair garage with a roof sign, an "APK · BANDEN · REPARATIE" fascia, an open bay (a car up on a two-post lift, fluorescent tubes, a tool pegboard, a red tool chest, the mechanic welding underneath with sparks), a second bay with its shutter down, an office with an OPEN sign, and tyres, oil drums, an air pump and an APK board outside.
 
 - **Vehicles:** bike, motorbike, skateboard and three synthwave cars. Cars and motorbikes stay on the road and bikes and skateboards use the bike lane. Vehicles stay parked in the district where you left them.
@@ -352,6 +352,7 @@ Several buildings open into their own scene, which you walk around in and leave 
 
 | Date | Change |
 |---|---|
+| 2026-12-04 | Animated tow truck for wrecked cars; the car comes back repaired outside Garage Pistons. |
 | 2026-12-04 | Garage Pistons rebuilt as a realistic two-bay repair garage. |
 | 2026-12-04 | Walk-in rooms: raked UvA lecture hall, Van Gogh gallery (Starry Night and Starry Night Over the Rhône on loan), Neuro Tune lobby with a security escort. The Laughing Circuit robot comedy club (click for the next joke, 5 comics, 68 jokes). Live band nights with a comic-book intro. Club volume by distance, balcony keys. DJ scratching. Albert Cuyp-style market. Chunky sprite generators for townsfolk, robots and the casino crew. Car parking, horn, damage and Garage Pistons. |
 | Earlier | Newsstand, yearly robbery, record label, pets on the houseboat, Tibetan prayer flags, DJ Fox live mixing, Steam store texts, controller support, Mac and Linux builds. |

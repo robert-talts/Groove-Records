@@ -293,8 +293,9 @@ static func tow_offer(m) -> void:
 			if Game.s.cash < t + c:
 				return
 			Game.s.cash -= t + c
-			Game.s.car_dmg = 0.0
-			Sfx.play("honk", -2, 0.8)
 			m.close_popup()
-			Game.say("A tow truck rattles up, hooks the car and drags it off. By evening it's back, fixed, and parked where you left it.", false), Game.s.cash < t + c))
+			Game.say("You call Garage Pistons. A flatbed is on its way, orange light spinning.", false)
+			m.street.start_tow(func():
+				Game.s.car_dmg = 0.0
+				Game.say("Garage Pistons towed your car away and fixed it. It's waiting outside the garage at the edge of town.", false)), Game.s.cash < t + c))
 		v.add_child(m.btn("Leave it for now", m.close_popup)))
