@@ -35,21 +35,37 @@ func click(p: Vector2) -> Dictionary:
 		if p.x >= 24 and p.x <= 76 and p.y >= 60 and p.y <= 100:
 			return {"to": Vector2(66, 57), "act": "stairs"}
 		return {"to": Vector2(clampf(p.x, 28, 70), 57), "act": ""}
+	if pl.get("booth", false):
+		# up in the booth: the decks start a set, the riser lets you shuffle about, anything else steps down
+		if p.x >= 104 and p.x <= 148 and p.y >= 50 and p.y <= 80:
+			return {"act": "dj"}
+		if p.x >= 148 and p.x <= 160 and p.y >= 50 and p.y <= 80:
+			return {"to": Vector2(clampf(p.x, 150, 156), 77), "act": ""}
+		return {"to": Vector2(154, 77), "act": "booth"}
 	if bal and p.x >= 24 and p.x <= 76 and p.y >= 40 and p.y <= 100:
 		return {"to": Vector2(34, 100), "act": "stairs"}
 	if p.x < 22 and p.y > 48 and p.y < 104:
 		return {"to": Vector2(10, 112), "act": "clexit"}
 	if p.x >= 196 and p.y >= 66 and p.y <= 108:
 		return {"to": Vector2(196, 112), "act": "bar"}
-	if p.x >= 104 and p.x <= 152 and p.y >= 50 and p.y <= 92:
-		return {"to": Vector2(128, 98), "act": "dj"}
+	if p.x >= 100 and p.x <= 158 and p.y >= 50 and p.y <= 92:
+		return {"to": Vector2(154, 98), "act": "booth"}
 	if not Game.s.club.owned and Game.s.club.seen >= 2 and p.x >= 168 and p.x <= 194 and p.y >= 40 and p.y <= 60:
 		return {"to": Vector2(180, 98), "act": "forsale"}
 	return {"to": Vector2(clampf(p.x, 8, 190), clampf(p.y, 98, 142)), "act": ""}
 
 
+var woo: Array = []  # the crowd cheering when you hype them from the booth
+
+
 func _process(dt: float) -> void:
 	tp += dt
+	for w in woo:
+		w.life -= dt; w.y -= 7.0 * dt
+	woo = woo.filter(func(w): return w.life > 0)
+	if visible and pl.get("booth", false) and pl.get("dance", false) and randf() < dt * 1.6 and crowd_size() > 0:
+		var d = crowd[randi() % crowd_size()]
+		woo.append({"x": d.x, "y": d.y - 24.0, "s": ["WOO!", "YEAH!", "♥", "ONE MORE!", "HANDS UP!"].pick_random(), "life": 1.6})
 	queue_redraw()
 
 
@@ -145,6 +161,10 @@ func _draw() -> void:
 	items.sort_custom(func(a, b2): return a[0] < b2[0])
 	for it in items:
 		it[1].call()
+	for w in woo:
+		var wc = [C("#ffd24f"), C("#ff4fd8"), C("#4ff3ff")][int(w.x) % 3]
+		wc.a = clampf(w.life, 0.0, 1.0)
+		text(w.x, w.y, String(w.s), 3, wc, true)
 	# on a Space E: the room melts into colour and the lasers go wild
 	if Game.rave > 0:
 		var k = clampf(Game.rave / 2.0, 0.0, 1.0)

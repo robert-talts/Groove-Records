@@ -141,6 +141,7 @@ Several buildings open into their own scene, which you walk around in and leave 
 | Houseboat | The canal | Live aboard, steer it, upgrade the cabin |
 | Coffeeshop | De Wallen | Smoking gives a wavy screen effect |
 | Club ownership | De Wallen | Buy the club for €500,000 × inflation (60 rep): entry price, bar stock, staff, theme nights, balcony (€120,000 × inflation). Nightly takings and running costs count at a quarter of a shop night, so a well-run club makes about €14,000 a month after drinks stock and pays back in 3–4 years. The music gets louder the closer you stand to the speaker stacks. The balcony can be walked with the keys (up at the foot of the stairs, down at the top). |
+| The DJ booth | De Wallen | Click the stage to step up behind the decks next to the DJ, owner or not (not on band nights). From there the decks start a set, Dance hypes the room (the crowd shouts WOO!, ONE MORE!, HANDS UP!), and the floor or down steps back. Dancing at the club for 12 seconds earns +1 rep once a night, +2 from the booth. |
 | **Live band night** | The club (theme night) | Book a band instead of the DJ (one of your label's artists if you have any). Entering plays a comic-book intro (title card, drummer, guitarist and singer panels with sound-effect lettering), then the band plays on stage. Loyal crowd, extra rep, and new fans for that label artist. |
 | Market | Museumplein | Stroopwafels, herring and kibbeling, cheese, tulips, records, antiques, vintage clothes, poffertjes, bike parts and fruit. Each stall has a trader, a price board and browsing shoppers, with string lights at night. Any stall opens the crate-digging gamble. |
 | **DJ sets** | **The club, at night** | **See §8** |
@@ -388,6 +389,7 @@ Renting Loods 7 (40 rep, once every 3 months, €1,500 × inflation) opens a boo
 
 | Date | Change |
 |---|---|
+| 2026-12-05 | Step into the club's DJ booth even when you're not playing, and dance there; dancing at the club earns a little rep once a night. |
 | 2026-12-05 | Canal.net: vending machines and an espresso machine, smoking gamers, and speech bubbles that comment on each player's game. |
 | 2026-12-05 | Space trip: with a Moon or Mars branch and 70 rep, fly there from the world map (€40k / €90k): launch scene, a walk-in dome with your branch, a robot DJ and low-gravity colonists, and the flight home. Canal.net redrawn as a small gaming arena. |
 | 2026-12-05 | Rebalance: the club costs €500k (60 rep) and earns a quarter as much per night (it used to pay back in two months); balcony €120k. Canal.net costs €350k (50 rep) with upgrades 6–10× pricier. Both now take years to pay back. |

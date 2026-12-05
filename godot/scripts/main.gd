@@ -451,6 +451,7 @@ func _process(dt: float) -> void:
 	room.visible = pl.scene == "room"
 	_room_tick(dt)
 	_club_volume()
+	_club_dance(dt)
 	cutscene.visible = story != null and cutscene.art != "open"
 	if gig.visible:
 		club.visible = false
@@ -699,6 +700,8 @@ func _update_player(dt: float) -> void:
 			_leave_park()
 		elif pl.scene == "club" and k.x < 0 and pl.pos.x <= 9:
 			_leave_club()
+		elif pl.scene == "club" and pl.get("booth", false) and k.y > 0:
+			_arrive_with({"act": "booth"})
 		elif pl.scene == "club" and Game.s.club.get("balcony", false) and _balcony_key(k):
 			_arrive_with({"act": "stairs"})
 		elif pl.scene == "hboat" and k.x > 0 and pl.pos.x >= 245:
@@ -838,6 +841,8 @@ func _ok(p: Vector2) -> bool:
 		"park":
 			return park.walkable(p)
 		"club":
+			if pl.get("booth", false):
+				return p.x >= 150 and p.x <= 156 and p.y >= 76 and p.y <= 78
 			if pl.get("balcony", false):
 				return p.x >= 28 and p.x <= 70 and p.y >= 56 and p.y <= 58
 			return p.x >= 8 and p.x <= 192 and p.y >= 96 and p.y <= 142
@@ -957,6 +962,17 @@ func _arrive_with(a: Dictionary) -> void:
 				Game.say("You climb up to the balcony. The whole floor is moving below you. (Arrow keys walk the rail; down at the stairs takes you back.)", false)
 		"bar": _club_bar()
 		"dj": Dj.open(self)
+		"booth":
+			if pl.get("booth", false):
+				pl.booth = false
+				pl.pos = Vector2(154, 100); pl.path = []
+				Game.say("You hop down off the riser and back into the crowd.", false)
+			elif String(Game.s.get("club_event", "")) == "band":
+				Game.say("The band has the stage tonight. A roadie waves you back to the floor.", false)
+			else:
+				pl.booth = true
+				pl.pos = Vector2(154, 77); pl.path = []
+				Game.say("You slip up behind the decks next to the DJ. The whole floor is in front of you. Click the decks to play a set, hit Dance to hype the room, or click the floor to step down.", false)
 		"forsale": _club_offer()
 		"bj": act.open_blackjack()
 		"poker": act.open_poker()
@@ -1119,6 +1135,7 @@ func _go_club() -> void:
 
 func _leave_club() -> void:
 	pl.balcony = false
+	pl.booth = false
 	_district_now("wallen")
 	pl.scene = "out"; pl.pos = Vector2(street.CLUBDOOR, 104); pl.path = []
 	if club_prev_station >= 0 and Music.on:
@@ -1434,6 +1451,26 @@ func _balcony_key(k: Vector2) -> bool:
 	if pl.get("balcony", false):
 		return k.y > 0 and pl.pos.x >= 58
 	return k.y < 0 and pl.pos.x >= 24 and pl.pos.x <= 50 and pl.pos.y <= 101
+
+
+## Dancing at the club: keep it up for a while and the crowd notices (once a night). From the
+## booth you hype the whole room, which counts double.
+var club_dance_t := 0.0
+
+
+func _club_dance(dt: float) -> void:
+	if pl.scene != "club" or not pl.get("dance", false) or not pl.walk_on:
+		club_dance_t = 0.0
+		return
+	if pl.moving or overlay != null:
+		return  # a pause, not a reset
+	club_dance_t += dt
+	if club_dance_t < 12.0 or int(Game.s.flags.get("club_dance", -1)) == Dj.tonight():
+		return
+	Game.s.flags.club_dance = Dj.tonight()
+	var booth = pl.get("booth", false)
+	Game.s.rep = minf(100.0, Game.s.rep + (2.0 if booth else 1.0))
+	Game.say("From the booth you whip the whole room up. Hands in the air, all the way to the bar (+2 rep)." if booth else "The crowd makes a little circle around you and cheers you on (+1 rep).", false)
 
 
 ## The club gets louder the closer you are to the speaker stacks either side of the stage.
