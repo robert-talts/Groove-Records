@@ -2767,7 +2767,18 @@ func _cycle_hp() -> void:
 
 
 func _tune(d: int) -> void:
-	Music.tune(d, Music.n_stations() if Game.up("walkman") > 0 else 1)
+	if Game.up("walkman") > 0:
+		Music.tune(d, Music.n_stations())
+	elif Music.pack_ok():
+		# the shop's own speakers: the house station or the synthwave channel
+		var target = 0 if Music.is_pack() else Music.STATIONS.size()
+		Music.tune(target - Music.station, Music.n_stations())
+		if not Game.s.flags.has("walkman_tip"):
+			Game.s.flags.walkman_tip = 1
+			Game.say("The shop speakers flip between Groove FM and Neon Nights FM. The Radio Walkman (Shop tab) unlocks every station, anywhere.", false)
+	else:
+		Game.say("The shop speakers only get Groove FM. Buy the Radio Walkman (Shop tab) to change stations.", false)
+		return
 	Game.s.radio = Music.station
 	if not Music.on:
 		Music.set_on(true)
@@ -3802,7 +3813,7 @@ func _start() -> void:
 	walk_btn.text = "Walk"
 	_set_speed(1.0)
 	Game.say(Settings.T("Doors open! Welcome to %s.") % Game.s.name, false)
-	if Game.up("walkman") > 0 and int(Game.s.radio) != Music.station:
+	if (Game.up("walkman") > 0 or int(Game.s.radio) == Music.STATIONS.size()) and int(Game.s.radio) != Music.station:
 		Music.tune(int(Game.s.radio) - Music.station, Music.n_stations())
 	_radio_ui()
 	_rebuild()
