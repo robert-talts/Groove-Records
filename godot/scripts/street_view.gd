@@ -1589,8 +1589,27 @@ func _walker(w: Dictionary) -> void:
 	var row = 3 if w.d > 0 else 2
 	var st = float(w.get("startle", 0.0))
 	var hop = 2.0 if st > 0.3 else 0.0
-	person(w.merged({"moving": true, "face": row}), w.x, w.y - hop)
-	held(str(w.get("hold", "")), w.x, w.y - hop, row, float(w.get("seed", 0.0)))
+	if w.kind == "alien":
+		person(w.merged({"moving": true, "face": row}), w.x, w.y - hop)
+		held(str(w.get("hold", "")), w.x, w.y - hop, row, float(w.get("seed", 0.0)))
+	else:
+		# the chunky townsfolk and robots, bobbing a pixel with each step
+		if not w.has("sid"):
+			w.sid = randi() % 9000
+		var dir = 1 if w.d > 0 else -1
+		var step = 1.0 if int(float(w.walk) * 6.0) % 2 == 0 else 0.0
+		if w.kind == "human":
+			folk(int(w.sid), w.x, w.y - hop - step, dir)
+		else:
+			robo(int(w.sid), w.x, w.y - hop - step, dir)
+		var h = str(w.get("hold", ""))
+		if h != "":
+			var hx = w.x + 7.0 * dir
+			var hy = w.y - hop - step - 9.0
+			match h:
+				"mug": R(hx - 1, hy - 2, 3, 3, C("#e8e4dc")); R(hx - 1, hy - 3, 3, 1, C("#6a3a1a"))
+				"can": R(hx - 1, hy - 3, 2, 4, C("#c6ff4f")); R(hx - 1, hy - 3, 2, 1, C("#c8c8d0"))
+				_: R(hx - 1, hy - 2, 3, 3, C("#ffb24f"))
 	if st > 0.0:
 		w.startle = st - get_process_delta_time()
 		text(w.x, w.y - 20, "!", 5, C("#ffd24f"))
