@@ -304,9 +304,12 @@ Several buildings open into their own scene, which you walk around in and leave 
 
 ## 15. Localisation
 
-- English plus German, Spanish, Portuguese, Italian, Dutch, Japanese and Chinese, covering the UI, dialogue and story.
-- Strings are translated with `Settings.T()` or Godot's automatic translation of Controls. The files are `data/i18n/<lang>.json`, with the English text as the key.
-- Every new player-facing string needs all seven translations before release.
+- Fourteen languages: English plus German, French, Spanish, Brazilian Portuguese, Italian, Dutch, Polish, Turkish, Russian, Indonesian, Japanese, Simplified Chinese and Korean, covering the UI, dialogue and story.
+- Strings are translated with `Settings.T()` or Godot's automatic translation of Controls. The files are `data/i18n/<lang>.json`, with the English text as the key. Build button labels from format strings (`"Bet %s"`), not by gluing English words to numbers, or they can't be translated.
+- The comedy club is localised, not translated: jokes built on English wordplay (recursion knock-knock, "see food", "over the bridge") are swapped for local puns or jokes that land in each language, keeping each comic's persona. The first seven translations still have literal jokes; the native-speaker QC pass can replace them.
+- Fonts: Press Start 2P and VT323 get Latin-extended and Cyrillic fallbacks; Japanese and Chinese use a CJK font; Korean uses a Galmuri11 subset (Hangul, Latin, Cyrillic, symbols).
+- Every new player-facing string needs all thirteen translations before release.
+- Store page texts for all fourteen languages are in `docs/steam/`.
 
 ---
 
@@ -341,12 +344,11 @@ Several buildings open into their own scene, which you walk around in and leave 
 
 **Later**
 - [ ] DJ: EQ knobs, pack songs in sets, warehouse guest bookings.
-- [ ] Steam release: achievements (already wired), trailer. Store page texts in eight languages, tags, system requirements and content-survey drafts are ready in [docs/steam/](steam/README.md).
+- [ ] Steam release: achievements (already wired), trailer. Store page texts in fourteen languages, tags, system requirements and content-survey drafts are ready in [docs/steam/](steam/README.md).
 - [x] Controller and Steam Deck support (menu, DJ booth, chess, vending, world map, Neon Snake).
 - [ ] On-screen keyboard for naming the shop on Steam Deck (Steam's text input API, via GodotSteam).
 
 **Open questions**
-- Should the comedy club's jokes be localised fully (wordplay doesn't travel well), or should some languages get their own material?
 - Should the menu screen pause the game? It doesn't today, so managing the shop still costs time.
 - How often should the rival's pressure spike in the late game?
 
@@ -356,6 +358,7 @@ Several buildings open into their own scene, which you walk around in and leave 
 
 | Date | Change |
 |---|---|
+| 2026-12-05 | Full translations for French, Polish, Turkish, Russian, Korean and Indonesian, with localised comedy-club jokes. New café, bodega, DJ Fox, tour, radio and casino strings translated in all languages. Steam store texts in fourteen languages. Fix: the radio strip now switches language straight away. |
 | 2026-12-05 | Radio strip in the play view; DJ Fox plays live when the radio is off in the shop, and you can talk to him. Fix: crash/lag from an unreadable Korean font. |
 | 2026-12-05 | Autosave every 3 minutes of play. |
 | 2026-12-05 | Guided group tours at the Van Gogh Museum. |

@@ -3426,6 +3426,7 @@ func _settings() -> void:
 			Settings.set_v("lang", Settings.LANGS[ix][0])
 			_lang_layout()
 			_rebuild()
+			_radio_ui()
 			_settings())
 		lrow.add_child(lob)
 		v.add_child(lrow)
