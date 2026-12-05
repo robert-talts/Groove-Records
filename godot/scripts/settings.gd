@@ -82,7 +82,7 @@ const BASE_FONTS := {"res://art/fonts/press_start_2p.woff2": ["res://art/fonts/p
 	"res://art/fonts/vt323.woff2": ["res://art/fonts/vt323_latin_ext.woff2"]}
 const CJK_JA := "res://art/fonts/dotgothic16.ttf"
 const CJK_ZH := "res://art/fonts/fusion_pixel_12_sc.ttf"
-const HANGUL := "res://art/fonts/galmuri11.woff2"
+const HANGUL := "res://art/fonts/galmuri11.ttf"
 
 
 func _apply_fonts() -> void:
@@ -96,14 +96,29 @@ func _apply_fonts() -> void:
 	if ko != null:
 		# Galmuri also has kana and hanja in a Korean style, so it only goes first for Korean
 		cjk = ([ko] + cjk) if lang == "ko" else (cjk + [ko])
+	# a font file FreeType can't open would log an error for every piece of text drawn (the game
+	# slows to a crawl), so only fonts that actually load go into the fallback chain
+	cjk = cjk.filter(func(x): return _font_ok(x))
 	for p in BASE_FONTS:
 		if ResourceLoader.exists(p):
 			var order = []
 			for x in BASE_FONTS[p]:
-				if ResourceLoader.exists(x):
+				if ResourceLoader.exists(x) and _font_ok(load(x)):
 					order.append(load(x))
 			var f = load(p)
 			f.fallbacks = order + cjk
+
+
+static var _font_checked := {}
+
+
+func _font_ok(f) -> bool:
+	if f == null:
+		return false
+	var key = str(f.resource_path)
+	if not _font_checked.has(key):
+		_font_checked[key] = f.get_ascent(16) > 0.0
+	return _font_checked[key]
 var _tr_loaded := false
 
 
