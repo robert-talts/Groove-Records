@@ -21,7 +21,7 @@ func _ready() -> void:
 ## Sound files in res://audio/sfx/ (named like a sound here) replace the synthesised ones.
 func _load_overrides() -> void:
 	for name in ["chime", "till", "click", "buy", "coin", "jackpot", "tick", "card", "bell", "cheer", "splash", "bloop",
-			"bike_bell", "moto", "board", "vend", "clink", "door", "pop", "thump", "open", "error", "achievement"]:
+			"bike_bell", "moto", "board", "vend", "clink", "door", "pop", "thump", "open", "error", "achievement", "honk"]:
 		for ext in ["wav", "ogg"]:
 			var p = "res://audio/sfx/%s.%s" % [name, ext]
 			if ResourceLoader.exists(p):

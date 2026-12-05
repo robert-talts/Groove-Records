@@ -1785,7 +1785,7 @@ func honk() -> void:
 	if honk_t > 0.0:
 		return
 	honk_t = 0.35
-	Sfx.play("honk", 0.0 if pl.ride == "car" else 2.0, 1.0 if pl.ride == "car" else 1.35)
+	Sfx.play("honk", -3.0 if pl.ride == "car" else -1.0, 1.0 if pl.ride == "car" else 1.3)
 	street.honked(pl.pos)
 
 

@@ -90,7 +90,7 @@ The street is a **ring of four districts**, Stardew-style. Walk off either end o
 
 | District | What's there |
 |---|---|
-| **The canal** (home) | Your shop, the robot chess park, houseboats, cheese shop, souvenir shop, automat, avondwinkel, internet café |
+| **The canal** (home) | Your shop, the robot chess park, houseboats, cheese shop, souvenir shop, automat, the avondwinkel (walk-in bodega), the Canal.net internet café (walk-in, buyable) |
 | **De Wallen** | The coffeeshop, the Huis van Geluk casino (an armed bouncer at the door), **The Laughing Circuit** robot comedy club, the club (the old printing house) with a parking bay, dealers, red neon |
 | **Museumplein** | The Van Gogh Museum (walk-in gallery), the University of Amsterdam (walk-in lecture hall), and the market: two Albert Cuyp-style rows of 16 stalls |
 | **Edge of town** | Tulip Turf racetrack, Loods 7 and 8 warehouse raves (rent one at 40 rep), the Neuro Tune tower (walk-in lobby), a scrap dealer selling bulk lots, Garage Pistons |
@@ -105,9 +105,12 @@ Several buildings open into their own scene, which you walk around in and leave 
 | **Neuro Tune lobby** | Walk in, and after a few seconds the reception bot asks for your appointment. Two security bots scan you ("COMPETITOR") and march you back out. |
 | **The Laughing Circuit** | Robot stand-up. A ticket (20 × inflation) seats you at the back. MC-9 introduces five robot comics in turn (Unit 404, Toaster Supreme, GL1TCH, Dame Circuitry, Vac-U-Larry), with 68 jokes in all. This month's headliner goes first, and each set is shuffled every night. **Click, E, Space or A brings the next line**, and lines also advance on their own. Punchlines get a rimshot and robot laughter (HA HA, ROFL.EXE), and groaners get crickets. Hearing 8+ jokes gives +1 rep, or +2 for the whole lineup. |
 
+| **Canal.net** | An internet café: rows of PCs (15 to 30) with gamers in headsets, each screen running its own animated game (racing, shooters, space, fantasy, chat), shouts of "GG!". Kees sells it at the counter for 9,000 × inflation (30 rep). It runs itself and pays out monthly: takings = PCs × 420 h × how busy × the hourly rate (Cheap €2, Normal €3, Pricey €5); bills = rent, power per PC, bandwidth and the manager. Without a manager it makes only 60%. Upgrades: +5 PCs, faster connection (copper DSL → fibre → quantum fibre → neural mesh), gaming chairs (+25% busy), a snack bar (+15%). Random months: tournaments, viruses. Unupgraded it roughly breaks even; fully upgraded it makes about €3,000 a month. It gets a menu page once owned. |
+| **The avondwinkel** | A New York style bodega: cigarette wall, lotto, coffee pot, plexiglass counter, crammed shelves, glowing fridges, checkerboard floor, an OPEN 24/7 sign. Mo has a new line for each of your first ten visits (the shop's story, the street, the cat), then lines that depend on the hour, the rain and your vending machines; after talking he sells refill cases. Sjaak, the grey tabby bodega cat, naps on the crisp boxes and can be petted. |
+
 ### Cars
 - **Parking:** drive up to the club and the car pulls into the parking bay right of the De Pers door.
-- **Horn:** Space (LB on a pad) honks. Walkers startle.
+- **Horn:** Space (LB on a pad) honks with a real two-tone car horn (415 and 510 Hz electromagnetic horns, synthesised for the game by `tools`-free Python and stored as `audio/sfx/honk.wav`); motorbikes use it pitched up. Walkers startle.
 - **Smoking while driving:** the driver's window rolls down, the cigarette pokes out with a glowing tip, and the smoke streams out of the window and trails behind the car.
 - **Damage:** rear-ending another car dents yours (damage %), and a dented car loses top speed. At 100% it's wrecked: steam, a dead dashboard, and a tow offer straight away. Accept it and a Garage Pistons flatbed drives in with its orange beacon spinning, tilts its bed, winches the car up and drives off with it. The car comes back repaired, parked outside the garage at the edge of town. (If you leave the district before the truck has gone, it finishes on its own.)
 - **Garage Pistons** (edge of town): a robot mechanic repairs damage for a price that scales with it; a tow plus repair costs more. The building is a two-storey Dutch repair garage with a roof sign, an "APK · BANDEN · REPARATIE" fascia, an open bay (a car up on a two-post lift, fluorescent tubes, a tool pegboard, a red tool chest, the mechanic welding underneath with sparks), a second bay with its shutter down, an office with an OPEN sign, and tyres, oil drums, an air pump and an APK board outside.
@@ -353,6 +356,7 @@ Several buildings open into their own scene, which you walk around in and leave 
 
 | Date | Change |
 |---|---|
+| 2026-12-05 | Real two-tone car horn. Canal.net internet cafe (walk-in, buyable business). The avondwinkel is a walk-in bodega with Mo and Sjaak the cat. Release builds include the synthwave pack (encrypted in the repo). Fonts and language list for French, Polish, Turkish, Russian, Korean; Portuguese is now Brazilian Portuguese. |
 | 2026-12-05 | Smoking in the car opens the window; smoke trails out of it behind the car. |
 | 2026-12-04 | Animated tow truck for wrecked cars; the car comes back repaired outside Garage Pistons. |
 | 2026-12-04 | Garage Pistons rebuilt as a realistic two-bay repair garage. |
