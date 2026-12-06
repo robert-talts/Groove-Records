@@ -6,7 +6,6 @@ extends Pix
 ##   comedy:  The Laughing Circuit, robots doing standup for a room of robots (and you)
 ##   netcafe: Canal.net, rows of PCs with gamers in headsets (a business you can buy)
 ##   bodega:  the avondwinkel, a New York style bodega with Mo behind the counter and Sjaak the cat
-##   luna/mars: the dome plaza at your Moon or Mars branch, reached by rocket (launch.gd)
 ## Main enters a room with enter(kind) and leaves through the exit.
 
 var pl: Dictionary
@@ -320,17 +319,12 @@ func enter(k: String) -> void:
 						"game": r.randi() % 5, "ph": r.randf() * 6.0})
 		"bodega":
 			crowd = [{"x": 150.0, "y": 118.0, "robot": true, "seed": 77, "dir": 1, "ph": 0.0}, {"x": 206.0, "y": 112.0, "robot": false, "seed": 4242, "dir": -1, "ph": 2.0}]
-		"luna", "mars":
-			# colonists strolling the dome plaza, hopping a little in the low gravity
-			for i in 5:
-				crowd.append({"x": 40.0 + r.randf() * 170.0, "y": 108.0 + r.randf() * 30.0, "robot": r.randf() < 0.4, "seed": r.randi() % 9000,
-					"dir": 1 if r.randf() < 0.5 else -1, "ph": r.randf() * 6.0})
+
 
 
 ## Where you stand when you come in.
 func entry() -> Vector2:
-	return {"lecture": Vector2(240, 136), "vgm": Vector2(16, 120), "neuro": Vector2(128, 132), "comedy": Vector2(20, 136), "netcafe": Vector2(16, 136), "bodega": Vector2(240, 128),
-		"luna": Vector2(26, 128), "mars": Vector2(26, 128)}[kind]
+	return {"lecture": Vector2(240, 136), "vgm": Vector2(16, 120), "neuro": Vector2(128, 132), "comedy": Vector2(20, 136), "netcafe": Vector2(16, 136), "bodega": Vector2(240, 128)}[kind]
 
 
 ## The raked hall: row 0 is the front (lowest, narrowest), row 5 the back (highest, widest).
@@ -381,7 +375,6 @@ func walkable(p: Vector2) -> bool:
 		"neuro": return p.x >= 40 and p.x <= 248 and p.y >= 104 and p.y <= 140
 		"netcafe": return (p.y >= 135 and p.y <= 142 and p.x >= 8 and p.x <= 248) or (p.x >= 8 and p.x <= 58 and p.y >= 104 and p.y <= 142)
 		"bodega": return p.x >= 8 and p.x <= 248 and p.y >= 108 and p.y <= 140
-		"luna", "mars": return p.x >= 14 and p.x <= 246 and p.y >= 104 and p.y <= 140
 	return p.x >= 228 and p.x <= 248 and p.y >= 80 and p.y <= 140
 
 
@@ -421,16 +414,6 @@ func click(p: Vector2) -> Dictionary:
 			if p.x > 186 and p.y >= 24 and p.y < 106:
 				return {"to": Vector2(214, 112), "act": "fridge"}
 			return {"to": Vector2(clampf(p.x, 10, 246), clampf(p.y, 110, 140)), "act": ""}
-		"luna", "mars":
-			if p.x < 22 and p.y > 70:
-				return {"to": Vector2(18, 124), "act": "rexit"}
-			if p.x >= 138 and p.x <= 162 and p.y >= 64 and p.y < 104:
-				return {"to": Vector2(150, 106), "act": "branch"}
-			if p.x > 206 and p.y >= 62 and p.y < 106:
-				return {"to": Vector2(214, 108), "act": "spacedj"}
-			if p.y < 58:
-				return {"act": "skyview"}
-			return {"to": Vector2(clampf(p.x, 16, 244), clampf(p.y, 106, 140)), "act": ""}
 	if p.x > SIDE_X and p.y > 100:
 		return {"act": "rexit"}
 	return {"act": ""}
@@ -466,11 +449,6 @@ func _process(dt: float) -> void:
 				c.x += c.dir * 3.0 * dt * (1.0 if fmod(tp + c.seed, 8.0) < 3.0 else 0.0)
 				if c.x < 14 or c.x > 242:
 					c.dir = -c.dir
-		if kind == "luna" or kind == "mars":
-			for c in crowd:
-				c.x += c.dir * 5.0 * dt
-				if c.x < 30 or c.x > 200:
-					c.dir = -c.dir
 	queue_redraw()
 
 
@@ -484,7 +462,6 @@ func _draw() -> void:
 		"comedy": _comedy()
 		"netcafe": _netcafe()
 		"bodega": _bodega()
-		"luna", "mars": _dome()
 	screen_fx(0.3)
 
 
@@ -1510,138 +1487,6 @@ func _lobby() -> void:
 		it[1].call()
 
 
-# ---------- the dome plaza at your Moon or Mars branch ----------
-func _dome() -> void:
-	var moon = kind == "luna"
-	var lv = maxi(1, int(Game.s.br.get(kind, 1)))
-	# the sky through the dome glass
-	if moon:
-		R(0, 0, 256, 84, C("#03040a"))
-		for i in 70:
-			var tw = 0.4 + 0.6 * absf(sin(tp * 1.1 + i))
-			R(_h(i) * 256, _h(i + 99) * 76, 1, 1, Color(1, 1, 1, tw))
-		# Earth hanging over the dome, slowly turning
-		var ec = Vector2(200, 30)
-		draw_circle(ec, 15, C("#2e6ad0"))
-		for k in 4:
-			var a = k * 1.4 + tp * 0.05
-			draw_circle(ec + Vector2(cos(a) * 6, sin(a * 1.6) * 5), 3.0 + _h(k) * 2.0, C("#3fa04e"))
-		for k in 3:
-			draw_circle(ec + Vector2(cos(k * 2.0 - tp * 0.07) * 8, sin(k * 2.0 - tp * 0.07) * 7), 1.8, Color(1, 1, 1, 0.6))
-		draw_arc(ec, 16, 0, TAU, 32, Color(0.5, 0.8, 1.0, 0.45), 1.0)
-		glow(200, 30, 26, C("#7ab0ff"), 0.15)
-		# the grey plain and craters outside
-		R(0, 66, 256, 20, C("#7a7a84"))
-		for k in 8:
-			var cx = _h(k + 20) * 256
-			var cy = 70 + _h(k + 30) * 12
-			draw_circle(Vector2(cx, cy), 2.0 + _h(k + 40) * 4.0, C("#62626c"))
-			draw_arc(Vector2(cx, cy), 2.5 + _h(k + 40) * 4.0, PI, TAU, 10, C("#9a9aa4"), 1.0)
-	else:
-		for b in 20:
-			R(0, b * 4.2, 256, 5, C("#c86a4a").lerp(C("#f0b08a"), b / 19.0))
-		draw_circle(Vector2(56, 22), 5, C("#fff0d8"))
-		glow(56, 22, 18, C("#ffe0c0"), 0.25)
-		draw_circle(Vector2(186, 16), 2, C("#c8b0a0"))  # Phobos
-		for k in 3:
-			var pts = PackedVector2Array([Vector2(0, 86)])
-			for x in range(0, 264, 8):
-				pts.append(Vector2(x, 64 + k * 6 + sin(x * 0.04 + k * 2.0) * 4))
-			pts.append(Vector2(256, 86))
-			draw_colored_polygon(pts, [C("#b05a34"), C("#9a4a2a"), C("#843c22")][k])
-		# a rover crawling over the dunes
-		var rx = fposmod(tp * 6.0, 320.0) - 30.0
-		R(rx, 74, 12, 4, C("#e8e4dc")); R(rx + 2, 78, 2, 2, C("#2a2a32")); R(rx + 8, 78, 2, 2, C("#2a2a32")); R(rx + 9, 70, 1, 4, C("#9aa6b8"))
-	# the dome's glass and ribs
-	R(0, 0, 256, 86, Color(0.6, 0.85, 1.0, 0.05))
-	for k in 9:
-		var bx = -40.0 + k * 42.0
-		var pts2 = PackedVector2Array()
-		for q in 13:
-			var u = q / 12.0
-			pts2.append(Vector2(lerpf(bx, 128.0, u * 0.55), 86.0 - u * 90.0))
-		draw_polyline(pts2, Color(0.75, 0.85, 0.95, 0.35), 1.0)
-	for k in 3:
-		R(0, 22 + k * 22, 256, 1, Color(0.75, 0.85, 0.95, 0.18))
-	# the plaza floor
-	var floor_a = C("#c8ccd8") if moon else C("#b8744a")
-	var floor_b = C("#b0b4c2") if moon else C("#a0623c")
-	R(0, 86, 256, 58, floor_a)
-	for x in range(0, 256, 16):
-		for y in range(88, 144, 8):
-			if (x / 16 + y / 8) % 2 == 0:
-				R(x, y, 16, 8, floor_b)
-	R(0, 86, 256, 2, C("#8a8e9a") if moon else C("#7a4a2a"))
-	# hydroponic planters with glowing green leaves
-	for px in [86.0, 190.0]:
-		R(px - 8, 94, 16, 8, C("#3a3e4a")); R(px - 8, 94, 16, 1, C("#5a6070"))
-		for k in 5:
-			R(px - 6 + k * 3, 88 - (k % 2) * 2, 2, 6 + (k % 2) * 2, C("#5dff9a"))
-		glow(px, 92, 10, C("#5dff9a"), 0.15)
-	# the shuttle gate on the left
-	R(0, 52, 22, 52, C("#2a2e3a")); R(2, 56, 18, 48, C("#141824"))
-	for k in 5:
-		R(4, 60 + k * 8, 14, 3, C("#ffd24f") if (k + int(tp * 2.0)) % 2 == 0 else C("#3a3420"))
-	text(11, 50, "SHUTTLE", 1, C("#4ff3ff"), true)
-	text(11, 108, "EARTH", 1, C("#5dff9a"), true)
-	# your branch: GROOVE RECORDS under the dome, bigger at higher levels
-	var w = 54.0 + lv * 10.0
-	var h = 34.0 + lv * 8.0
-	var x0 = 150.0 - w / 2.0
-	var y0 = 102.0 - h
-	var body = C("#2a3446") if moon else C("#3a2a28")
-	var accent = C("#c8d0dc") if moon else C("#ffb24f")
-	R(x0, y0, w, h, body)
-	R(x0, y0, w, 2, accent)
-	var gl = 0.7 + 0.3 * sin(tp * 3.0)
-	R(x0 + 3, y0 + 4, w - 6, 9, C("#05060c"))
-	glow(150, y0 + 8, w * 0.5, C("#ff4fd8"), 0.12 * gl)
-	text(150, y0 + 10.5, "GROOVE RECORDS", 2 + mini(lv, 2), C("#ff9ae8").lerp(Color.WHITE, 0.2 * gl), true, w - 8, C("#ff4fd8"))
-	for f in lv - 1:
-		for k in int((w - 8) / 10.0):
-			R(x0 + 5 + k * 10, y0 + 16 + f * 9, 6, 5, C("#ffd27a") if _h(k + f * 7) > 0.35 else C("#2a3446"))
-	var wy = 102.0 - 20.0
-	R(x0 + 4, wy, w / 2.0 - 12, 16, C("#2a3a5a"))
-	R(158, wy, w / 2.0 - 12, 16, C("#2a3a5a"))
-	var cols = [C("#ff4fd8"), C("#4ff3ff"), C("#c6ff4f"), C("#ffb24f")]
-	for k in 3:
-		R(x0 + 6 + k * 6, wy + 5, 5, 5, cols[k % 4])
-		R(160 + k * 6, wy + 5, 5, 5, cols[(k + 2) % 4])
-	R(144, wy - 2, 12, 22, C("#0a0a12")); R(145, wy - 1, 10, 21, Color(accent, 0.3))
-	text(150, y0 - 3, Settings.T("Lunar City") if moon else Settings.T("Mars Colony One"), 1, C("#93a8cc"), true)
-	# the robot DJ's little booth, with notes floating up
-	R(208, 84, 30, 18, C("#1a1e2e")); R(208, 84, 30, 2, C("#ff4fd8") if moon else C("#4ff3ff"))
-	for k in 2:
-		draw_circle(Vector2(215 + k * 16, 89), 3, C("#05060c"))
-		draw_line(Vector2(215 + k * 16, 89), Vector2(215 + k * 16, 89) + Vector2(cos(tp * 4.0 + k), sin(tp * 4.0 + k)) * 3, C("#e8e4dc"), 1.0)
-	robo(3141 if moon else 2718, 223, 84 - (1.0 if fmod(tp * 2.0, 1.0) < 0.5 else 0.0), 1, false, false)
-	R(204, 76, 4, 26, C("#14141a")); R(238, 76, 4, 26, C("#14141a"))
-	for k in 3:
-		var q = fmod(tp * 0.6 + k * 0.33, 1.0)
-		text(222 + sin(q * 6.0 + k) * 6.0, 74 - q * 22.0, "♪", 2, Color(1.0, 0.6, 0.9, 1.0 - q), true)
-	# colonists in jumpsuits, hopping slowly in the low gravity
-	var order = crowd.duplicate()
-	order.sort_custom(func(a, b): return a.y < b.y)
-	var you_drawn = false
-	for c in order:
-		if not you_drawn and pl.walk_on and pl.pos.y < c.y:
-			_space_hero()
-			you_drawn = true
-		var hop = absf(sin(tp * 2.2 + c.ph)) * 4.0
-		if c.robot:
-			robo(int(c.seed), c.x, c.y - hop, int(c.dir), false)
-		else:
-			folk(int(c.seed), c.x, c.y - hop, int(c.dir), false, false, {"S": "#e8e4dc", "J": "#e8e4dc", "A": "#ff4fd8" if moon else "#ffb24f"})
-	if not you_drawn and pl.walk_on:
-		_space_hero()
-
-
-## You, bouncing along in the low gravity.
-func _space_hero() -> void:
-	var hop = absf(sin(tp * 5.0)) * 3.0 if pl.moving else 0.0
-	hero(pl, pl.pos.x, pl.pos.y - hop, pl.face if pl.moving else 0)
-
-
 func lights() -> Array:
 	match kind:
 		"lecture": return [[128, 30, 60, C("#e8e4dc"), 0.5], [44, 60, 20, C("#ffd27a"), 0.4]]
@@ -1658,8 +1503,6 @@ func lights() -> Array:
 				L.append([150, 78 + row * 17, 80, C("#4ff3ff"), 0.2])
 			return L
 		"bodega": return [[128, 40, 70, C("#fff0c8"), 0.25], [220, 60, 24, C("#d8f0ff"), 0.2], [121, 20, 16, C("#ff3a5a"), 0.3]]
-		"luna": return [[150, 60, 46, C("#c8d0dc"), 0.35], [222, 80, 24, C("#ff4fd8"), 0.35], [200, 26, 30, C("#7ab0ff"), 0.3]]
-		"mars": return [[150, 60, 46, C("#ffb24f"), 0.35], [222, 80, 24, C("#4ff3ff"), 0.35], [60, 20, 40, C("#ffd2b0"), 0.25]]
 	return []
 
 
@@ -1670,8 +1513,6 @@ func ambient() -> Color:
 		"comedy": return Color(0.5, 0.42, 0.5)
 		"netcafe": return Color(0.62, 0.64, 0.78)
 		"bodega": return Color(0.72, 0.68, 0.62)
-		"luna": return Color(0.66, 0.7, 0.82)
-		"mars": return Color(0.86, 0.7, 0.62)
 	return Color(0.75, 0.85, 1.0)
 
 

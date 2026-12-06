@@ -121,13 +121,6 @@ Several buildings open into their own scene, which you walk around in and leave 
 
 ---
 
-### The space trip (late game)
-- With a Moon or Mars branch open and 70 rep, the world map's city panel offers **Fly there**: €40,000 × inflation to Lunar City, €90,000 × inflation to Mars Colony One.
-- **The launch** (`launch.gd`, about 13 s, click to skip): the spaceport outside Amsterdam at night with the skyline and the Westerkerk spire, a white rocket with pink and cyan neon stripes and GROOVE down the side, floodlights, a 3-2-1 countdown with steam venting, liftoff with flames, smoke clouds and screen shake, the climb into black space through the clouds, then the porthole view with Earth shrinking and the destination growing.
-- **The dome** (`rooms.gd`, kinds `luna`/`mars`): a glass dome with Earth hanging overhead (Moon) or a pink sky with Phobos and a rover on the dunes (Mars). Your Groove Records branch storefront (bigger at higher levels; click it for last month's takings), a robot DJ booth (click for a line), hydroponic planters, colonists hopping in the low gravity (you hop too), and the shuttle gate to fly home.
-- **First visit each year:** +3 rep. The flight home (about 9 s) lands you back exactly where you left from.
-- Kept small on purpose: a reward and a trailer moment, not a second city.
-
 ## 7. Activities
 
 | Activity | Where | Risk / reward |
@@ -286,7 +279,6 @@ Renting Loods 7 (40 rep, once every 3 months, €1,500 × inflation) opens a boo
 | Yearly goals and perks | 3 goals a year; pick a perk | Goals page |
 | Research | Tech tree (auto-feeder, Franchise OS…) | Research page |
 | Chain | Branches across Earth, the Moon and Mars | Chain page and world map |
-| Space trip | Fly to your Moon or Mars branch | World map → Fly there |
 | DJ rank | DJ XP | DJ booth |
 | Record label | Artists' fans and sales | Label page |
 | Story | Chapters and union members | Goals page and dialogue |
@@ -389,6 +381,7 @@ Renting Loods 7 (40 rep, once every 3 months, €1,500 × inflation) opens a boo
 
 | Date | Change |
 |---|---|
+| 2026-12-06 | Removed the space trip (launch scene and Moon/Mars domes); branches on the Moon and Mars stay on the world map. |
 | 2026-12-05 | Step into the club's DJ booth even when you're not playing, and dance there; dancing at the club earns a little rep once a night. |
 | 2026-12-05 | Canal.net: vending machines and an espresso machine, smoking gamers, and speech bubbles that comment on each player's game. |
 | 2026-12-05 | Space trip: with a Moon or Mars branch and 70 rep, fly there from the world map (€40k / €90k): launch scene, a walk-in dome with your branch, a robot DJ and low-gravity colonists, and the flight home. Canal.net redrawn as a small gaming arena. |
